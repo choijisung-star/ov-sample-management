@@ -41,3 +41,5 @@ async function teamCalendar(ticket){
  }catch(e){if(ticket===epoch&&n===seq)out.textContent='일정 조회 오류: '+e.message}}
  await refresh();const timer=setInterval(()=>{if(ticket!==epoch||!root.isConnected){clearInterval(timer);return}if(!document.hidden&&!document.querySelector('dialog[open]'))refresh()},60000);
 }
+const googleButton=document.querySelector('#google-login');
+if(db&&googleButton){googleButton.disabled=false;googleButton.onclick=async()=>{googleButton.disabled=true;msg('Google 로그인 연결 중…');try{const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)throw error;}catch(e){msg('Google 로그인 실패: '+e.message);googleButton.disabled=false;}};}
