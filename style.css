@@ -2,3 +2,13 @@
 
 #hero{display:block;margin:24px 0;border-radius:10px;overflow:hidden}#hero[hidden]{display:none}#hero img{display:block;width:100%;height:auto}@media(max-width:700px){#hero{margin:18px 0}}
 [hidden]{display:none!important}.auth{width:min(420px,92vw);margin:auto;padding:36px}.primary{background:#2455db;color:white;border:0;border-radius:6px;padding:12px 20px}.auth .primary{width:100%}header button{border:1px solid #ddd;background:white;border-radius:5px;padding:5px 9px}#message{white-space:pre-wrap}.toolbar{display:flex;gap:10px;align-items:center}.toolbar input{margin:0}.muted{color:#667085} @media(max-width:700px){.auth{margin:40px auto}}
+
+/* Dashboard background: keep foreground fully opaque. */
+main{position:relative;isolation:isolate}
+main:has(#hero:not([hidden])){min-height:100vh}
+#hero:not([hidden]){position:absolute;inset:0;margin:0;border-radius:0;z-index:-1;pointer-events:none;opacity:.9;overflow:hidden}
+#hero img{width:100%;height:100%;object-fit:cover;object-position:center}
+main:has(#hero:not([hidden])) header{color:#fff;background:#152238b8;border:0;border-radius:8px;padding:14px}
+main:has(#hero:not([hidden])) h1,main:has(#hero:not([hidden])) #subtitle{color:#fff;text-shadow:0 1px 5px #000,0 2px 12px #000}
+main:has(#hero:not([hidden])) .card,main:has(#hero:not([hidden])) .panel{background:#fffffff2}
+@media(max-width:700px){main:has(#hero:not([hidden])){min-height:calc(100svh - 120px)}#hero img{object-position:center top}}
