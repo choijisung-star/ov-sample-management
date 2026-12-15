@@ -14,3 +14,14 @@ main:has(#hero:not([hidden])) .card,main:has(#hero:not([hidden])) .panel{backgro
 @media(max-width:700px){main:has(#hero:not([hidden])){min-height:calc(100svh - 120px)}#hero img{object-position:center top}}
 .thumb{width:64px;height:76px;object-fit:contain;background:#f4f5f7;cursor:zoom-in}.toolbar{flex-wrap:wrap}.toolbar input[type=checkbox],dialog input[type=checkbox]{width:auto;margin:0 5px 0 0}.toolbar>input{flex:1;min-width:160px}.toolbar label{white-space:nowrap}dialog{border:0;border-radius:12px;padding:24px;width:min(760px,94vw);max-height:90vh;overflow:auto}dialog::backdrop{background:#0008}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.formgrid label{font-size:13px}.formgrid input{margin:5px 0}.drop{border:2px dashed #b8c6e5;border-radius:8px;padding:16px;margin-bottom:12px;text-align:center}.drop input{margin:12px 0}.drop img{max-width:100%;max-height:180px}#editStatus{color:#b42318;white-space:pre-wrap}@media(max-width:700px){.formgrid{grid-template-columns:1fr}dialog{padding:16px}}
 .filters{margin:12px 0;flex-wrap:wrap}.filters select{padding:10px;border:1px solid #ddd;border-radius:6px;background:white}.cartrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #ddd;flex-wrap:wrap}.cartrow span:first-child{flex:1;min-width:160px}.cartrow input{width:85px;margin:0}.cartrow small{display:block;color:#667085}.rentalActions{flex-wrap:wrap}.rentalActions input{width:auto;margin:0}.late{color:#b42318}button:disabled{opacity:.5;cursor:not-allowed}dialog{max-height:90vh;overflow:auto}.cartrow button,.rentalActions button{padding:8px;border:1px solid #ddd;background:white;border-radius:5px}
+
+/* Rental selection: circular multi-select and full-row blue outline. */
+#rows .rental-select-cell{width:54px;min-width:44px;text-align:center;vertical-align:middle;padding:8px 6px}
+#rows .rental-pick{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;width:23px;height:23px;margin:0;padding:0;border:1.5px solid #a5adba;border-radius:50%;background:white;cursor:pointer;vertical-align:middle}
+#rows .rental-pick:checked{border-color:#2455db;background:#2455db}
+#rows .rental-pick:checked::after{content:"";width:6px;height:10px;border:solid white;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+#rows .rental-pick:disabled{background:#eef0f3;border-color:#d9dde4;cursor:not-allowed}
+#rows .rental-pick:focus-visible{outline:3px solid #91afff;outline-offset:3px}
+#rows tr.rental-selected>td{background:#eef4ff;box-shadow:inset 0 2px #2455db,inset 0 -2px #2455db}
+#rows tr.rental-selected>td:first-child{box-shadow:inset 2px 0 #2455db,inset 0 2px #2455db,inset 0 -2px #2455db}
+#rows tr.rental-selected>td:last-child{box-shadow:inset -2px 0 #2455db,inset 0 2px #2455db,inset 0 -2px #2455db}
