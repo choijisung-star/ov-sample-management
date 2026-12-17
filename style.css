@@ -31,3 +31,4 @@ main:has(#hero:not([hidden])) .card,main:has(#hero:not([hidden])) .panel{backgro
 
 /* V33 trash */
 .trash-entry{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.trash-entry>input{width:20px;height:20px;margin:0;flex:none}.trash-info{flex:1;min-width:180px}.trash-info p{margin:6px 0;font-size:13px}.trash-tag{display:inline-block;background:#e5edff;color:#2455db;border-radius:4px;padding:4px 8px;font-size:12px}.trash-tools button,.trash-entry button{padding:9px 12px;border-radius:6px}.ov-trash #trashStatus{white-space:pre-wrap;overflow-wrap:anywhere}.ov-trash .danger{margin-left:0}
+#open34{max-height:100px;overflow:auto;display:flex;flex-wrap:wrap;gap:5px}.item34{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-bottom:1px solid #ddd;padding:10px 0}.item34 strong{flex-basis:100%}.item34 input[type=checkbox]{width:auto}.item34 input[type=number]{width:75px}
