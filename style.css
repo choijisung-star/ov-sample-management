@@ -65,3 +65,11 @@ main:has(#hero:not([hidden])) .card,main:has(#hero:not([hidden])) .panel{backgro
 .backup-table strong{font-size:13px;overflow-wrap:anywhere}
 .backup-row-note{display:block;color:#667085;margin-top:5px;overflow-wrap:anywhere;max-width:240px}
 @media(max-width:850px){.backup-grid{grid-template-columns:1fr;gap:0}.backup-card{min-height:0}}
+
+/* Brand shortcut and accessible product-name editing. */
+aside .brand-home{padding:0;border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;line-height:inherit;cursor:pointer}
+aside .brand-home:hover{opacity:.85}
+aside .brand-home:focus-visible{outline:2px solid #fff;outline-offset:5px;border-radius:2px}
+#rows .product-name-edit{max-width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:inherit;cursor:pointer}
+#rows .product-name-edit:hover{color:#2455db;text-decoration:underline;text-underline-offset:3px}
+#rows .product-name-edit:focus-visible{outline:2px solid #2455db;outline-offset:4px;border-radius:2px}
