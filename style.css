@@ -192,3 +192,51 @@ dialog.product-editor .editor-drop small{flex:none}
  dialog.product-editor .editor-drop p{font-size:10px}
  dialog.product-editor .editor-grid{grid-template-columns:1fr}
 }
+
+/* V38 — OV activity center: pinned notice, archive, history and personal alerts */
+.ov-alarm{display:flex;flex-direction:column;gap:18px;color:#191919}
+.ov-alarm *[hidden]{display:none!important}
+.ov-alarm-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:#667085}
+.ov-alarm .ov-alarm-panel{margin:0;padding:0;border:1px solid #e0e3e8;border-radius:8px;overflow:hidden;background:#fff}
+.ov-alarm-head{padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #ebedf0}
+.ov-alarm-head h2{font-size:19px;letter-spacing:-.45px;margin:0;line-height:1.35}
+.ov-alarm-head>span{font-size:12px;color:#69717e;white-space:nowrap}
+.ov-alarm-btn,.ov-alarm-pages button{background:#fff;color:#24262b;border:1px solid #d5d9df;padding:9px 14px;border-radius:5px;font-size:13px;font-weight:600;white-space:nowrap}
+.ov-alarm-btn:hover,.ov-alarm-pages button:not(:disabled):hover{background:#f2f4f7}
+.ov-alarm-pages button:disabled{opacity:.4;cursor:default}
+.ov-alarm-status{font-size:13px;margin:0;padding:14px 24px;color:#667085}
+.ov-alarm-empty{padding:34px 24px;text-align:center;color:#747c89;font-size:13px}
+.ov-notice-card{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 24px;border-bottom:1px solid #edf0f4}
+.ov-notice-card.is-pinned{margin:16px 24px;padding:20px;border:1px solid #dce5fc;border-left:4px solid #2455db;background:#f5f8ff;border-radius:5px}
+.ov-notice-info{min-width:0}
+.ov-notice-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:12px;color:#626b78;margin-bottom:10px}
+.ov-notice-pin{display:inline-flex;align-items:center;background:#2455db;color:white;font-size:11px;font-weight:700;border-radius:3px;padding:4px 7px}
+.ov-notice-info>strong{font-size:16px;line-height:1.5;display:block;overflow-wrap:anywhere}
+.ov-notice-by{font-size:13px;color:#636e7b;margin-top:6px;overflow-wrap:anywhere}
+.ov-notice-count{display:flex;align-items:stretch;flex-shrink:0}
+.ov-notice-count>div{min-width:84px;padding:0 14px;border-left:1px solid #dce1e9;display:grid;gap:5px;text-align:center}
+.ov-notice-count span{font-size:11px;color:#656f7c;white-space:nowrap}
+.ov-notice-count b{font-size:21px;font-variant-numeric:tabular-nums}
+.ov-notice-count>div:last-child b{color:#2455db}
+#noticeArchive{border-top:1px solid #ebedf0}
+#noticeArchive>h3{font-size:14px;margin:0;padding:16px 24px;background:#fafbfc;border-bottom:1px solid #edf0f4}
+.ov-alarm-table{overflow:auto;width:100%}
+.ov-alarm-table table{width:100%;border-collapse:collapse;min-width:600px}
+.ov-alarm-table th{font-size:12px;font-weight:600;background:#f8f9fa;color:#5c6571;white-space:nowrap}
+.ov-alarm-table td,.ov-alarm-table th{padding:14px 16px;vertical-align:top;border-bottom:1px solid #edf0f2}
+.ov-alarm-table td:first-child,.ov-alarm-table th:first-child{padding-left:24px}
+.ov-alarm-table td:last-child,.ov-alarm-table th:last-child{padding-right:24px}
+.ov-alarm-date{font-size:12px;white-space:nowrap;color:#656d79;font-variant-numeric:tabular-nums}
+.ov-activity{display:inline-block;font-weight:650;font-size:12px;white-space:nowrap;color:#2455db;background:#eaf0ff;padding:5px 8px;border-radius:4px;line-height:1.3}
+.ov-activity.is-return{color:#267049;background:#e9f5ec}
+.ov-activity.is-read{color:#626b78;background:#f0f2f5}
+.ov-alarm-product{display:grid;gap:3px;padding:0 0 8px}
+.ov-alarm-product+.ov-alarm-product{border-top:1px solid #eef0f4;padding-top:8px}
+.ov-alarm-product:last-child{padding-bottom:0}
+.ov-alarm-product strong{font-size:13px;overflow-wrap:anywhere}
+.ov-alarm-product span,.ov-alarm-product small,.ov-alarm-detail{font-size:12px;color:#68727e;overflow-wrap:anywhere}
+.ov-alarm-detail{display:block;margin-top:6px}
+.ov-alarm-pages{display:flex;justify-content:center;align-items:center;padding:16px;gap:12px;color:#68727e;font-size:12px}
+.ov-alarm-check{display:flex;align-items:center;gap:7px;padding:14px 24px;font-size:13px;color:#5b6470}
+.ov-alarm-check input{width:15px;height:15px;margin:0;accent-color:#2455db}
+@media(max-width:800px){.ov-alarm-head{padding:16px}.ov-notice-card{align-items:flex-start;flex-direction:column;padding:16px;gap:16px}.ov-notice-card.is-pinned{margin:12px;padding:16px}.ov-notice-count{width:100%}.ov-notice-count>div{flex:1;min-width:0;padding:0 8px}.ov-notice-count>div:first-child{border-left:0}.ov-alarm-head h2{font-size:16px}.ov-alarm-top{font-size:12px}.ov-alarm-table td:first-child,.ov-alarm-table th:first-child{padding-left:16px}}

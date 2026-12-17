@@ -182,7 +182,7 @@ async function backupPage(ticket){
 
 // Refresh only the active data view; never reload the browser or interrupt open dialogs.
 let autoBusy=false;
-async function tickAutoRefresh(){if(autoBusy||!profile||!autoRefresh||document.hidden||document.querySelector('dialog[open]')||document.querySelector('#content button:disabled:not(#prev):not(#next):not(#notificationPrev):not(#notificationNext)')||document.activeElement?.matches('#content input:not([type=checkbox]), #content select, #content textarea'))return;autoBusy=true;try{await autoRefresh()}catch(e){console.warn('자동 갱신 실패',e)}finally{autoBusy=false}}
+async function tickAutoRefresh(){if(autoBusy||!profile||!autoRefresh||document.hidden||document.querySelector('dialog[open]')||document.querySelector('#content button:disabled:not(#prev):not(#next):not(#notificationPrev):not(#notificationNext):not(#noticePrev):not(#noticeNext):not(#historyPrev):not(#historyNext)')||document.activeElement?.matches('#content input:not([type=checkbox]), #content select, #content textarea'))return;autoBusy=true;try{await autoRefresh()}catch(e){console.warn('자동 갱신 실패',e)}finally{autoBusy=false}}
 setInterval(tickAutoRefresh,10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tickAutoRefresh()});
 
@@ -193,11 +193,111 @@ async function updateNotificationBadge(){
  const b=document.querySelector('[data-notification-nav]');if(b)b.textContent=count?'알림 ('+count+')':'알림';
 }
 async function notificationPage(ticket){
- const c=$('#content'),user=profile.id;let busy=false,seq=0,page=0;
- c.innerHTML='<div class="panel"><h2>내 알림</h2><div class="toolbar"><button id="notificationReload">새로고침</button><button id="notificationRead" class="primary">전체 읽음 처리</button><label><input type="checkbox" id="notificationUnread">읽지 않은 알림만</label></div><p id="notificationStatus" role="status"></p><div id="notificationRows"></div><div class="toolbar"><button id="notificationPrev">이전</button><span id="notificationPage"></span><button id="notificationNext">다음</button></div></div>';
- const out=c.querySelector('#notificationRows'),status=c.querySelector('#notificationStatus'),read=c.querySelector('#notificationRead'),prev=c.querySelector('#notificationPrev'),next=c.querySelector('#notificationNext');
- async function refresh(){if(busy||ticket!==epoch)return;const n=++seq;let q=db.from('notifications').select('id,title,message,is_read,created_at',{count:'exact'}).eq('user_id',user);if(c.querySelector('#notificationUnread').checked)q=q.eq('is_read',false);const {data,error,count}=await q.order('created_at',{ascending:false}).order('id').range(page*30,page*30+29);if(ticket!==epoch||n!==seq)return;if(error){status.textContent='알림 조회 오류: '+error.message;return}if(page>0&&data.length===0){page=0;return refresh()}status.textContent='';out.innerHTML=data.length?table(data.map(r=>({...r,is_read:r.is_read?'읽음':'새 알림',created_at:new Date(r.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})})),[['is_read','상태'],['title','제목'],['message','내용'],['created_at','발생 일시']]):'<p>표시할 알림이 없습니다.</p>';prev.disabled=page===0;next.disabled=(page+1)*30>=count;c.querySelector('#notificationPage').textContent=`${page+1} / ${Math.max(1,Math.ceil(count/30))}`;await updateNotificationBadge()}
- c.querySelector('#notificationReload').onclick=refresh;c.querySelector('#notificationUnread').onchange=()=>{page=0;refresh()};prev.onclick=()=>{page--;refresh()};next.onclick=()=>{page++;refresh()};read.onclick=async()=>{if(busy||ticket!==epoch)return;busy=true;read.disabled=true;++seq;try{await rpc('mark_all_notifications_read');}catch(e){status.textContent='읽음 처리 오류: '+e.message;return}finally{busy=false;read.disabled=false}await refresh()};await refresh();if(ticket===epoch)autoRefresh=refresh;
+ const c=$('#content'),user=profile.id;
+ const active=()=>ticket===epoch&&profile?.id===user;
+ const labels={rental_created:'대여 신청',rental_checkout:'대여 처리',rental_returned:'반납',rental_bulk_returned:'일괄 반납',rental_cancelled:'대여 취소',rental_extended:'기한 연장',rental_item_due_date_changed:'반납 기한 변경',rental_mode_converted:'대여 방식 변경',rental_restored:'대여 복구'};
+ const date=t=>t?new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'';
+ c.innerHTML=`
+ <div class="ov-alarm">
+  <div class="ov-alarm-top"><span>재고 공지와 대여 활동을 확인하세요.</span><button type="button" id="notificationReload" class="ov-alarm-btn">새로고침</button></div>
+  <section class="panel ov-alarm-panel">
+   <div class="ov-alarm-head"><h2>재고 변경 공지</h2><span>최신 공지</span></div>
+   <p class="ov-alarm-status" id="noticeStatus" role="status">불러오는 중…</p>
+   <div id="noticeLatest"></div>
+   <div id="noticeArchive" hidden>
+    <h3>이전 재고 변경 이력</h3><div id="noticeOlder"></div>
+    <div class="ov-alarm-pages" id="noticePages"><button id="noticePrev" type="button">이전</button><span id="noticePage"></span><button id="noticeNext" type="button">다음</button></div>
+   </div>
+  </section>
+  <section class="panel ov-alarm-panel">
+   <div class="ov-alarm-head"><h2 id="rentalHistoryTitle">${profile.role==='owner'?'팀 전체 샘플 대여 히스토리':'내 샘플 대여 히스토리'}</h2><span>최신순</span></div>
+   <p class="ov-alarm-status" id="historyStatus" role="status">불러오는 중…</p>
+   <div id="historyRows"></div><div class="ov-alarm-pages" id="historyPages"><button id="historyPrev" type="button">이전</button><span id="historyPage"></span><button id="historyNext" type="button">다음</button></div>
+  </section>
+  <section class="panel ov-alarm-panel">
+   <div class="ov-alarm-head"><h2>내 알림</h2><button id="notificationRead" type="button" class="ov-alarm-btn">전체 읽음 처리</button></div>
+   <label class="ov-alarm-check"><input type="checkbox" id="notificationUnread">읽지 않은 알림만</label>
+   <p class="ov-alarm-status" id="notificationStatus" role="status">불러오는 중…</p>
+   <div id="notificationRows"></div><div class="ov-alarm-pages" id="notificationPages"><button id="notificationPrev" type="button">이전</button><span id="notificationPage"></span><button id="notificationNext" type="button">다음</button></div>
+  </section>
+ </div>`;
+ const el=id=>c.querySelector('#'+id), empty=t=>'<div class="ov-alarm-empty">'+esc(t)+'</div>';
+ const cache=new Map();function render(id,html){if(cache.get(id)!==html){el(id).innerHTML=html;cache.set(id,html)}}
+ const state={notice:0,history:0,notification:0}, seq={notice:0,history:0,notification:0};
+ let reading=false,refreshing=false;
+ const status=(id,t)=>{el(id).textContent=t;el(id).hidden=!t};
+ function pager(key,more,count){
+  el(key+'Prev').disabled=state[key]===0;el(key+'Next').disabled=!more;
+  el(key+'Page').textContent=count==null?(state[key]+1)+' 페이지':(state[key]+1)+' / '+Math.max(1,Math.ceil(count/30));
+  el(key+'Pages').hidden=state[key]===0&&!more;
+ }
+ function noticeCard(n,pinned){
+  const changed=Number(n.inserted||0)+Number(n.updated||0);
+  return `<article class="ov-notice-card ${pinned?'is-pinned':''}">
+    <div class="ov-notice-info"><div class="ov-notice-meta">${pinned?'<span class="ov-notice-pin">고정 공지</span>':''}<time>${esc(date(n.created_at))}</time></div>
+    <strong>샘플 재고 일괄 업데이트 완료</strong><div class="ov-notice-by">${esc(n.actor_name||'이름 미등록')} · ${esc(roles[n.actor_role]||'관리자')}</div></div>
+    <div class="ov-notice-count"><div><span>신규 등록</span><b>${esc(n.inserted||0)}</b></div><div><span>변경</span><b>${esc(n.updated||0)}</b></div><div><span>총 반영</span><b>${esc(changed)}</b></div></div>
+  </article>`;
+ }
+ async function notices(){
+  const n=++seq.notice;
+  try{
+   const data=await rpc('ov_get_sample_inventory_notices',{p_offset:state.notice*20,p_limit:20});
+   if(!active()||n!==seq.notice)return;
+   const owner=data.owner===true;el('noticeArchive').hidden=!owner;
+   render('noticeLatest',data.latest?noticeCard(data.latest,true):empty('아직 재고 일괄 변경 공지가 없습니다.'));
+   if(!owner){render('noticeOlder','');state.notice=0;return status('noticeStatus','')}
+   if(state.notice>0&&!data.older.length){state.notice=0;return notices()}
+   render('noticeOlder',data.older.length?data.older.map(r=>noticeCard(r,false)).join(''):empty('이전 재고 변경 내역이 없습니다.'));
+   pager('notice',data.has_more);status('noticeStatus','');
+  }catch(e){if(active()&&n===seq.notice){el('noticeArchive').hidden=true;render('noticeOlder','');render('noticeLatest','');status('noticeStatus','재고 공지 조회 오류: '+e.message)}}
+ }
+ function historyTable(rows,owner){
+  if(!rows.length)return empty('표시할 샘플 대여 이력이 없습니다.');
+  return '<div class="ov-alarm-table"><table><thead><tr><th>발생 일시</th><th>활동</th><th>대여자</th>'+(owner?'<th>처리자</th>':'')+'<th>상품</th></tr></thead><tbody>'+rows.map(r=>{
+   const returned=r.action==='rental_returned'||r.action==='rental_bulk_returned';
+   const details=r.is_open_ended===true?'기한 미정':r.due_date?'반납 예정일 '+r.due_date:'';
+   const items=(r.items||[]).map(i=>'<div class="ov-alarm-product"><strong>'+esc(i.style_code||i.name||'상품')+'</strong>'+(i.style_code&&i.name?'<span>'+esc(i.name)+'</span>':'')+'<small>'+esc([i.color,i.size,i.quantity!=null?(returned?'반납 ':'대여 ')+i.quantity+'개':''].filter(Boolean).join(' · '))+'</small></div>').join('');
+   return '<tr><td class="ov-alarm-date">'+esc(date(r.created_at))+'</td><td><span class="ov-activity '+(returned?'is-return':'')+'">'+esc(labels[r.action]||'대여 활동')+'</span>'+(details?'<small class="ov-alarm-detail">'+esc(details)+'</small>':'')+'</td><td>'+esc(r.borrower_name)+'</td>'+(owner?'<td>'+esc(r.actor_name)+'</td>':'')+'<td>'+items+'</td></tr>';
+  }).join('')+'</tbody></table></div>';
+ }
+ async function history(){
+  const n=++seq.history;
+  try{
+   const data=await rpc('ov_get_sample_rental_history',{p_offset:state.history*30,p_limit:30});
+   if(!active()||n!==seq.history)return;
+   el('rentalHistoryTitle').textContent=data.owner?'팀 전체 샘플 대여 히스토리':'내 샘플 대여 히스토리';
+   if(state.history>0&&!data.rows.length){state.history=0;return history()}
+   render('historyRows',historyTable(data.rows,data.owner===true));pager('history',data.has_more);status('historyStatus','');
+  }catch(e){if(active()&&n===seq.history){render('historyRows','');status('historyStatus','대여 이력 조회 오류: '+e.message);el('historyPages').hidden=true}}
+ }
+ async function personal(){
+  if(reading)return;const n=++seq.notification;
+  try{
+   let q=db.from('notifications').select('id,title,message,is_read,created_at',{count:'exact'}).eq('user_id',user);
+   if(el('notificationUnread').checked)q=q.eq('is_read',false);
+   const {data,error,count}=await q.order('created_at',{ascending:false}).order('id').range(state.notification*30,state.notification*30+29);
+   if(!active()||n!==seq.notification)return;if(error)throw Error(error.message);
+   if(state.notification>0&&!data.length){state.notification=0;return personal()}
+   render('notificationRows',data.length?'<div class="ov-alarm-table"><table><thead><tr><th>상태</th><th>제목</th><th>내용</th><th>발생 일시</th></tr></thead><tbody>'+data.map(r=>'<tr><td><span class="ov-activity '+(r.is_read?'is-read':'')+'">'+(r.is_read?'읽음':'새 알림')+'</span></td><td><strong>'+esc(r.title)+'</strong></td><td>'+esc(r.message)+'</td><td class="ov-alarm-date">'+esc(date(r.created_at))+'</td></tr>').join('')+'</tbody></table></div>':empty('표시할 알림이 없습니다.'));
+   pager('notification',(state.notification+1)*30<count,count);status('notificationStatus','');await updateNotificationBadge();
+  }catch(e){if(active()&&n===seq.notification)status('notificationStatus','알림 조회 오류: '+e.message)}
+ }
+ async function refresh(){if(!active()||refreshing)return;refreshing=true;try{await Promise.all([notices(),history(),personal()])}finally{refreshing=false}}
+ for(const [key,fetcher] of [['notice',notices],['history',history],['notification',personal]]){
+  el(key+'Prev').onclick=()=>{if(state[key]>0){state[key]--;fetcher()}};
+  el(key+'Next').onclick=()=>{state[key]++;fetcher()};
+  el(key+'Pages').hidden=true;
+ }
+ el('notificationReload').onclick=refresh;
+ el('notificationUnread').onchange=()=>{state.notification=0;personal()};
+ el('notificationRead').onclick=async()=>{
+  if(reading||!active())return;reading=true;el('notificationRead').disabled=true;++seq.notification;
+  try{await rpc('mark_all_notifications_read')}catch(e){if(active())status('notificationStatus','읽음 처리 오류: '+e.message);return}
+  finally{reading=false;if(active())el('notificationRead').disabled=false}
+  if(active()){state.notification=0;await personal()}
+ };
+ await refresh();if(active())autoRefresh=refresh;
 }
 setInterval(()=>{if(profile&&!document.hidden)updateNotificationBadge().catch(console.warn)},10000);
 
