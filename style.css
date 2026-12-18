@@ -419,3 +419,84 @@ dialog.ov-calendar-editor{width:min(660px,calc(100vw - 32px))}
 #teamCalendar .cal-due_today{background:#8a6209}
 .cal-legend-due{color:#8a6209}
 @media(max-width:700px){#teamCalendar .team-cal-grid{min-width:665px}}
+
+/* V46 — personal rental history */
+.ov46-rental-tools,.ov46-loan-card{min-width:0;padding:0;overflow:hidden}
+.ov46-rental-tools [hidden],.ov46-loan-card [hidden],.ov46-pager[hidden]{display:none!important}
+.ov46-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid #e6e9ed;padding:0 20px}
+.ov46-tabs button{min-height:61px;border:0;border-bottom:3px solid transparent;background:#fff;color:#68727f;font-size:15px;font-weight:600;line-height:1.5;padding:15px 7px 12px;text-align:center}
+.ov46-tabs button[aria-pressed=true]{border-bottom-color:#2455db;color:#2455db}
+.ov46-tabs button:hover{color:#2455db}
+.ov46-tabs strong{margin-left:7px;color:inherit;font-size:19px;font-variant-numeric:tabular-nums}
+.ov46-toolbar{display:flex;align-items:center;gap:10px;padding:20px 22px 12px;flex-wrap:wrap}
+.ov46-toolbar input,.ov46-toolbar select,.ov46-loan-actions input{height:42px;margin:0;border:1px solid #d8dce3;border-radius:6px;padding:9px 12px;background:#fff;color:#202733;min-width:0;font:inherit;font-size:13px}
+.ov46-toolbar input{flex:1 1 230px;width:auto}
+.ov46-toolbar select{width:145px}
+.ov46-toolbar button,.ov46-secondary,.ov46-primary,.ov46-pager button{border:1px solid #d8dce3;border-radius:5px;background:#fff;color:#343d4b;font-size:13px;font-weight:600;line-height:1.35;padding:9px 13px;min-height:37px;white-space:nowrap}
+.ov46-toolbar button{min-height:42px}
+.ov46-secondary:hover,.ov46-toolbar button:hover,.ov46-pager button:hover{background:#f3f6fb;color:#2455db}
+.ov46-primary{background:#2455db;color:#fff;border-color:#2455db}
+.ov46-primary:hover{background:#1745c4}
+.ov46-danger{color:#aa362b}
+.ov46-result{padding:0 22px 16px;font-size:12px;color:#717986;line-height:1.5}
+.ov46-result p{margin:8px 0 0;color:#2858d4;overflow-wrap:anywhere}
+.ov46-result p.is-error{color:#aa362b}
+.ov46-rental-list{display:grid;gap:14px}
+.ov46-rental-list>*.panel{margin:0}
+.ov46-empty{text-align:center;padding:46px 18px;color:#737d89;font-size:14px}
+.ov46-loan-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:19px 22px;background:#fafbfc;border-bottom:1px solid #e7eaf0}
+.ov46-loan-header h2{font-size:16px;font-weight:700;line-height:1.4;letter-spacing:-.25px;margin:0;overflow-wrap:anywhere}
+.ov46-loan-header p{font-size:12px;color:#6c7481;margin:5px 0 0}
+.ov46-loan-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ov46-loan-actions input{width:145px;height:37px}
+.ov46-loan-row{display:grid;grid-template-columns:20px minmax(180px,1fr) minmax(105px,124px) minmax(116px,136px) minmax(142px,170px);grid-template-areas:"select product date quantities actions";gap:14px;align-items:center;padding:20px 22px;border-bottom:1px solid #edf0f4;min-width:0}
+.ov46-loan-row:last-child{border-bottom:0}
+.ov46-loan-row.is-selected{background:#f3f6ff}
+.ov46-select{grid-area:select;display:grid;place-items:center}
+.ov46-select input[type=checkbox]{width:18px;height:18px;margin:0;padding:0;accent-color:#2455db;cursor:pointer}
+.ov46-product{grid-area:product;display:flex;align-items:center;gap:12px;min-width:0}
+.ov46-product>div + div{min-width:0}
+.ov46-product .ov-detail-thumb{width:64px;min-width:64px;aspect-ratio:4/5;flex-shrink:0}
+.ov46-product .ov-detail-thumb span{font-size:10px}
+.ov46-code{font-size:11px;color:#727d8e;overflow-wrap:anywhere;margin:0 0 4px}
+.ov46-name{display:block;padding:0;text-align:left;font-size:14px;font-weight:700;line-height:1.4;letter-spacing:-.15px;border:0;background:transparent;color:#171c24;overflow-wrap:anywhere}
+.ov46-name:hover{color:#2455db;text-decoration:underline}
+.ov46-product p{margin:5px 0 0;font-size:12px;color:#6c7584;overflow-wrap:anywhere}
+.ov46-date{grid-area:date;display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+.ov46-date strong{font-size:12px;font-weight:600;color:#5c6676;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ov46-state{display:inline-block;border-radius:4px;font-size:11px;font-weight:700;line-height:1.4;padding:5px 8px;white-space:nowrap;background:#f0f2f5;color:#606976}
+.ov46-state.is-late{background:#fdf0ee;color:#ab332a}
+.ov46-state.is-today,.ov46-state.is-open{background:#fff3df;color:#94620e}
+.ov46-state.is-active,.ov46-state.is-reserved{background:#edf2ff;color:#2455db}
+.ov46-state.is-returned{background:#eaf6ee;color:#237344}
+.ov46-state.is-unknown{background:#fff1dc;color:#8a5c13}
+.ov46-quantities{grid-area:quantities;display:flex;align-items:center;justify-content:center;gap:0;text-align:center}
+.ov46-quantities span{display:flex;flex-direction:column;gap:5px;flex:1;padding:0 5px;border-left:1px solid #e7eaf0;font-size:10px;white-space:nowrap;color:#737d8a}
+.ov46-quantities span:first-child{border:none}
+.ov46-quantities strong{font-size:16px;color:#242b35;line-height:1.15;font-variant-numeric:tabular-nums}
+.ov46-quantities span:last-child strong{color:#2455db}
+.ov46-item-actions{grid-area:actions;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.ov46-item-actions .ov46-secondary{font-size:11px;padding:7px 9px;min-height:32px}
+.ov46-return-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%}
+.ov46-return-controls input{width:60px;min-width:0;height:37px;max-width:80px;margin:0;padding:7px 8px;border:1px solid #d8dce3;border-radius:5px;background:#fff;color:#222;font-size:13px}
+.ov46-loan-footer{padding:13px 22px;background:#fafbfc;border-top:1px solid #e7eaf0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ov46-loan-footer>span{font-size:12px;font-weight:600;color:#677181}
+.ov46-loan-footer [data-bulk]{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px}
+.ov46-pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:20px 0;color:#657080;font-size:13px}
+.ov46-rental-tools button:disabled,.ov46-loan-card button:disabled,.ov46-pager button:disabled{opacity:.45;cursor:not-allowed}
+.ov46-rental-tools :focus-visible,.ov46-loan-card :focus-visible,.ov46-pager :focus-visible{outline:2px solid #2455db;outline-offset:2px}
+@media(max-width:1280px){
+ .ov46-loan-row{grid-template-columns:20px minmax(165px,1fr) minmax(95px,125px) 130px;grid-template-areas:"select product date quantities" ". product actions actions";gap:10px 12px}
+ .ov46-item-actions{justify-content:flex-end}
+ .ov46-return-controls{width:auto}
+}
+@media(max-width:760px){
+ .ov46-tabs{padding:0 8px}.ov46-tabs button{font-size:12px;padding:12px 3px 10px;min-height:48px}.ov46-tabs strong{font-size:15px;margin-left:3px}
+ .ov46-toolbar{padding:14px 12px 10px;gap:7px}.ov46-toolbar input{flex:1 1 100%}.ov46-toolbar select{flex:1}.ov46-result{padding:0 12px 12px}
+ .ov46-loan-header,.ov46-loan-footer{padding:14px 12px}
+ .ov46-loan-row{padding:14px 12px;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"select product product" ". date quantities" ". actions actions";gap:12px 8px}
+ .ov46-item-actions{justify-content:flex-start}.ov46-return-controls{margin-left:auto}
+ .ov46-quantities{justify-content:flex-end}.ov46-quantities span{padding:0 4px;font-size:10px}
+ .ov46-product .ov-detail-thumb{width:58px;min-width:58px}.ov46-name{font-size:13px}
+ .ov46-loan-footer [data-bulk] button{padding:8px 9px;font-size:12px}
+}
