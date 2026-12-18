@@ -322,3 +322,21 @@ dialog.ov-borrower-editor{width:min(510px,calc(100vw - 32px));max-width:none;max
 .ov-borrower-note{font-size:12px;color:#68727e;line-height:1.6;margin:12px 0 0}
 .ov-borrower-status{color:#a8342c;line-height:1.5;font-size:13px;margin:12px 0 0;overflow-wrap:anywhere}
 @media(max-width:620px){.ov-borrower-body{padding:18px 16px}.ov-calendar-detail .ov-detail-actions{flex-wrap:wrap}.ov-calendar-detail .ov-detail-actions button{min-width:92px;padding:10px 12px}}
+
+/* V41 — simple rental / return and schedule editing */
+dialog.ov-calendar-editor{width:min(570px,calc(100vw - 32px))}
+.ov-calendar-editor textarea,.ov-calendar-editor input[type=date]{box-sizing:border-box;width:100%;min-height:44px;border:1px solid #ccd3df;border-radius:6px;padding:11px 12px;background:#fff;font:inherit;font-size:14px;color:#171717}
+.ov-calendar-editor textarea{min-height:100px;resize:vertical;line-height:1.55}
+.ov-calendar-editor fieldset{min-width:0;margin:20px 0 0;padding:16px;border:1px solid #e2e6ee;border-radius:8px}
+.ov-calendar-editor legend{font-size:14px;font-weight:700;padding:0 7px}
+.ov-calendar-editor .ov-date-options{display:flex;flex-direction:column;gap:12px}
+.ov-calendar-editor .ov-date-options label{margin:0}
+.ov-calendar-editor .ov-date-options label:first-child{display:flex;align-items:center;gap:8px}
+.ov-calendar-editor input[type=checkbox]{margin:0;width:17px;height:17px;accent-color:#2455db}
+.ov-calendar-editor input[type=date]{margin-top:7px}
+.ov-calendar-editor input:disabled{opacity:.5;background:#f4f6f9}
+#events td:nth-child(5){white-space:pre-line;overflow-wrap:anywhere}
+#events .ov-event-edit{padding:9px 13px;border:1px solid #cdd5e4;border-radius:5px;background:white;color:#224fca;font:inherit;cursor:pointer;margin:3px 6px 3px 0;white-space:nowrap}
+#events .ov-event-edit:hover{background:#edf3ff}
+.rentalActions .ov-return-action,.rentalItems .ov-return-action{background:#2455db;color:#fff;border:1px solid #2455db;border-radius:6px;font-weight:700;padding:9px 15px;cursor:pointer;white-space:nowrap}
+.rentalActions .ov-return-action:disabled,.rentalItems .ov-return-action:disabled{opacity:.5;cursor:not-allowed}
