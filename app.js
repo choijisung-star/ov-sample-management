@@ -404,7 +404,7 @@ function ov43DuePanel(ticket){
    status('');
    const key=JSON.stringify([result.as_of,owner,next]);
    if(!loaded||signature!==key){rows=next;signature=key;loaded=true;render()}
-  }catch(e){if(active()&&n===sequence){status('반납 현황 조회 실패: '+e.message+(loaded?' (이전 조회 결과)':''));if(!loaded)list.textContent='새로고침하여 다시 조회해주세요.'}}
+  }catch(e){if(active()&&n===sequence){const needsUpdate=/ov43_due_items.*(?:schema cache|function)|Could not find the function.*ov43_due_items/i.test(e.message);status(needsUpdate?'반납 현황 조회 기능 업데이트가 필요합니다. 최고 관리자에게 문의해주세요.':'반납 현황 조회 실패: '+e.message+(loaded?' (이전 조회 결과)':''));if(!loaded)list.textContent=needsUpdate?'데이터베이스 업데이트 후 다시 조회해주세요.':'새로고침하여 다시 조회해주세요.'}}
  }
  root.querySelectorAll('[data-due-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.dueFilter;page=0;render()});
  search.oninput=()=>{page=0;render()};$r('[data-due-prev]').onclick=()=>{page=Math.max(0,page-1);render()};$r('[data-due-next]').onclick=()=>{page++;render()};
@@ -413,20 +413,69 @@ function ov43DuePanel(ticket){
  return refresh;
 }
 
+// V45 — display only borrower + short status. Use product-level completion dates.
+function ov45CalendarDayRows(result,date,now){
+ const returns=result.returns.filter(r=>r.start_date===date);
+ const completedIds=new Set(returns.filter(r=>r.status==='returned').map(r=>r.rental_item_id));
+ const partialIds=new Set(returns.filter(r=>r.status==='partial_return').map(r=>r.rental_item_id));
+ const spans=result.items.filter(r=>r.start_date<=date&&r.display_until>=date&&!completedIds.has(r.rental_item_id)&&!(r.status==='returned'&&partialIds.has(r.rental_item_id)));
+ const groups=new Map();
+ function add(r,isReturnEvent,label,state){
+  const key=JSON.stringify([r.rental_id,r.borrower_id,isReturnEvent,label,state,r.due_date]);
+  const item=ovDetailItem(r);
+  if(groups.has(key)){groups.get(key).detailItems.push(item);return}
+  groups.set(key,{...r,id:r.rental_id,isReturnEvent,calendarLabel:label,calendarState:state,detailItems:[item]});
+ }
+ for(const r of spans){
+  // A completed item can retain its historical rental days, but never its scheduled return day after actual completion.
+  if(r.status==='returned'){add(r,false,'대여','borrowed');continue}
+  if(partialIds.has(r.rental_item_id)){add(r,false,'부분 반납','partial_return');continue}
+  if(r.start_date>now){add(r,false,'대여 예정','approved');continue}
+  if(date===r.due_date&&r.due_date===now){add(r,false,'금일 반납','due_today');continue}
+  if(r.due_date<now&&date===r.due_date){add(r,false,'반납 지연','late');continue}
+  add(r,false,'대여','borrowed');
+ }
+ for(const r of returns){
+  // If some of this item's quantity is still out on the same day, one partial-return badge
+  // already exposes the rental and outstanding quantity; don't draw a duplicate return badge.
+  if(r.status==='partial_return'&&spans.some(x=>x.rental_item_id===r.rental_item_id))continue;
+  add(r,true,r.status==='returned'?'반납 완료':'부분 반납',r.status==='returned'?'returned':'partial_return');
+ }
+ return [...groups.values()];
+}
 async function teamCalendar(ticket,dueRefresh=async()=>{}){
  const root=$('#teamCalendar');if(!root)return;
  let month=today().slice(0,7),seq=0;
- root.innerHTML='<div class="cal-head"><h2>팀 전체 대여 일정</h2><div class="toolbar"><button data-prev aria-label="이전 달">‹</button><input type="month" aria-label="조회 월"><button data-next aria-label="다음 달">›</button><button data-today>오늘</button><button data-refresh>새로고침</button></div></div><p class="cal-legend">🔵 대여 예정　🟠 대여 중　🟣 부분 반납　🟢 반납 완료　🔴 반납 지연</p><div class="cal-body" aria-live="polite"></div>';
+ root.innerHTML='<div class="cal-head"><h2>팀 전체 대여 일정</h2><div class="toolbar"><button data-prev aria-label="이전 달">‹</button><input type="month" aria-label="조회 월"><button data-next aria-label="다음 달">›</button><button data-today>오늘</button><button data-refresh>새로고침</button></div></div><p class="cal-legend">🔵 대여 예정　🟠 대여　<span class="cal-legend-due">●</span> 금일 반납　🟣 부분 반납　🟢 반납 완료　🔴 반납 지연</p><div class="cal-body" aria-live="polite"></div>';
  const input=root.querySelector('input'),out=root.querySelector('.cal-body');
  function move(n){const [y,m]=month.split('-').map(Number);month=new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);refresh()}
  root.querySelector('[data-prev]').onclick=()=>move(-1);root.querySelector('[data-next]').onclick=()=>move(1);root.querySelector('[data-today]').onclick=()=>{month=today().slice(0,7);refresh()};root.querySelector('[data-refresh]').onclick=refresh;input.onchange=()=>{if(input.value){month=input.value;refresh()}};
  async function refresh(){const n=++seq;input.value=month;if(!out.hasChildNodes())out.textContent='일정 조회 중…';const [y,m]=month.split('-').map(Number),first=month+'-01',last=month+'-'+new Date(Date.UTC(y,m,0)).getUTCDate();try{
- const items=await rpc('get_item_rental_calendar',{p_start_date:first,p_end_date:last});const returns=await rpc('get_item_return_calendar',{p_start_date:first,p_end_date:last});const rows=items.map(i=>({...i,id:i.rental_id,detailItems:[ovDetailItem(i)]}));for(const e of returns)rows.push({...e,id:e.rental_id,purpose:e.title,due_date:e.end_date,status:'returned',isReturnEvent:true,detailItems:e.item_name?[ovDetailItem(e)]:[]});const names=new Map(rows.map(r=>[r.borrower_id,r.borrower_name]));
+ const result=await rpc('ov45_calendar',{p_start_date:first,p_end_date:last});if(!result||!Array.isArray(result.items)||!Array.isArray(result.returns))throw Error('일정 조회 응답을 확인해주세요.');const now=today();
  if(ticket!==epoch||n!==seq||!root.isConnected)return;
  const grid=document.createElement('div');grid.className='team-cal-grid';for(const day of ['일','월','화','수','목','금','토']){const el=document.createElement('div');el.className='cal-weekday';el.textContent=day;grid.append(el)}
  const start=new Date(Date.UTC(y,m-1,1)).getUTCDay();for(let i=0;i<start;i++){const el=document.createElement('div');el.className='cal-empty';grid.append(el)}
- for(let d=1;d<=Number(last.slice(-2));d++){const date=month+'-'+String(d).padStart(2,'0'),cell=document.createElement('div');cell.className='cal-day'+(date===today()?' cal-today':'');cell.innerHTML='<strong>'+d+'</strong>';for(const r of rows.filter(r=>r.start_date<=date&&r.due_date>=date)){const late=ovLoanActive(r)&&r.due_date<today(),state=late?'late':ovLoanState(r);const b=document.createElement('button');b.className='cal-event cal-'+state;const dueLabel=r.status==='returned'?'반납 완료':late?'반납 지연':r.status==='partial_return'?'부분 반납 / '+(r.due_date===today()?'금일 반납':'반납 '+r.due_date.slice(5).replace('-','/')):r.due_date===today()?'금일 반납':date===r.due_date?'반납 예정':'반납 '+r.due_date.slice(5).replace('-','/');b.textContent=(r.borrower_name||names.get(r.borrower_id)||'이름 확인 불가')+' ('+r.purpose+' / '+dueLabel+')';b.title=b.textContent;b.style.whiteSpace='normal';b.style.overflowWrap='anywhere';b.style.height='auto';b.onclick=()=>ovShowRentalDetail({title:r.purpose,borrower:r.borrower_name||names.get(r.borrower_id),start:r.start_date,end:r.due_date,state:r.isReturnEvent?'return_event':state,items:r.detailItems||[],kind:r.isReturnEvent?'return':'rental',rentalId:r.id,onChanged:async()=>{await Promise.all([open34(ticket),refresh(),dueRefresh()])},ticket,borrowerCorrection:!r.isReturnEvent&&r.id&&r.borrower_id&&profile?.role==='owner'?{rentalId:r.id,borrowerId:r.borrower_id,onSaved:async()=>{await Promise.all([open34(ticket),refresh(),dueRefresh()])}}:null,onTrash:!r.isReturnEvent&&!r.event_id&&profile?.role==='owner'&&!ovLoanActive(r)&&!['borrowed','partial_return'].includes(r.status)?async()=>{await rpc('trash_rental',{p_rental_id:r.id});if(ticket===epoch)await refresh()}:null});cell.append(b)}grid.append(cell)}out.replaceChildren(grid);if(!rows.length){const p=document.createElement('p');p.textContent='이번 달 대여 일정이 없습니다.';out.append(p)}
- }catch(e){if(ticket===epoch&&n===seq)out.textContent='일정 조회 오류: '+e.message}}
+ let count=0;
+ for(let d=1;d<=Number(last.slice(-2));d++){
+  const date=month+'-'+String(d).padStart(2,'0'),cell=document.createElement('div');
+  cell.className='cal-day'+(date===now?' cal-today':'');cell.innerHTML='<strong>'+d+'</strong>';
+  for(const r of ov45CalendarDayRows(result,date,now)){
+   count++;
+   const b=document.createElement('button');b.type='button';b.className='cal-event cal-'+r.calendarState;
+   b.textContent=(r.borrower_name||'이름 확인 불가')+' · '+r.calendarLabel;
+   b.title=b.textContent;b.setAttribute('aria-label',b.textContent+' 일정 상세');
+   const changed=async()=>{await Promise.all([open34(ticket),refresh(),dueRefresh()])};
+   b.onclick=()=>ovShowRentalDetail({title:r.purpose,borrower:r.borrower_name,start:r.start_date,end:r.due_date,
+    state:r.isReturnEvent?r.status:r.calendarState==='late'?'late':r.status,items:r.detailItems,
+    kind:r.isReturnEvent?'return':'rental',rentalId:r.id,onChanged:changed,ticket,
+    borrowerCorrection:!r.isReturnEvent&&r.id&&r.borrower_id&&profile?.role==='owner'?{rentalId:r.id,borrowerId:r.borrower_id,onSaved:changed}:null,
+    onTrash:!r.isReturnEvent&&profile?.role==='owner'&&r.id&&(r.rental_status==='returned'||r.rental_status==='approved'&&r.start_date>now)?async()=>{await rpc('trash_rental',{p_rental_id:r.id});if(ticket===epoch)await changed()}:null});
+   cell.append(b);
+  }
+  grid.append(cell);
+ }
+ out.replaceChildren(grid);if(!count){const p=document.createElement('p');p.textContent='이번 달 대여 일정이 없습니다.';out.append(p)}
+ }catch(e){if(ticket===epoch&&n===seq)out.textContent=/ov45_calendar.*(?:schema cache|function)|Could not find the function.*ov45_calendar/i.test(e.message)?'달력 조회 기능 업데이트가 필요합니다. 최고 관리자에게 문의해주세요.':'일정 조회 오류: '+e.message}}
  await refresh();if(ticket===epoch)autoRefresh=async()=>{const results=await Promise.all(['sample','prop'].map(t=>db.from('inventory').select('id',{count:'exact',head:true}).eq('item_type',t).is('deleted_at',null)));if(ticket!==epoch)return;if(!results.some(r=>r.error))document.querySelectorAll('#content .cards .card strong').forEach((el,i)=>{if(results[i])el.textContent=results[i].count});await Promise.all([open34(ticket),refresh(),dueRefresh()])};
 }
 const googleButton=document.querySelector('#google-login');

@@ -412,3 +412,10 @@ dialog.ov-calendar-editor{width:min(660px,calc(100vw - 32px))}
 #events td:nth-child(4){font-weight:650;color:#2455db;overflow-wrap:anywhere;min-width:110px}
 #events td:nth-child(6){white-space:pre-line;overflow-wrap:anywhere}
 @media(max-width:550px){.ov-schedule-product{align-items:flex-start;gap:9px;padding:12px}.ov-schedule-meta{gap:7px;padding:12px}.ov-schedule-meta dd{font-size:12px}.ov-schedule-item-qty{gap:7px}.ov-schedule-sku{font-size:14px}#events{overflow-x:auto}#events table{min-width:820px}}
+
+/* V45 — compact daily calendar labels. */
+#teamCalendar .cal-event{display:block;width:100%;height:auto;min-height:25px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;padding:5px 7px;font-size:12px;font-weight:600}
+#teamCalendar .cal-event:focus-visible{outline:2px solid #151a24;outline-offset:2px}
+#teamCalendar .cal-due_today{background:#8a6209}
+.cal-legend-due{color:#8a6209}
+@media(max-width:700px){#teamCalendar .team-cal-grid{min-width:665px}}
