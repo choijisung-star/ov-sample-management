@@ -340,3 +340,15 @@ dialog.ov-calendar-editor{width:min(570px,calc(100vw - 32px))}
 #events .ov-event-edit:hover{background:#edf3ff}
 .rentalActions .ov-return-action,.rentalItems .ov-return-action{background:#2455db;color:#fff;border:1px solid #2455db;border-radius:6px;font-weight:700;padding:9px 15px;cursor:pointer;white-space:nowrap}
 .rentalActions .ov-return-action:disabled,.rentalItems .ov-return-action:disabled{opacity:.5;cursor:not-allowed}
+
+/* V42: calendar return / note actions */
+.ov-detail-manage{grid-column:1/-1;width:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0 0;border-top:1px solid #edf0f4}
+.ov-detail-note{flex:1 1 180px;min-width:0;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:#5c6877}
+.ov-detail-secondary,.rentalItems .ov-event-edit{padding:9px 13px;border:1px solid #d5dce6;background:#fff;border-radius:6px;color:#244fc6;font-weight:650;cursor:pointer;white-space:nowrap}
+.ov-detail-return-qty{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px;color:#536071}
+.ov-detail-return-qty input{width:68px!important;padding:8px;border:1px solid #d5dce6;border-radius:6px;box-sizing:border-box}
+.ov-detail-return{border:1px solid #2455db;background:#2455db;color:#fff;font-size:14px;font-weight:700;min-height:40px;padding:10px 18px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.ov-detail-actions .ov-detail-return{min-width:110px;background:#2455db;color:white;border:1px solid #2455db}
+.ov-detail-actions .ov-detail-close:has(~ .ov-detail-return),.ov-detail-actions:has(.ov-detail-return) .ov-detail-close{background:white;color:#202936;border:1px solid #d6dce7}
+.ov-detail-return:disabled,.ov-detail-secondary:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:620px){.ov-detail-manage{gap:8px}.ov-detail-return-qty{margin-left:0}}
