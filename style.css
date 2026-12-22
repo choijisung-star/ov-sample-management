@@ -505,3 +505,109 @@ dialog.ov-calendar-editor{width:min(660px,calc(100vw - 32px))}
 .filters .stock-inclusion{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-height:38px;padding:0 10px;border:1px solid #dce1e8;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;color:#313a48}
 .filters .stock-inclusion input{margin:0;width:16px;height:16px;accent-color:#2455db;cursor:pointer}
 .filters .stock-inclusion:has(input:checked){border-color:#2455db;background:#eef3ff;color:#2455db}
+
+/* V49: inventory controls and table headings stay available while browsing. */
+.panel.inventory-panel {
+  --inventory-controls-height: 156px;
+  overflow: visible;
+  padding: 0 20px 20px;
+  scroll-margin-top: 8px;
+  min-width: 0;
+}
+.inventory-controls {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #fff;
+  padding: 18px 0 10px;
+  border-bottom: 1px solid #dfe3eb;
+  border-radius: 10px 10px 0 0;
+}
+.inventory-controls .toolbar {gap: 8px;}
+.inventory-controls .filters {margin: 10px 0 12px;}
+.inventory-controls .filters select,
+.inventory-controls .filters input[type="date"] {height: 38px;}
+.inventory-controls .filters input[type="date"] {width: auto;max-width: 100%;}
+.inventory-controls .filters > label {display: inline-flex;gap: 6px;align-items: center;}
+.inventory-controls .primary {padding: 10px 14px;min-height: 38px;white-space: nowrap;font-size: 13px;}
+.inventory-list-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.inventory-list-tools button {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 32px;
+  padding: 6px 12px;
+  background: white;
+  color: #344054;
+  border: 1px solid #d6dbe3;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.inventory-list-tools button:hover:not(:disabled) {border-color: #2455db;color: #2455db;background: #f3f6ff;}
+.inventory-pager {display: flex;gap: 8px;align-items: center;flex-wrap: wrap;}
+.inventory-pager #page {font-size: 13px;color: #485364;font-variant-numeric: tabular-nums;white-space: nowrap;margin-right: 4px;}
+.inventory-list:focus-visible {outline: 2px solid #2455db;outline-offset: 3px;}
+.inventory-list .inventory-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.inventory-table thead th {
+  position: sticky;
+  top: var(--inventory-controls-height);
+  z-index: 3;
+  color: #485364;
+  background: #f5f7fa;
+  font-weight: 650;
+  line-height: 1.35;
+  border-bottom: 1px solid #d8dee8;
+}
+.inventory-table th,.inventory-table td {overflow-wrap: anywhere;vertical-align: middle;}
+.inventory-table th:nth-child(1) {width: 54px;}
+.inventory-table th:nth-child(2) {width: 94px;}
+.inventory-table th:nth-child(3) {width: 18%;}
+.inventory-table th:nth-child(4) {width: 4.5%;}
+.inventory-table th:nth-child(5) {width: 8.5%;}
+.inventory-table th:nth-child(6) {width: 9%;}
+.inventory-table th:nth-child(7) {width: 10%;}
+.inventory-table th:nth-child(8) {width: 6%;}
+.inventory-table th:nth-child(9) {width: 5%;}
+.inventory-table th:nth-child(10) {width: 3.5%;}
+.inventory-table th:nth-child(11) {width: 6%;}
+.inventory-table th:nth-child(12) {width: 7%;}
+.inventory-table th:nth-child(13) {width: 4.5%;}
+.inventory-table th:nth-child(14),
+.inventory-table th:nth-child(15) {width: 4%;}
+.inventory-table th:nth-last-child(-n+2),.inventory-table td:nth-last-child(-n+2) {text-align: center;}
+.inventory-table tbody tr:hover td {background-color: #f8faff;}
+.inventory-table tbody tr.rental-selected:hover td {background-color: #eef4ff;}
+.inventory-empty {text-align:center;padding:24px 12px;margin:0;color:#687386;}
+@media (max-width: 1699px) {
+  .inventory-list {
+    overflow: auto;
+    max-height: max(260px, min(70vh, calc(100vh - var(--inventory-controls-height) - 150px)));
+    max-height: max(260px, min(70dvh, calc(100dvh - var(--inventory-controls-height) - 150px)));
+    scrollbar-width: thin;
+  }
+  .inventory-list .inventory-table {min-width: 1320px;}
+  .inventory-list .inventory-table thead th {top: 0;}
+}
+@media (max-width: 700px) {
+  .panel.inventory-panel {padding: 0 12px 12px;}
+  .inventory-controls {position: static;padding: 12px 0 8px;}
+  .inventory-controls .inventory-search > input {flex-basis: 100%;}
+  .inventory-controls .filters {margin: 10px 0;}
+  .inventory-controls .filters > label:not(.stock-inclusion) {flex-wrap: wrap;}
+  .inventory-list {max-height: max(280px, 55vh);max-height: max(280px, 55dvh);}
+}
+@media (max-height: 500px) {
+  .inventory-controls {position: static;}
+  .inventory-table thead th {top: 0;}
+}
