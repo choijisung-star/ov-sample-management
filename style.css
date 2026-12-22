@@ -617,3 +617,13 @@ dialog.ov-calendar-editor{width:min(660px,calc(100vw - 32px))}
 .inventory-controls .subtype-filter:disabled{color:#8c98a7;background:#f4f6f8;cursor:not-allowed}
 .inventory-table .inventory-subtype{display:block;color:#667085;font-size:11px;line-height:1.4;margin-top:4px;overflow-wrap:anywhere}
 @media(max-width:700px){.inventory-controls .subtype-filter{max-width:100%;flex:1 1 126px}}
+
+/* V52: list sorting and read-only filtered workbook download. */
+.inventory-list-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.inventory-sort-label{display:inline-flex;align-items:center;gap:6px;color:#626d7d;font-size:12px;white-space:nowrap}
+.inventory-sort-label select{width:auto;min-height:32px;padding:5px 26px 5px 8px;margin:0;background:#fff;border:1px solid #d6dbe3;border-radius:5px;color:#344054;font-size:12px}
+.inventory-list-tools #exportFilteredInventory{color:#2455db;border-color:#c4d2f6}
+.inventory-list-tools #exportFilteredInventory:disabled{opacity:.55;cursor:wait}
+#exportInventoryStatus{font-size:12px;color:#64748b;line-height:1.4;max-width:330px;overflow-wrap:anywhere}
+#exportInventoryStatus[data-error="true"]{color:#b42318}
+@media(max-width:700px){.inventory-list-actions{width:100%}.inventory-list-tools{gap:8px}.inventory-sort-label select{max-width:164px}}
