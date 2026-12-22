@@ -611,3 +611,9 @@ dialog.ov-calendar-editor{width:min(660px,calc(100vw - 32px))}
   .inventory-controls {position: static;}
   .inventory-table thead th {top: 0;}
 }
+
+/* V51: official style-type filter and readable classification. */
+.inventory-controls .subtype-filter{min-width:126px;max-width:210px;text-overflow:ellipsis}
+.inventory-controls .subtype-filter:disabled{color:#8c98a7;background:#f4f6f8;cursor:not-allowed}
+.inventory-table .inventory-subtype{display:block;color:#667085;font-size:11px;line-height:1.4;margin-top:4px;overflow-wrap:anywhere}
+@media(max-width:700px){.inventory-controls .subtype-filter{max-width:100%;flex:1 1 126px}}
