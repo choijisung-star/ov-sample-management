@@ -500,3 +500,8 @@ dialog.ov-calendar-editor{width:min(660px,calc(100vw - 32px))}
  .ov46-product .ov-detail-thumb{width:58px;min-width:58px}.ov46-name{font-size:13px}
  .ov46-loan-footer [data-bulk] button{padding:8px 9px;font-size:12px}
 }
+
+/* V48.1: 샘플 보유수량 0 옵션 필터 */
+.filters .stock-inclusion{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-height:38px;padding:0 10px;border:1px solid #dce1e8;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;color:#313a48}
+.filters .stock-inclusion input{margin:0;width:16px;height:16px;accent-color:#2455db;cursor:pointer}
+.filters .stock-inclusion:has(input:checked){border-color:#2455db;background:#eef3ff;color:#2455db}
