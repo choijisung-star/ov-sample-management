@@ -305,7 +305,191 @@ const cart=new Map();
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 async function rpc(name,args){const {data,error}=await db.rpc(name,args);if(error)throw Error(error.message);return data}
 function updateCartButton(){const b=$('#cartButton');if(b)b.textContent=`대여하기 (${cart.size})`}
-function openCart(refresh){if(!cart.size)return alert('상품을 먼저 선택하세요.');const d=document.createElement('dialog');d.className='rental-order';d.innerHTML=`<div class="order-head"><h2>상품별 대여 신청</h2><button type="button" id="closeCart" aria-label="닫기">×</button></div><form><div class="order-layout"><div class="order-left"><section class="order-section"><h3>대여 정보</h3><div class="order-person"><strong>${esc(profile.name)}</strong><span>대여자</span></div><label>대여 목적<input name="purpose" placeholder="촬영, 피팅 등 대여 목적 입력" required></label><label>대여 시작일<input name="start" type="date" min="${today()}" value="${today()}" required></label><label>비고<input name="notes" placeholder="추가 전달 사항 (선택)"></label></section><section class="order-section"><h3>대여 상품 <span id="orderCount"></span></h3><div class="order-bulk"><label>반납 예정일 일괄 설정<input name="bulk" type="date" value="${today()}"></label><button type="button" id="applyDue">일괄 적용</button></div><div id="cartRows"></div></section></div><div class="order-right"><section class="order-section order-summary"><h3>대여 신청 정보</h3><div class="order-stat"><span>선택 상품</span><b id="summaryCount"></b></div><div class="order-stat"><span>총 대여 수량</span><b id="summaryQty"></b></div><div class="order-stat"><span>반납 예정일 지정</span><b id="summaryFixed"></b></div><div class="order-stat"><span>반납 기한 미정</span><b id="summaryOpen"></b></div><p class="order-note">기한 미정 상품은 반납할 때까지 재고가 확보됩니다.</p><p role="status" id="cartStatus" aria-live="polite"></p><button type="button" id="checkStock">가용 수량 확인</button><button class="primary" id="submitOrder">대여 신청하기</button></section></div></div></form>`;document.body.append(d);d.showModal();const f=d.querySelector('form'),out=d.querySelector('#cartRows'),status=d.querySelector('#cartStatus');let busy=false;function summary(){const rows=[...cart.values()];const open=rows.filter(r=>r.open34).length;for(const [id,val] of Object.entries({orderCount:rows.length+'개',summaryCount:rows.length+'종',summaryQty:rows.reduce((n,r)=>n+(Number(r.wanted)||0),0)+'개',summaryFixed:(rows.length-open)+'종',summaryOpen:open+'종'}))d.querySelector('#'+id).textContent=val;d.querySelector('#submitOrder').disabled=!rows.length;d.querySelector('#checkStock').disabled=!rows.length;status.textContent=''}function render(){out.replaceChildren();for(const r of cart.values()){const row=document.createElement('div');row.className='order-item';row.innerHTML=`<div class="order-product"><div class="order-photo">이미지 없음</div><div class="order-product-info"><small>${esc(r.style_code||r.sku||'')}</small><strong>${esc(r.name)}</strong><span>${esc(r.color)} / ${esc(r.size)} · 보유 ${esc(r.quantity)}개</span></div><button type="button" class="order-remove">제거</button></div><div class="order-fields"><label>대여 수량<input type="number" min="1" max="${r.quantity}" value="${r.wanted}" required></label><label>반납 예정일<input type="date" min="${esc(f.elements.start.value)}" value="${esc(r.due34||f.elements.start.value)}" required></label><label class="order-open"><input type="checkbox" ${r.open34?'checked':''}> 기한 미정</label></div>`;const [qty,date,open]=row.querySelectorAll('input');date.disabled=open.checked;qty.oninput=()=>{r.wanted=Number(qty.value);summary()};date.oninput=()=>{r.due34=date.value;summary()};open.onchange=()=>{r.open34=open.checked;date.disabled=open.checked;summary()};r.due34=date.value;row.querySelector('button').onclick=()=>{cart.delete(r.id);updateCartButton();render()};out.append(row);if(r.image_url){const photo=row.querySelector('.order-photo');db.storage.from('product-images').createSignedUrl(r.image_url,300).then(({data,error})=>{if(!error&&data?.signedUrl&&photo.isConnected){const img=document.createElement('img');img.alt=r.name;img.src=data.signedUrl;photo.replaceChildren(img)}}).catch(()=>{})}}summary()}render();f.elements.start.onchange=()=>{render()};f.elements.purpose.oninput=()=>{status.textContent=''};f.elements.notes.oninput=()=>{status.textContent=''};d.querySelector('#applyDue').onclick=()=>{if(!f.elements.bulk.value)return;for(const r of cart.values()){r.due34=f.elements.bulk.value;r.open34=false}render()};function close(){if(!busy){d.remove();refresh()}}d.querySelector('#closeCart').onclick=close;d.oncancel=e=>{e.preventDefault();close()};async function run(submit){if(busy||!cart.size||!f.reportValidity())return;const items=[...cart.values()].map(r=>({inventory_id:r.id,quantity:r.wanted,due_date:r.open34?null:r.due34,is_open_ended:!!r.open34}));busy=true;const controls=[...f.querySelectorAll('input,button')],states=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);try{for(const i of items)await rpc('validate_rental_item_request',{p_inventory_id:i.inventory_id,p_quantity:i.quantity,p_start_date:f.elements.start.value,p_due_date:i.due_date,p_is_open_ended:i.is_open_ended});status.textContent='신청 가능합니다.';if(submit){await rpc('create_rental_per_item',{p_purpose:f.elements.purpose.value.trim(),p_start_date:f.elements.start.value,p_items:items,p_notes:f.elements.notes.value.trim()||null});cart.clear();d.remove();show('내 대여 내역')}}catch(e){status.textContent=e.message}finally{busy=false;controls.forEach((x,i)=>x.disabled=states[i])}}d.querySelector('#checkStock').onclick=()=>run(false);f.onsubmit=e=>{e.preventDefault();run(true)}}
+// V54: validate each selected option; the existing transactional RPC remains authoritative.
+function ovCartItemPayload(row){
+ return {inventory_id:row.id,quantity:row.wanted,due_date:row.open34?null:row.due34,is_open_ended:!!row.open34};
+}
+function ovCartDate(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const n=Date.parse(value+'T00:00:00Z');
+ return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===value;
+}
+function ovCartLocalIssue(row,start){
+ const qty=row.wanted;
+ if(!Number.isInteger(qty)||qty<1)return '대여 수량을 1개 이상 입력해주세요.';
+ if(row.quantity!=null&&Number.isFinite(Number(row.quantity))&&qty>Number(row.quantity))return '총 보유 수량을 초과했습니다. 수량을 확인해주세요.';
+ if(!row.open34){
+  if(!ovCartDate(row.due34))return '반납 예정일을 입력해주세요.';
+  if(row.due34<start)return '반납 예정일은 대여 시작일 이후여야 합니다.';
+ }
+ return '';
+}
+async function ovCheckCartItems(rows,start,alive,onResult){
+ const outcomes=new Map();
+ for(const row of rows){
+  if(!alive())return null;
+  const issue=ovCartLocalIssue(row,start);
+  let result=issue?{state:'issue',message:issue}:null;
+  if(!result){
+   onResult(row.id,{state:'checking',message:'선택한 기간의 재고를 확인 중입니다.'});
+   const payload=ovCartItemPayload(row);
+   try{
+    await rpc('validate_rental_item_request',{p_inventory_id:payload.inventory_id,p_quantity:payload.quantity,p_start_date:start,p_due_date:payload.due_date,p_is_open_ended:payload.is_open_ended});
+    if(!alive())return null;
+    result={state:'pass',message:'선택한 수량과 대여 기간을 신청할 수 있습니다.'};
+   }catch(e){
+    if(!alive())return null;
+    result={state:'issue',message:String(e?.message||'재고를 확인하지 못했습니다. 다시 시도해주세요.')};
+   }
+  }
+  outcomes.set(row.id,result);onResult(row.id,result);
+ }
+ return outcomes;
+}
+function openCart(refresh){
+ if(!profile?.is_active||document.querySelector('dialog[open]'))return;
+ if(!cart.size)return alert('상품을 먼저 선택하세요.');
+ const ticket=epoch,owner=profile.id,d=document.createElement('dialog');d.className='rental-order ov54-order';d.setAttribute('aria-labelledby','ov54OrderTitle');
+ d.innerHTML=`<div class="order-head"><h2 id="ov54OrderTitle">상품별 대여 신청</h2><button type="button" id="closeCart" aria-label="닫기">×</button></div>
+ <form novalidate><div class="order-layout"><div class="order-left">
+ <section class="order-section"><h3>대여 정보</h3><div class="order-person"><strong>${esc(profile.name)}</strong><span>대여자</span></div>
+ <label>대여 목적<input name="purpose" placeholder="촬영, 피팅 등 대여 목적 입력" required></label>
+ <label>대여 시작일<input name="start" type="date" min="${today()}" value="${today()}" required></label>
+ <label>비고<input name="notes" placeholder="추가 전달 사항 (선택)"></label></section>
+ <section class="order-section"><h3>대여 상품 <span id="orderCount"></span></h3>
+ <div class="order-bulk"><label>반납 예정일 일괄 설정<input name="bulk" type="date" min="${today()}" value="${today()}"></label><button type="button" id="applyDue">일괄 적용</button></div>
+ <div id="cartRows"></div></section></div>
+ <div class="order-right"><section class="order-section order-summary"><h3>대여 신청 정보</h3>
+ <div class="order-stat"><span>선택 상품</span><b id="summaryCount"></b></div>
+ <div class="order-stat"><span>총 대여 수량</span><b id="summaryQty"></b></div>
+ <div class="order-stat"><span>반납 예정일 지정</span><b id="summaryFixed"></b></div>
+ <div class="order-stat"><span>반납 기한 미정</span><b id="summaryOpen"></b></div>
+ <p class="order-note">기한 미정 상품은 반납할 때까지 재고가 확보됩니다.</p>
+ <div class="ov54-check-panel"><h4>상품별 가용 수량 확인</h4>
+ <div class="ov54-check-stats"><div><span>신청 가능</span><strong data-result-count="pass">0</strong></div><div><span>확인 필요</span><strong data-result-count="issue">0</strong></div><div><span>미확인</span><strong data-result-count="pending">0</strong></div></div>
+ <div class="ov54-check-progress"><div data-check-bar></div></div><p data-check-summary>먼저 가용 수량을 확인해주세요.</p>
+ <button type="button" class="ov54-focus-issue" data-focus-issue hidden>확인 필요 상품으로 이동</button></div>
+ <p role="status" id="cartStatus" aria-live="polite"></p>
+ <div data-review-attempt class="ov54-review-attempt" hidden><p>재시도 전에 내 대여 내역에서 실제 신청 여부를 확인해주세요.</p><button type="button" data-open-rental-history>내 대여 내역 확인</button></div>
+ <button type="button" id="checkStock">가용 수량 확인</button><button class="primary" id="submitOrder">대여 신청하기</button></section></div></div></form>`;
+ document.body.append(d);d.showModal();
+ const q=s=>d.querySelector(s),f=q('form'),out=q('#cartRows'),status=q('#cartStatus'),check=q('#checkStock'),submit=q('#submitOrder'),closeButton=q('#closeCart'),results=new Map(),nodes=new Map();
+ let busy=false,checking=false,uncertain=false;
+ const current=()=>d.isConnected&&ticket===epoch&&profile?.id===owner&&profile?.is_active===true;
+ const labels={pending:'미확인',checking:'확인 중',pass:'신청 가능',issue:'확인 필요'};
+ function setStatus(message='',kind='neutral'){status.textContent=message;status.dataset.kind=kind;}
+ function updateStats(){
+  const rows=[...cart.values()],open=rows.filter(r=>r.open34).length;
+  for(const [id,val] of Object.entries({orderCount:rows.length+'개',summaryCount:rows.length+'종',summaryQty:rows.reduce((n,r)=>n+(Number.isInteger(r.wanted)&&r.wanted>0?r.wanted:0),0)+'개',summaryFixed:(rows.length-open)+'종',summaryOpen:open+'종'}))q('#'+id).textContent=val;
+  const pass=rows.filter(r=>results.get(r.id)?.state==='pass').length,issue=rows.filter(r=>results.get(r.id)?.state==='issue').length,pending=rows.length-pass-issue;
+  for(const [key,count] of Object.entries({pass,issue,pending}))q('[data-result-count="'+key+'"]').textContent=count;
+  q('[data-check-bar]').style.width=(rows.length?(pass+issue)/rows.length*100:0)+'%';
+  q('[data-check-summary]').textContent=!rows.length?'선택한 상품이 없습니다.':checking?'상품별 확인 중 · '+(pass+issue)+' / '+rows.length+'개':issue?'확인 필요 상품의 수량 또는 기간을 확인해주세요.':pending?'선택한 수량과 기간을 확인해주세요.':'모든 상품의 사전 확인이 완료되었습니다.';
+  q('[data-focus-issue]').hidden=!issue;
+  q('[data-focus-issue]').disabled=busy;
+  check.disabled=busy||!rows.length;submit.disabled=busy||!rows.length||uncertain;
+  q('[data-review-attempt]').hidden=!uncertain;q('[data-open-rental-history]').disabled=busy;
+ }
+ function paint(id){
+  const node=nodes.get(id);if(!node)return;
+  const result=results.get(id)||{state:'pending',message:'수량 및 대여 기간 확인 전입니다.'};
+  node.dataset.checkState=result.state;node.querySelector('[data-item-badge]').textContent=labels[result.state];node.querySelector('[data-item-result]').textContent=result.message;
+ }
+ function setResult(id,result){results.set(id,result);paint(id);updateStats();}
+ function invalidate(id){
+  if(id===undefined){results.clear();for(const key of nodes.keys())paint(key);}
+  else{results.delete(id);paint(id);}
+  setStatus();updateStats();
+ }
+ function syncAvailabilityLocal(){
+  const start=f.elements.start.value;
+  if(!ovCartDate(start)||start<today())return;
+  for(const row of cart.values()){
+   const issue=ovCartLocalIssue(row,start);
+   if(issue){results.set(row.id,{state:'issue',message:issue});paint(row.id);}
+  }
+  updateStats();
+ }
+ function render(){
+  out.replaceChildren();nodes.clear();
+  if(!cart.size){const empty=document.createElement('p');empty.className='ov54-cart-empty';empty.textContent='선택된 상품이 없습니다. 상품 목록으로 돌아가 선택해주세요.';out.append(empty);}
+  for(const r of cart.values()){
+   const row=document.createElement('div');row.className='order-item';row.tabIndex=-1;
+   const start=f.elements.start.value,max=Number.isInteger(Number(r.quantity))?Math.max(0,Number(r.quantity)):null;
+   row.innerHTML=`<div class="order-product"><div class="order-photo">이미지 없음</div><div class="order-product-info"><small>${esc(r.style_code||r.sku||'')}</small><strong>${esc(r.name)}</strong><span>${esc(r.color)} / ${esc(r.size)} · 보유 ${esc(r.quantity)}개</span></div><button type="button" class="order-remove">제거</button></div>
+   <div class="order-fields"><label>대여 수량<input type="number" min="1" ${max===null?'':'max="'+max+'"'} step="1" value="${esc(r.wanted??'')}" required></label><label>반납 예정일<input type="date" min="${esc(start)}" value="${esc(r.due34??start)}" required></label><label class="order-open"><input type="checkbox" ${r.open34?'checked':''}> 기한 미정</label></div>
+   <div class="ov54-item-result"><span data-item-badge></span><span data-item-result></span></div>`;
+   const [qty,date,open]=row.querySelectorAll('input');date.disabled=open.checked;r.due34=date.value;
+   qty.oninput=()=>{r.wanted=qty.value===''?null:Number(qty.value);invalidate(r.id);syncAvailabilityLocal();};
+   date.oninput=()=>{r.due34=date.value;invalidate(r.id);syncAvailabilityLocal();};
+   open.onchange=()=>{r.open34=open.checked;date.disabled=open.checked;invalidate(r.id);syncAvailabilityLocal();};
+   row.querySelector('.order-remove').onclick=()=>{cart.delete(r.id);results.delete(r.id);updateCartButton();render();setStatus();};
+   out.append(row);nodes.set(r.id,row);paint(r.id);
+   if(r.image_url){
+    const photo=row.querySelector('.order-photo');
+    db.storage.from('product-images').createSignedUrl(r.image_url,300).then(({data,error})=>{if(!error&&data?.signedUrl&&current()&&photo.isConnected){const img=document.createElement('img');img.alt=r.name;img.src=data.signedUrl;photo.replaceChildren(img)}}).catch(()=>{});
+   }
+  }
+  updateStats();
+ }
+ render();syncAvailabilityLocal();
+ f.elements.start.oninput=()=>{invalidate();};
+ f.elements.start.onchange=()=>{
+  const start=f.elements.start.value;f.elements.bulk.min=start||today();
+  if(!f.elements.bulk.value||f.elements.bulk.value<start)f.elements.bulk.value=start;
+  invalidate();render();syncAvailabilityLocal();
+ };
+ f.elements.purpose.oninput=()=>setStatus();f.elements.notes.oninput=()=>setStatus();
+ q('#applyDue').onclick=()=>{
+  const value=f.elements.bulk.value,start=f.elements.start.value;
+  if(!ovCartDate(start)||start<today()){setStatus('대여 시작일을 확인해주세요.','error');f.elements.start.focus();return;}
+  if(!ovCartDate(value)||value<start){setStatus('일괄 반납 예정일은 대여 시작일 이후여야 합니다.','error');f.elements.bulk.focus();return;}
+  for(const r of cart.values()){r.due34=value;r.open34=false;}
+  invalidate();render();syncAvailabilityLocal();setStatus('모든 상품에 반납 예정일을 적용했습니다. 가용 수량을 다시 확인해주세요.');
+ };
+ q('[data-focus-issue]').onclick=()=>{
+  const id=[...cart.keys()].find(k=>results.get(k)?.state==='issue');
+  const node=nodes.get(id);if(node){node.scrollIntoView({block:'center',behavior:'smooth'});node.focus({preventScroll:true});}
+ };
+ function close(){if(!busy){d.remove();Promise.resolve().then(()=>refresh()).catch(console.warn);}}
+ closeButton.onclick=close;d.oncancel=e=>{e.preventDefault();close();};
+ q('[data-open-rental-history]').onclick=()=>{if(!current()||busy||!uncertain)return;d.remove();show('내 대여 내역');};
+ async function run(doSubmit){
+  if(!current()||busy||!cart.size||(doSubmit&&uncertain))return;
+  const start=f.elements.start.value,purpose=f.elements.purpose.value.trim(),notes=f.elements.notes.value.trim()||null;
+  f.elements.start.min=today();
+  if(!ovCartDate(start)||start<today()){setStatus('대여 시작일을 오늘 이후로 설정해주세요.','error');f.elements.start.focus();return;}
+  if(doSubmit&&!purpose){setStatus('대여 목적을 입력해주세요.','error');f.elements.purpose.focus();return;}
+  const rows=[...cart.values()].map(row=>({...row})),controls=[closeButton,...f.querySelectorAll('input,button')],disabled=controls.map(node=>node.disabled);
+  busy=true;checking=true;results.clear();for(const id of nodes.keys())paint(id);
+  controls.forEach(node=>node.disabled=true);check.textContent='확인 중…';submit.textContent=doSubmit?'확인 중…':'대여 신청하기';setStatus('상품별 가용 수량을 확인하고 있습니다.');updateStats();
+  try{
+   const outcome=await ovCheckCartItems(rows,start,current,setResult);
+   if(!current()||outcome===null)return;
+   checking=false;updateStats();
+   const issues=[...outcome.values()].filter(x=>x.state!=='pass').length;
+   if(issues){setStatus(issues+'개 상품을 확인해주세요. 대여 신청은 아직 실행하지 않았습니다.','error');return;}
+   setStatus('모든 상품의 사전 확인이 완료되었습니다.','success');
+   if(doSubmit){
+    submit.textContent='대여 신청 중…';setStatus('최종 재고를 확인하며 대여 신청 중입니다.');
+    try{
+     await rpc('create_rental_per_item',{p_purpose:purpose,p_start_date:start,p_items:rows.map(ovCartItemPayload),p_notes:notes});
+    }catch(e){
+     if(current()){uncertain=true;results.clear();for(const id of nodes.keys())paint(id);updateStats();setStatus('최종 신청 결과를 확인하지 못했습니다. '+String(e?.message||'오류 발생')+' 먼저 내 대여 내역에서 신청 여부를 확인해주세요.','error');}
+     return;
+    }
+    if(!current())return;
+    cart.clear();d.remove();show('내 대여 내역');
+   }
+  }catch(e){if(current()){results.clear();for(const id of nodes.keys())paint(id);setStatus('재고 확인 오류: '+String(e?.message||e),'error');}}
+  finally{
+   if(current()){
+    checking=false;busy=false;controls.forEach((node,i)=>node.disabled=disabled[i]);check.textContent='가용 수량 확인';submit.textContent='대여 신청하기';updateStats();
+   }
+  }
+ }
+ check.onclick=()=>run(false);f.onsubmit=e=>{e.preventDefault();void run(true);};
+}
 const statusNames={approved:'대여 예정',borrowed:'대여 중',partial_return:'부분 반납',returned:'반납 완료',cancelled:'취소'};
 const ovLoanStarted=r=>typeof r.start_date==='string'&&r.start_date<=today();
 const ovLoanState=r=>r.status==='approved'&&ovLoanStarted(r)?'borrowed':r.status;

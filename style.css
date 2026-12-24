@@ -676,3 +676,37 @@ dialog.ov-style-dialog[open]{display:flex;flex-direction:column}
 @media(max-width:650px){.ov-style-body{padding:12px;gap:12px}.ov-style-overview{padding:12px;gap:12px;align-items:flex-start}.ov-style-photo{width:80px;min-width:80px;min-height:90px}.ov-style-overview-text>strong{font-size:14px}.ov-style-stats{grid-template-columns:1fr;gap:4px;margin-top:5px}.ov-style-stats>div{display:flex;justify-content:space-between;align-items:center;padding:6px 8px}.ov-style-stats dd{margin:0;font-size:13px}.ov-style-footer{padding:12px}.ov-style-tools{padding:10px}.ov-style-table-scroll{max-height:38vh}}
 
 .ov-style-overview,.ov-style-section{flex:0 0 auto}
+
+/* V54: item-level rental preflight feedback. */
+.ov54-order .order-item{border-radius:5px}
+.ov54-order .order-item:focus-visible{outline:2px solid #2455db;outline-offset:5px}
+.ov54-order .ov54-item-result{display:flex;align-items:flex-start;gap:9px;min-height:37px;padding:9px 10px;margin-top:7px;border-radius:5px;background:#f4f6f9;border:1px solid #e9edf2;color:#667085;font-size:12px;line-height:1.5}
+.ov54-order .ov54-item-result [data-item-badge]{flex:none;font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;background:#e6e9ee;color:#596273;white-space:nowrap}
+.ov54-order .ov54-item-result [data-item-result]{min-width:0;overflow-wrap:anywhere;padding-top:1px}
+.ov54-order [data-check-state="checking"] .ov54-item-result{background:#f1f5ff;border-color:#dce5ff;color:#2455db}
+.ov54-order [data-check-state="checking"] [data-item-badge]{background:#dbe5ff;color:#2455db}
+.ov54-order [data-check-state="pass"] .ov54-item-result{background:#eef9f1;border-color:#d6efdd;color:#277443}
+.ov54-order [data-check-state="pass"] [data-item-badge]{background:#d4efdc;color:#277443}
+.ov54-order [data-check-state="issue"] .ov54-item-result{background:#fff3f0;border-color:#f9d8d3;color:#a73727}
+.ov54-order [data-check-state="issue"] [data-item-badge]{background:#fce0d9;color:#a73727}
+.ov54-order .ov54-check-panel{padding:13px 12px 11px;background:#f8fafc;border:1px solid #e3e8ef;border-radius:7px;margin:14px 0 10px}
+.ov54-order .ov54-check-panel h4{font-size:13px;margin:0 0 11px}
+.ov54-order .ov54-check-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ov54-order .ov54-check-stats>div{display:flex;flex-direction:column;gap:5px;padding:8px 4px;background:white;border:1px solid #e8ecf1;border-radius:5px;text-align:center;min-width:0}
+.ov54-order .ov54-check-stats span{font-size:11px;color:#687386;white-space:nowrap}
+.ov54-order .ov54-check-stats strong{font-size:19px;color:#667085;font-variant-numeric:tabular-nums}
+.ov54-order .ov54-check-stats [data-result-count="pass"]{color:#277443}
+.ov54-order .ov54-check-stats [data-result-count="issue"]{color:#aa382c}
+.ov54-order .ov54-check-progress{height:5px;background:#e3e8ef;overflow:hidden;border-radius:4px;margin:12px 0 8px}
+.ov54-order .ov54-check-progress>div{height:100%;width:0%;background:#2455db;transition:width .2s ease}
+.ov54-order [data-check-summary]{font-size:11px;color:#667085;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.ov54-order .order-summary .ov54-focus-issue{min-height:32px;margin:10px 0 0;background:#fff;border:1px solid #e5bbb3;color:#a73727;border-radius:5px;font-size:12px;font-weight:600}
+.ov54-order .ov54-focus-issue[hidden]{display:none}
+.ov54-order #cartStatus[data-kind="error"]{color:#a73727}
+.ov54-order #cartStatus[data-kind="success"]{color:#277443}
+.ov54-order .ov54-cart-empty{padding:28px 14px;text-align:center;color:#667085;background:#f8fafc;font-size:13px}
+.ov54-order button:disabled{opacity:.5;cursor:not-allowed}
+.ov54-order .ov54-review-attempt{padding:10px;border:1px solid #f1d9cf;background:#fff5ef;border-radius:5px;color:#944b25;font-size:12px;line-height:1.45;margin:8px 0}
+.ov54-order .ov54-review-attempt[hidden]{display:none}
+.ov54-order .ov54-review-attempt p{margin:0}
+.ov54-order .order-summary .ov54-review-attempt button{min-height:34px;margin:8px 0 0;font-size:12px;background:#fff;border:1px solid #e9c4b0;color:#944b25}
