@@ -627,3 +627,52 @@ dialog.ov-calendar-editor{width:min(660px,calc(100vw - 32px))}
 #exportInventoryStatus{font-size:12px;color:#64748b;line-height:1.4;max-width:330px;overflow-wrap:anywhere}
 #exportInventoryStatus[data-error="true"]{color:#b42318}
 @media(max-width:700px){.inventory-list-actions{width:100%}.inventory-list-tools{gap:8px}.inventory-sort-label select{max-width:164px}}
+
+/* V53: style-level option stock and staged rental selection. */
+#rows .ov-style-options-button{display:block;margin-top:6px;padding:4px 8px;border:1px solid #d3def7;border-radius:4px;color:#2455db;background:#f4f7ff;font-size:11px;font-weight:600;line-height:1.35;white-space:normal;text-align:left}
+#rows .ov-style-options-button:hover{background:#e7efff;border-color:#2455db}
+dialog.ov-style-dialog{width:min(990px,94vw);max-width:94vw;max-height:90vh;max-height:90dvh;padding:0;border:0;border-radius:12px;color:#1d2633;overflow:hidden}
+dialog.ov-style-dialog[open]{display:flex;flex-direction:column}
+.ov-style-body{min-height:0;overflow:auto;overscroll-behavior:contain;background:#f5f6f8;padding:22px 24px;display:flex;flex-direction:column;gap:16px}
+.ov-style-overview{display:flex;gap:20px;border:1px solid #e4e7eb;border-radius:8px;background:#fff;padding:18px;align-items:stretch;min-width:0}
+.ov-style-photo{width:132px;min-width:132px;min-height:132px;display:grid;place-items:center;border-radius:6px;background:#f2f4f7;color:#828c9c;font-size:12px;text-align:center;overflow:hidden}
+.ov-style-photo img{display:block;width:100%;height:100%;max-height:164px;object-fit:contain}
+.ov-style-overview-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.ov-style-code{font-size:12px;font-weight:600;color:#697586;overflow-wrap:anywhere}
+.ov-style-overview-text>strong{font-size:17px;line-height:1.4;overflow-wrap:anywhere}
+.ov-style-overview-text>p{margin:0;font-size:12px;color:#697586}
+.ov-style-stats{margin:10px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ov-style-stats>div{padding:10px 12px;border:1px solid #e6eaf0;background:#fafbfc;border-radius:6px;min-width:0}
+.ov-style-stats dt{font-size:11px;color:#667085}
+.ov-style-stats dd{margin:5px 0 0;font-size:17px;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ov-style-stats>div:last-child dd{color:#2455db}
+.ov-style-section{background:#fff;border:1px solid #e4e7eb;border-radius:8px;min-width:0;overflow:hidden}
+.ov-style-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:15px 16px;border-bottom:1px solid #e9edf2}
+.ov-style-tools h3{margin:0 auto 0 0;font-size:15px}
+.ov-style-tools label{display:flex;gap:5px;align-items:center;font-size:12px;color:#4b5563;white-space:nowrap}
+.ov-style-tools button{font-size:12px;padding:7px 12px;min-height:32px}
+.ov-style-dialog input[type=checkbox]{accent-color:#2455db;width:17px;height:17px;margin:0;vertical-align:middle;cursor:pointer}
+.ov-style-dialog input[type=checkbox]:disabled{cursor:not-allowed;opacity:.5}
+.ov-style-table-scroll{overflow:auto;max-height:42vh;max-height:42dvh}
+.ov-style-table-scroll table{border-collapse:separate;border-spacing:0;width:100%;min-width:660px;font-size:12px;table-layout:auto}
+.ov-style-table-scroll th{position:sticky;top:0;z-index:1;padding:10px 12px;background:#f5f7fa;color:#485364;white-space:nowrap;border-bottom:1px solid #dfe3e9}
+.ov-style-table-scroll td{padding:12px;border-bottom:1px solid #edf0f4;vertical-align:middle;overflow-wrap:anywhere}
+.ov-style-table-scroll td:nth-child(1),.ov-style-table-scroll td:nth-child(3),.ov-style-table-scroll td:nth-child(6),.ov-style-table-scroll td:nth-child(7){text-align:center;white-space:nowrap}
+.ov-style-table-scroll th:nth-child(1),.ov-style-table-scroll th:nth-child(3),.ov-style-table-scroll th:nth-child(6),.ov-style-table-scroll th:nth-child(7){text-align:center}
+.ov-style-table-scroll td small{display:block;color:#778292;font-size:11px;margin-top:3px}
+.ov-style-table-scroll .ov-style-soldout{background:#f8f9fb;color:#939caa}
+.ov-style-table-scroll .ov-style-chosen{background:#eef3ff}
+.ov-style-available{color:#2455db}
+.ov-style-unavailable,.ov-style-unknown{color:#757e8b}
+.ov-style-empty{margin:0;padding:23px 12px;text-align:center;color:#667085;font-size:13px}
+.ov-style-empty[hidden]{display:none}
+.ov-style-hint{margin:0;padding:12px 16px;background:#fafbfc;color:#667085;font-size:11px;line-height:1.5}
+.ov-style-footer{display:flex;flex:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border-top:1px solid #e4e7eb;padding:16px 24px}
+.ov-style-footer p{margin:0;color:#94620e;font-size:12px;line-height:1.4;max-width:500px}
+.ov-style-footer strong{display:block;font-size:13px;margin-top:5px;color:#2455db}
+.ov-style-footer .primary{white-space:nowrap;min-height:42px}
+.ov-style-dialog button:disabled{opacity:.5;cursor:not-allowed}
+.ov-style-dialog :focus-visible,#rows .ov-style-options-button:focus-visible{outline:2px solid #2455db;outline-offset:2px}
+@media(max-width:650px){.ov-style-body{padding:12px;gap:12px}.ov-style-overview{padding:12px;gap:12px;align-items:flex-start}.ov-style-photo{width:80px;min-width:80px;min-height:90px}.ov-style-overview-text>strong{font-size:14px}.ov-style-stats{grid-template-columns:1fr;gap:4px;margin-top:5px}.ov-style-stats>div{display:flex;justify-content:space-between;align-items:center;padding:6px 8px}.ov-style-stats dd{margin:0;font-size:13px}.ov-style-footer{padding:12px}.ov-style-tools{padding:10px}.ov-style-table-scroll{max-height:38vh}}
+
+.ov-style-overview,.ov-style-section{flex:0 0 auto}
