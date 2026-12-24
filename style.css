@@ -710,3 +710,20 @@ dialog.ov-style-dialog[open]{display:flex;flex-direction:column}
 .ov54-order .ov54-review-attempt[hidden]{display:none}
 .ov54-order .ov54-review-attempt p{margin:0}
 .ov54-order .order-summary .ov54-review-attempt button{min-height:34px;margin:8px 0 0;font-size:12px;background:#fff;border:1px solid #e9c4b0;color:#944b25}
+
+/* V55: compact personal rental history date and ordering controls. */
+.ov46-toolbar.ov55-main-toolbar{padding-bottom:9px}
+.ov55-main-toolbar [data-ov55-sort]{width:168px}
+.ov46-toolbar.ov55-date-toolbar{padding-top:0;padding-bottom:15px;gap:9px;align-items:flex-end}
+.ov55-date-toolbar label{display:flex;flex-direction:column;gap:5px;min-width:0;color:#657080;font-size:11px}
+.ov55-date-toolbar .ov55-date-field select{width:132px}
+.ov55-dates{display:flex;align-items:flex-end;gap:7px;min-width:0}
+.ov55-date-toolbar .ov55-dates input{width:135px;flex:none;height:42px;font-size:12px;padding:8px}
+.ov55-date-toolbar .ov55-date-separator{align-self:flex-end;display:flex;align-items:center;height:42px;color:#8b94a1;font-size:13px}
+.ov55-date-toolbar [data-ov55-week]{color:#2455db;border-color:#c7d5f7;background:#f5f8ff}
+.ov55-date-toolbar [data-ov55-export]{margin-left:auto;border-color:#c7d5f7;color:#2455db}
+.ov55-result-count{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.ov55-result-count strong{font-weight:600;color:#2455db;font-variant-numeric:tabular-nums}
+.ov55-date-toolbar button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:800px){.ov55-date-toolbar [data-ov55-export]{margin-left:0}.ov55-main-toolbar [data-ov55-sort]{width:160px;flex:1}.ov55-date-toolbar .ov55-date-field select{width:120px}.ov55-date-toolbar .ov55-dates input{width:128px}}
+@media(max-width:540px){.ov46-toolbar.ov55-date-toolbar{gap:8px;align-items:flex-end}.ov55-date-toolbar .ov55-date-field{flex:1 1 100%}.ov55-date-toolbar .ov55-date-field select{width:100%}.ov55-date-toolbar .ov55-dates{width:100%}.ov55-date-toolbar .ov55-dates label{flex:1 1 0;min-width:0}.ov55-date-toolbar .ov55-dates input{width:100%;min-width:0}.ov55-date-toolbar button{flex:1;padding:8px;font-size:12px}.ov55-result-count{gap:8px}}

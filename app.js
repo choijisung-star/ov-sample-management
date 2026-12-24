@@ -514,27 +514,67 @@ const ov46Rank={late:0,today:1,active:2,open:3,reserved:4,returned:5,cancelled:6
 function ov46RentalEntries(rentals,now){
  return rentals.flatMap(r=>(r.rental_items||[]).map(i=>({r,i,state:ov46ItemState(r,i,now),due:i.is_open_ended===true?null:i.due_date||r.due_date,remaining:ovDetailNumber(i.quantity)!==null&&ovDetailNumber(i.returned_quantity)!==null&&Number(i.quantity)>=Number(i.returned_quantity)?Number(i.quantity)-Number(i.returned_quantity):null})));
 }
-function ov46RentalFilter(entries,tab,filter,term){
- const terms=term.normalize('NFKC').toLocaleLowerCase('ko-KR').trim().split(/\s+/).filter(Boolean);
+// V55: shared date filtering, sort order and workbook rows for personal rental history.
+function ov55RangeValid({from='',to=''}={}){
+ return (!from||ovCartDate(from))&&(!to||ovCartDate(to))&&(!from||!to||from<=to);
+}
+function ov55PlusDays(date,days){
+ const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);
+}
+function ov46RentalFilter(entries,tab,filter,term,range={}){
+ const terms=term.normalize('NFKC').toLocaleLowerCase('ko-KR').trim().split(/\s+/).filter(Boolean),{field='start',from='',to=''}=range;
+ if(!ov55RangeValid(range))return [];
  return entries.filter(e=>{
   if(tab==='progress'&&!ov46Progress.has(e.state)||tab==='returned'&&e.state!=='returned')return false;
   if(tab!=='returned'&&filter!=='all'&&(filter==='open'?!(e.i.is_open_ended===true&&ov46Progress.has(e.state)):e.state!==filter))return false;
+  if(from||to){
+   const date=field==='due'?e.due:e.r.start_date;
+   if(!ovCartDate(date)||(from&&date<from)||(to&&date>to))return false;
+  }
   const i=e.i.inventory||{},hay=[i.name,i.style_code,i.sku,i.barcode,i.color,i.size,e.r.purpose,e.r.start_date,e.due,ov46States[e.state]].filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase('ko-KR');
   return terms.every(t=>hay.includes(t));
  });
 }
-function ov46GroupEntries(entries,tab){
+function ov55CompareDate(a,b,descending=false){
+ const x=ovCartDate(a),y=ovCartDate(b);
+ if(!x&&!y)return 0;
+ if(!x)return 1;
+ if(!y)return -1;
+ return descending?b.localeCompare(a):a.localeCompare(b);
+}
+function ov46GroupEntries(entries,tab,sorting='default'){
  const grouped=new Map();
  for(const e of entries){
   if(!grouped.has(e.r.id))grouped.set(e.r.id,{r:e.r,items:[]});
   grouped.get(e.r.id).items.push(e);
  }
- const groups=[...grouped.values()];
- if(tab==='progress'){
-  for(const g of groups)g.items.sort((a,b)=>ov46Rank[a.state]-ov46Rank[b.state]||String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(a.i.id).localeCompare(String(b.i.id)));
-  groups.sort((a,b)=>ov46Rank[a.items[0].state]-ov46Rank[b.items[0].state]||String(a.items[0].due||'9999').localeCompare(String(b.items[0].due||'9999'))||String(b.r.created_at||'').localeCompare(String(a.r.created_at||'')));
+ const groups=[...grouped.values()],id=(a,b)=>String(a.i.id).localeCompare(String(b.i.id)),recent=(a,b)=>String(b.r.created_at||'').localeCompare(String(a.r.created_at||''))||String(a.r.id).localeCompare(String(b.r.id));
+ const priority=(a,b)=>ov46Rank[a.state]-ov46Rank[b.state]||ov55CompareDate(a.due,b.due)||id(a,b);
+ if(sorting==='due_asc'||sorting==='due_desc'){
+  const descending=sorting==='due_desc',byDue=(a,b)=>ov55CompareDate(a.due,b.due,descending)||id(a,b);
+  for(const g of groups)g.items.sort(byDue);
+  groups.sort((a,b)=>ov55CompareDate(a.items[0].due,b.items[0].due,descending)||recent(a,b));
+ }else if(sorting==='start_asc'||sorting==='start_desc'){
+  for(const g of groups)if(tab==='progress')g.items.sort(priority);
+  groups.sort((a,b)=>ov55CompareDate(a.r.start_date,b.r.start_date,sorting==='start_desc')||recent(a,b));
+ }else if(sorting==='recent'){
+  for(const g of groups)if(tab==='progress')g.items.sort(priority);
+  groups.sort(recent);
+ }else if(tab==='progress'){
+  for(const g of groups)g.items.sort(priority);
+  groups.sort((a,b)=>ov46Rank[a.items[0].state]-ov46Rank[b.items[0].state]||ov55CompareDate(a.items[0].due,b.items[0].due)||recent(a,b));
  }
  return groups;
+}
+function ov55Outstanding(entries){
+ return entries.reduce((total,e)=>total+(ov46Progress.has(e.state)&&Number.isInteger(e.remaining)&&e.remaining>0?e.remaining:0),0);
+}
+function ov55RentalWorkbookRows(groups){
+ const header=['대여 목적','상품명','품번','SKU','바코드','색상','사이즈','대여 시작일','반납 예정일','상태','대여 수량','반납 수량','미반납 수량'];
+ return [header,...groups.flatMap(g=>g.items.map(e=>{
+  const i=e.i.inventory||{};
+  return [g.r.purpose||'',i.name||'',i.style_code||'',i.sku==null?'':String(i.sku),i.barcode==null?'':String(i.barcode),i.color||'',i.size||'',g.r.start_date||'',e.i.is_open_ended===true?'기한 미정':e.due||'',ov46States[e.state]||'상태 확인 필요',ovDetailNumber(e.i.quantity),ovDetailNumber(e.i.returned_quantity),e.state==='cancelled'?null:e.remaining];
+ }))];
 }
 function ov46ReturnPayload(selected,all=false){
  return selected.filter(x=>all||x.pick.checked).map(x=>{
@@ -582,14 +622,24 @@ async function rentalPage(ticket){
  <button type="button" data-ov46-tab="returned" aria-pressed="false">반납 완료 <strong>—</strong></button>
  <button type="button" data-ov46-tab="all" aria-pressed="false">전체 내역 <strong>—</strong></button>
  </div>
- <div class="ov46-toolbar"><input type="search" data-ov46-search aria-label="내 대여 상품 검색" placeholder="상품명 / 품번 / 색상 / 사이즈 검색">
+ <div class="ov46-toolbar ov55-main-toolbar"><input type="search" data-ov46-search aria-label="내 대여 상품 검색" placeholder="상품명 / 품번 / 색상 / 대여 목적 검색">
  <select data-ov46-filter aria-label="반납 상태"><option value="all">전체 상태</option><option value="today">금일 반납</option><option value="late">반납 지연</option><option value="open">기한 미정</option><option value="active">대여 중</option><option value="reserved">대여 예정</option><option value="returned" hidden>반납 완료</option><option value="cancelled" hidden>취소</option><option value="unknown" hidden>상태 확인 필요</option></select>
+ <select data-ov55-sort aria-label="정렬"><option value="default">기본 정렬</option><option value="recent">신청 최신순</option><option value="start_desc">대여 시작일 최신순</option><option value="start_asc">대여 시작일 오래된순</option><option value="due_asc">반납 예정일 빠른순</option><option value="due_desc">반납 예정일 늦은순</option></select>
  <button type="button" data-ov46-refresh>새로고침</button></div>
- <div class="ov46-result"><span data-ov46-count></span><p role="status" data-ov46-message hidden></p></div>
+ <div class="ov46-toolbar ov55-date-toolbar">
+  <label class="ov55-date-field"><span>조회 기준</span><select data-ov55-date-field aria-label="기간 조회 기준"><option value="start">대여 시작일</option><option value="due">반납 예정일</option></select></label>
+  <div class="ov55-dates"><label><span>시작일</span><input type="date" data-ov55-from aria-label="조회 시작일"></label><span class="ov55-date-separator" aria-hidden="true">~</span><label><span>종료일</span><input type="date" data-ov55-to aria-label="조회 종료일"></label></div>
+  <button type="button" data-ov55-week>7일 이내 반납</button><button type="button" data-ov55-clear>필터 초기화</button>
+  <button type="button" data-ov55-export class="ov55-export" disabled>검색 결과 엑셀</button>
+ </div>
+ <div class="ov46-result"><div class="ov55-result-count"><span data-ov46-count></span><strong data-ov55-outstanding></strong></div><p data-ov55-range-error class="is-error" role="status" hidden></p><p role="status" data-ov46-message hidden></p></div>
  </div><div data-ov46-list class="ov46-rental-list"><p class="panel">대여 내역을 불러오는 중…</p></div>
  <div class="ov46-pager" data-ov46-pager hidden><button type="button" data-ov46-prev data-ov46-disabled-ok>이전</button><span data-ov46-page></span><button type="button" data-ov46-next data-ov46-disabled-ok>다음</button></div>`;
  const root=c.querySelector('.ov46-rental-tools'),list=c.querySelector('[data-ov46-list]'),search=root.querySelector('[data-ov46-search]'),filterSelect=root.querySelector('[data-ov46-filter]'),pager=c.querySelector('[data-ov46-pager]'),message=root.querySelector('[data-ov46-message]');
- let tab='progress',filter='all',page=0,seq=0,busy=false,stale=false,loaded=false,signature='',rows=[],draft=false;
+ let tab='progress',filter='all',page=0,seq=0,busy=false,stale=false,loaded=false,signature='',rows=[],draft=false,exportGroups=[],exportFresh=false;
+ const sortSelect=root.querySelector('[data-ov55-sort]'),dateField=root.querySelector('[data-ov55-date-field]'),fromDate=root.querySelector('[data-ov55-from]'),toDate=root.querySelector('[data-ov55-to]'),exportButton=root.querySelector('[data-ov55-export]'),rangeError=root.querySelector('[data-ov55-range-error]');
+ const dateRange=()=>({field:dateField.value,from:fromDate.value,to:toDate.value});
+ const syncExport=()=>{exportButton.disabled=busy||stale||!loaded||!exportFresh||!exportGroups.length||!ov55RangeValid(dateRange());};
  const pageSize=6,active=()=>ticket===epoch&&profile?.id===user&&profile.is_active===true&&root.isConnected;
  const msg=(text,error=false)=>{if(!active())return;message.hidden=!text;message.textContent=text;message.classList.toggle('is-error',error)};
  function visibleControls(){return [...c.querySelectorAll('button,input,select')]}
@@ -598,34 +648,44 @@ async function rentalPage(ticket){
   if(!active()||busy&&!force||background&&(draft||document.querySelector('dialog[open]')))return false;
   const n=++seq;
   try{
-   const fetched=[];
-   for(let offset=0;;offset+=100){
-    const {data,error}=await db.from('rentals').select('id,borrower_id,purpose,start_date,due_date,status,rental_mode,created_at,rental_items(id,rental_id,inventory_id,quantity,returned_quantity,due_date,is_open_ended,inventory(id,name,style_code,sku,barcode,color,size,image_url))')
+   const fetched=[],seen=new Set();let expected=null;
+   for(;;){
+    const offset=fetched.length;
+    const {data,error,count}=await db.from('rentals').select('id,borrower_id,purpose,start_date,due_date,status,rental_mode,created_at,rental_items(id,rental_id,inventory_id,quantity,returned_quantity,due_date,is_open_ended,inventory(id,name,style_code,sku,barcode,color,size,image_url))',{count:'exact'})
       .eq('borrower_id',user).is('deleted_at',null).order('created_at',{ascending:false}).order('id').range(offset,offset+99);
-    if(error)throw Error(error.message);if(!active()||n!==seq)return false;
-    fetched.push(...(data||[]).filter(r=>r.borrower_id===user));if((data||[]).length<100)break;
+    if(!active()||n!==seq)return false;
+    if(error)throw Error(error.message);
+    if(!Array.isArray(data)||!Number.isInteger(count)||count<0)throw Error('대여 내역 조회 결과를 확인할 수 없습니다.');
+    if(expected===null)expected=count;
+    if(count!==expected||offset+data.length>expected||(!data.length&&offset<expected))throw Error('조회 중 대여 내역이 변경되었습니다. 다시 조회해주세요.');
+    for(const row of data){
+     if(!row.id||row.borrower_id!==user||seen.has(row.id))throw Error('대여 내역을 확인할 수 없습니다. 다시 조회해주세요.');
+     seen.add(row.id);fetched.push(row);
+    }
+    if(fetched.length===expected)break;
    }
    if(!active()||n!==seq)return false;
    // A user may have checked a product while a background read was running.
    if(background&&draft)return false;
-   const key=JSON.stringify([today(),fetched]);stale=false;
-   if(!loaded||key!==signature||force){rows=fetched;signature=key;loaded=true;render()}
+   const key=JSON.stringify([today(),fetched]),wasStale=stale;stale=false;exportFresh=true;
+   if(!loaded||key!==signature||force||wasStale){rows=fetched;signature=key;loaded=true;render()}
+   syncExport();
    if(!background||notice)msg(notice);
    return true;
-  }catch(err){if(active()&&n===seq){msg((notice?notice+' 다만 화면 갱신 실패: ':'조회 실패: ')+err.message,true);if(!loaded)list.innerHTML='<p class="panel">새로고침을 눌러 다시 조회해주세요.</p>';if(notice){stale=true;render()}}return false}
+  }catch(err){if(active()&&n===seq){exportFresh=false;msg((notice?notice+' 다만 화면 갱신 실패: ':'조회 실패: ')+err.message,true);if(!loaded)list.innerHTML='<p class="panel">새로고침을 눌러 다시 조회해주세요.</p>';if(notice){stale=true;render()}syncExport()}return false}
  }
  async function perform(fn,notice){
   if(busy||stale||!active())return;busy=true;++seq;
   const controls=visibleControls().map(b=>[b,b.disabled]);controls.forEach(([b])=>b.disabled=true);
   try{if(await fn()===false)return;draft=false;await refresh({force:true,notice})}
   catch(e){msg(e.message||'처리하지 못했습니다.',true)}
-  finally{busy=false;controls.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled})}
+  finally{busy=false;controls.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled});if(active())syncExport();}
  }
  async function editNote(r,i,b){
   if(busy||stale||!active()||b.disabled)return;
-  busy=true;++seq;b.disabled=true;
+  busy=true;++seq;b.disabled=true;syncExport();
   try{const info=await rpc('ov42_rental_info',{p_rental_id:r.id});if(!active())return;const item=info?.items?.find(q=>q.rental_item_id===i.id);if(!item?.event_id)throw Error('연결된 일정을 찾을 수 없습니다.');await ovOpenCalendarEditor({id:item.event_id,ticket,noteOnly:true,onSaved:()=>refresh({force:true,notice:'비고를 수정했습니다.'})})}
-  catch(err){msg(err.message,true)}finally{busy=false;if(b.isConnected)b.disabled=stale}
+  catch(err){msg(err.message,true)}finally{busy=false;if(b.isConnected)b.disabled=stale;if(active())syncExport()}
  }
  function openDetail(e){
   if(busy||stale||!active())return;
@@ -642,10 +702,13 @@ async function rentalPage(ticket){
   const counts={progress:entries.filter(e=>ov46Progress.has(e.state)).length,returned:entries.filter(e=>e.state==='returned').length,all:entries.length};
   root.querySelectorAll('[data-ov46-tab]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.ov46Tab===tab));b.querySelector('strong').textContent=counts[b.dataset.ov46Tab].toLocaleString('ko-KR')});
   filterSelect.hidden=tab==='returned';filterSelect.querySelectorAll('option').forEach(o=>{if(['returned','cancelled','unknown'].includes(o.value))o.hidden=tab!=='all'});filterSelect.value=filter;
-  const found=ov46RentalFilter(entries,tab,filter,search.value),groups=ov46GroupEntries(found,tab),pages=Math.max(1,Math.ceil(groups.length/pageSize));
+  const range=dateRange(),valid=ov55RangeValid(range),found=ov46RentalFilter(entries,tab,filter,search.value,range),groups=ov46GroupEntries(found,tab,sortSelect.value),pages=Math.max(1,Math.ceil(groups.length/pageSize));
+  exportGroups=groups;rangeError.hidden=valid;rangeError.textContent=valid?'':'조회 기간의 시작일은 종료일보다 늦을 수 없습니다.';
   page=Math.min(page,pages-1);root.querySelector('[data-ov46-count]').textContent=`상품 ${found.length.toLocaleString('ko-KR')}건 · 대여 ${groups.length.toLocaleString('ko-KR')}건`;
+  root.querySelector('[data-ov55-outstanding]').textContent=valid?`미반납·예약 ${ov55Outstanding(found).toLocaleString('ko-KR')}개`:'';
+  syncExport();
   list.replaceChildren();
-  if(!groups.length){const empty=document.createElement('p');empty.className='panel ov46-empty';empty.textContent=search.value.trim()||filter!=='all'?'조건에 맞는 상품이 없습니다.':tab==='progress'?'진행 중인 대여 상품이 없습니다.':tab==='returned'?'반납 완료된 상품이 없습니다.':'대여 내역이 없습니다.';list.append(empty)}
+  if(!groups.length){const empty=document.createElement('p');empty.className='panel ov46-empty';empty.textContent=!valid?'조회 기간을 확인해주세요.':search.value.trim()||filter!=='all'||range.from||range.to?'조건에 맞는 상품이 없습니다.':tab==='progress'?'진행 중인 대여 상품이 없습니다.':tab==='returned'?'반납 완료된 상품이 없습니다.':'대여 내역이 없습니다.';list.append(empty)}
   for(const group of groups.slice(page*pageSize,(page+1)*pageSize)){
    const {r,items}=group,box=document.createElement('section');box.className='panel ov46-loan-card';
    box.innerHTML=`<div class="ov46-loan-header"><div><h2>${esc(r.purpose||'대여 목적 미등록')}</h2><p>대여일 ${esc(r.start_date)} · 상품 ${items.length}건</p></div><div class="ov46-loan-actions"></div></div><div class="ov46-loan-items"></div><div class="ov46-loan-footer" hidden><span data-selected>0개 선택</span><div data-bulk></div></div>`;
@@ -693,10 +756,32 @@ async function rentalPage(ticket){
   }
   pager.hidden=pages<=1;c.querySelector('[data-ov46-page]').textContent=`${page+1} / ${pages}`;c.querySelector('[data-ov46-prev]').disabled=page===0;c.querySelector('[data-ov46-next]').disabled=page>=pages-1;
  }
- function resetFilters(){page=0;render()}
+ function changedView(){
+  const hadDraft=draft;
+  render();
+  if(hadDraft)msg('조회 조건을 변경하여 이전 반납 선택이 초기화되었습니다.');
+ }
+ function resetFilters(){page=0;changedView()}
  root.querySelectorAll('[data-ov46-tab]').forEach(b=>b.onclick=()=>{if(busy)return;tab=b.dataset.ov46Tab;filter='all';resetFilters()});
  search.oninput=()=>{if(!busy)resetFilters()};filterSelect.onchange=()=>{if(!busy){filter=filterSelect.value;resetFilters()}};
- c.querySelector('[data-ov46-prev]').onclick=()=>{if(!busy){page=Math.max(0,page-1);render()}};c.querySelector('[data-ov46-next]').onclick=()=>{if(!busy){page++;render()}};
+ for(const control of [sortSelect,dateField,fromDate,toDate])control.onchange=()=>{if(!busy)resetFilters()};
+ root.querySelector('[data-ov55-week]').onclick=()=>{
+  if(busy)return;
+  const now=today();tab='progress';filter='all';dateField.value='due';fromDate.value=now;toDate.value=ov55PlusDays(now,6);sortSelect.value='due_asc';resetFilters();
+ };
+ root.querySelector('[data-ov55-clear]').onclick=()=>{
+  if(busy)return;
+  search.value='';filter='all';sortSelect.value='default';dateField.value='start';fromDate.value='';toDate.value='';resetFilters();
+ };
+ exportButton.onclick=()=>{
+  if(!active()||busy||stale||!loaded||!exportFresh||!exportGroups.length||!ov55RangeValid(dateRange()))return;
+  try{
+   const data=ov55RentalWorkbookRows(exportGroups);
+   downloadWorkbook(xWorkbook(data,'내 대여 내역'),'OV-내-대여-내역-'+today()+'.xlsx');
+   msg('검색 결과 '+(data.length-1).toLocaleString('ko-KR')+'개 상품의 엑셀 다운로드를 시작했습니다.');
+  }catch(e){msg('다운로드 오류: '+String(e?.message||e),true);}
+ };
+ c.querySelector('[data-ov46-prev]').onclick=()=>{if(!busy){page=Math.max(0,page-1);changedView()}};c.querySelector('[data-ov46-next]').onclick=()=>{if(!busy){page++;changedView()}};
  root.querySelector('[data-ov46-refresh]').onclick=()=>{if(!busy)void refresh({force:true})};
  await refresh();if(active())autoRefresh=()=>refresh({background:true});
 }
