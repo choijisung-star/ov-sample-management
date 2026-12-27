@@ -302,7 +302,7 @@ async function ov60OpenWorklist(refresh){
   const token=++version;
   for(const g of visible.slice(page*OV60_PAGE_SIZE,(page+1)*OV60_PAGE_SIZE)){
    const tr=document.createElement('tr'),item=document.createElement('td'),product=document.createElement('div');product.className='ov60-item';
-   const photo=document.createElement('div');photo.className='ov60-thumb';product.append(photo);
+   const photo=document.createElement('button');photo.type='button';photo.className='ov60-thumb ov62-worklist-photo';photo.setAttribute('aria-label',(g.best.name||'상품')+' 이미지 보기');photo.onclick=()=>{if(alive()&&d.open&&!busy)void ov62OpenViewer(g.best,refresh,{parent:d,trigger:photo});};product.append(photo);
    const info=document.createElement('div');const name=document.createElement('strong');name.textContent=g.names.join(' / ')||'상품명 미등록';const code=document.createElement('small');code.textContent=[g.best.style_code||'품번 미등록',g.best.color_code,g.colors.join(' / ')].filter(Boolean).join(' · ');const season=document.createElement('small');season.textContent=[g.seasons.join(' / '),g.quantity+'개 보유'].filter(Boolean).join(' · ');info.append(name,code,season);product.append(info);item.append(product);
    const stageCell=document.createElement('td'),badge=document.createElement('span');badge.className='ov60-badge ov60-'+g.stage;badge.textContent=OV60_LABELS[g.stage];stageCell.append(badge);
    const coverage=document.createElement('td'),coverageStrong=document.createElement('strong');coverageStrong.textContent=g.registered+' / '+g.total;const bar=document.createElement('div');bar.className='ov60-meter';const fill=document.createElement('div');fill.style.width=(g.registered/g.total*100)+'%';bar.append(fill);const caption=document.createElement('small');caption.textContent=g.stage==='none'?'등록된 이미지 없음':'최고 단계 '+g.stageCount+' / '+g.total;coverage.append(coverageStrong,bar,caption);
@@ -350,15 +350,117 @@ async function ov60OpenWorklist(refresh){
  await load();
 }
 
+// V62 — read-only photo viewer, independent of the image editor.
+const OV62_ZOOMS=[100,150,200,250,300];
+function ov62StepZoom(value,delta){const i=OV62_ZOOMS.indexOf(value);return OV62_ZOOMS[Math.max(0,Math.min(OV62_ZOOMS.length-1,(i<0?0:i)+delta))];}
+function ov62CanOpen(parent,dialogs){return parent?parent.open&&parent.isConnected&&dialogs.length===1&&dialogs[0]===parent:dialogs.length===0;}
+async function ov62OpenViewer(row,refresh,{parent=null,trigger=null}={}){
+ if(!profile?.is_active||!row?.id||!ov62CanOpen(parent,[...document.querySelectorAll('dialog[open]')]))return;
+ const user=profile.id,ticket=epoch,canManage=!parent&&admin();
+ const d=document.createElement('dialog');d.className='ov62-viewer';d.setAttribute('aria-labelledby','ov62Title');
+ d.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov62Title">상품 이미지 보기</h2><p data-product-name>${esc(row.name||'상품명 미등록')}</p><p class="ov62-identity" data-product-code>${esc([row.style_code,row.color_code||row.color,row.size].filter(Boolean).join(' · '))}</p></div><button class="ov-detail-x" type="button" aria-label="닫기">×</button></div>
+ <div class="ov62-body"><div class="ov62-toolbar"><div class="ov62-current"><strong data-kind>이미지 조회 중…</strong><span data-counter>— / —</span></div><div class="ov62-zoom"><button type="button" class="editor-secondary" data-zoom-out aria-label="축소" disabled>−</button><button type="button" class="editor-secondary" data-fit aria-label="화면에 맞춤" disabled>100%</button><button type="button" class="editor-secondary" data-zoom-in aria-label="확대" disabled>+</button></div></div>
+ <div class="ov62-stage-wrap"><div class="ov62-stage" data-stage tabindex="0" aria-label="확대 이미지 보기 영역"><div class="ov62-canvas" data-canvas><span>이미지 조회 중…</span></div></div><button type="button" class="ov62-arrow ov62-prev" data-prev aria-label="이전 이미지" disabled>‹</button><button type="button" class="ov62-arrow ov62-next" data-next aria-label="다음 이미지" disabled>›</button></div>
+ <div class="ov62-strip" data-strip role="group" aria-label="이미지 선택"></div></div>
+ <div class="ov-detail-footer"><p role="status" data-status aria-live="polite">사진을 불러오는 중입니다.</p><div class="ov-detail-actions">${canManage?'<button type="button" class="editor-secondary" data-manage disabled>이미지 관리</button>':''}<button type="button" class="primary" data-close>닫기</button></div></div>`;
+ document.body.append(d);d.showModal();
+ const get=s=>d.querySelector(s),stage=get('[data-stage]'),canvas=get('[data-canvas]'),strip=get('[data-strip]'),status=get('[data-status]'),prev=get('[data-prev]'),next=get('[data-next]'),minus=get('[data-zoom-out]'),plus=get('[data-zoom-in]'),fit=get('[data-fit]'),manage=get('[data-manage]');
+ const alive=()=>d.isConnected&&d.open&&epoch===ticket&&profile?.id===user&&profile.is_active===true&&(!parent||parent.open&&parent.isConnected);
+ let latest=null,entries=[],index=0,zoom=100,revision=0,loaded=false,observer=null,pan=null;
+ const thumbnails=[],cache=new Map();
+ function close(restore=true){
+  revision++;observer?.disconnect();cache.clear();pan=null;
+  if(d.open)d.close();d.remove();
+  if(restore&&trigger?.isConnected)trigger.focus({preventScroll:true});
+ }
+ get('.ov-detail-x').onclick=get('[data-close]').onclick=()=>close();
+ d.oncancel=e=>{e.preventDefault();close()};
+ function say(message,error=false){status.textContent=message;status.classList.toggle('is-error',error);}
+ function setZoom(value){
+  if(!OV62_ZOOMS.includes(value))return;
+  const old=zoom,x=stage.clientWidth?(stage.scrollLeft+stage.clientWidth/2)/Math.max(stage.scrollWidth,1):0.5,y=stage.clientHeight?(stage.scrollTop+stage.clientHeight/2)/Math.max(stage.scrollHeight,1):0.5;
+  zoom=value;canvas.style.width=zoom+'%';canvas.style.height=zoom+'%';stage.classList.toggle('is-zoomed',zoom>100);
+  // Keep the same point near the centre during zoom. The native scroll area allows inspecting the full image.
+  if(zoom===100){stage.scrollLeft=0;stage.scrollTop=0;}
+  else{stage.scrollLeft=stage.scrollWidth*(old===100?.5:x)-stage.clientWidth/2;stage.scrollTop=stage.scrollHeight*(old===100?.5:y)-stage.clientHeight/2;}
+  fit.textContent=zoom+'%';fit.disabled=!loaded;minus.disabled=!loaded||zoom===100;plus.disabled=!loaded||zoom===OV62_ZOOMS.at(-1);
+ }
+ function fetchImage(entry){
+  if(!cache.has(entry.id)){
+   const promise=Promise.resolve().then(()=>ov58MakeImage(entry,(latest?.name||row.name||'상품')+' '+OV58_KIND[entry.kind])).catch(()=>null);
+   cache.set(entry.id,promise);promise.then(img=>{if(!img&&cache.get(entry.id)===promise)cache.delete(entry.id)});
+  }
+  return cache.get(entry.id);
+ }
+ async function fillThumb(button,entry){
+  if(!alive()||!button.isConnected)return;
+  const img=await fetchImage(entry);if(!alive()||!button.isConnected)return;
+  const pic=button.querySelector('.ov62-mini-picture');if(img)pic.replaceChildren(img.cloneNode(false));else pic.textContent='조회 불가';
+ }
+ function renderStrip(){
+  observer?.disconnect();strip.replaceChildren();thumbnails.length=0;
+  if(!entries.length)return;
+  // Only visible thumbnails are fetched; the main photo and thumbnails share one in-memory request.
+  if(typeof IntersectionObserver==='function')observer=new IntersectionObserver(list=>{
+   if(!alive()){observer?.disconnect();return;}
+   for(const hit of list)if(hit.isIntersecting){observer.unobserve(hit.target);const i=Number(hit.target.dataset.photoIndex);void fillThumb(hit.target,entries[i]);}
+  },{root:strip,rootMargin:'0px 100px',threshold:0.01});
+  entries.forEach((entry,i)=>{
+   const b=document.createElement('button');b.type='button';b.className='ov62-mini';b.dataset.photoIndex=String(i);b.setAttribute('aria-label',(i+1)+'번째 '+OV58_KIND[entry.kind]+' 보기');b.setAttribute('aria-pressed','false');
+   const pic=document.createElement('span');pic.className='ov62-mini-picture';pic.textContent='이미지';
+   const label=document.createElement('small');label.textContent=OV58_KIND[entry.kind];b.append(pic,label);b.onclick=()=>void select(i);strip.append(b);thumbnails.push(b);if(observer)observer.observe(b);else void fillThumb(b,entry);
+  });
+ }
+ async function select(i){
+  if(!alive()||i<0||i>=entries.length)return;
+  const token=++revision;index=i;loaded=false;setZoom(100);
+  const entry=entries[i];get('[data-kind]').textContent=(i===0?'대표 · ':'')+OV58_KIND[entry.kind];get('[data-counter]').textContent=(i+1)+' / '+entries.length;prev.disabled=i===0;next.disabled=i===entries.length-1;
+  thumbnails.forEach((b,k)=>{b.classList.toggle('is-active',i===k);b.setAttribute('aria-pressed',String(i===k));});
+  thumbnails[i]?.scrollIntoView({block:'nearest',inline:'nearest'});
+  const placeholder=document.createElement('span');placeholder.textContent='이미지 불러오는 중…';canvas.replaceChildren(placeholder);say('이미지 조회 중…');
+  const img=await fetchImage(entry);if(!alive()||token!==revision)return;
+  if(!img){
+   const message=document.createElement('div');message.className='ov62-image-error';const p=document.createElement('p');p.textContent='이미지를 불러오지 못했습니다.';const retry=document.createElement('button');retry.className='editor-secondary';retry.type='button';retry.textContent='다시 불러오기';retry.onclick=()=>{cache.delete(entry.id);void select(index)};message.append(p,retry);canvas.replaceChildren(message);say('이 이미지는 조회할 수 없습니다. 다른 이미지를 선택하거나 다시 시도해주세요.',true);return;
+  }
+  const copy=img.cloneNode(false);copy.draggable=false;canvas.replaceChildren(copy);loaded=true;setZoom(100);say('확대 + / − · ← → 이미지 이동');
+ }
+ prev.onclick=()=>void select(index-1);next.onclick=()=>void select(index+1);
+ minus.onclick=()=>{if(loaded)setZoom(ov62StepZoom(zoom,-1))};plus.onclick=()=>{if(loaded)setZoom(ov62StepZoom(zoom,1))};fit.onclick=()=>{if(loaded)setZoom(100)};
+ // Zoomed desktop drag-to-pan; touch devices retain native scroll gestures.
+ stage.onpointerdown=e=>{if(!loaded||zoom===100||e.pointerType!=='mouse'||e.button!==0)return;pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:stage.scrollLeft,top:stage.scrollTop};stage.setPointerCapture(e.pointerId);stage.classList.add('is-panning');e.preventDefault();};
+ stage.onpointermove=e=>{if(pan?.id!==e.pointerId)return;stage.scrollLeft=pan.left+pan.x-e.clientX;stage.scrollTop=pan.top+pan.y-e.clientY;};
+ function endPan(e){if(pan?.id!==e.pointerId)return;pan=null;stage.classList.remove('is-panning');}
+ stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=endPan;
+ canvas.ondblclick=()=>{if(loaded)setZoom(zoom===100?200:100)};
+ d.onkeydown=e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||!alive()||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
+  if(e.key==='ArrowLeft'){e.preventDefault();if(!prev.disabled)void select(index-1);}
+  else if(e.key==='ArrowRight'){e.preventDefault();if(!next.disabled)void select(index+1);}
+  else if(e.key==='+'||e.key==='='){e.preventDefault();if(loaded)setZoom(ov62StepZoom(zoom,1));}
+  else if(e.key==='-'){e.preventDefault();if(loaded)setZoom(ov62StepZoom(zoom,-1));}
+  else if(e.key==='0'){e.preventDefault();if(loaded)setZoom(100);}
+ };
+ if(manage)manage.onclick=()=>{if(!latest||!alive()||!admin())return;const item=latest;close(false);void ov58OpenGallery(item,refresh);};
+ try{
+  const {data,error}=await db.from('inventory').select(OV58_IMAGE_COLS).eq('id',row.id).is('deleted_at',null).maybeSingle();
+  if(!alive())return;if(error||!data)throw Error(error?.message||'상품을 찾을 수 없습니다.');
+  latest=data;entries=ov58Ordered(data);
+  get('[data-product-name]').textContent=data.name||'상품명 미등록';get('[data-product-code]').textContent=[data.style_code,data.color_code||data.color,data.size].filter(Boolean).join(' · ');
+  if(manage)manage.disabled=!admin();
+  if(!entries.length){get('[data-kind]').textContent='이미지 미등록';get('[data-counter]').textContent='0 / 0';canvas.textContent='등록된 이미지가 없습니다.';say(canManage?'이미지 관리에서 사진을 등록할 수 있습니다.':'등록된 이미지가 없습니다.');return;}
+  renderStrip();await select(0);
+ }catch(e){if(alive()){canvas.textContent='상품 이미지 조회 실패';say('조회 실패: '+(e.message||String(e)),true);}}
+}
+
 function renderImageDrop(cell,r,refresh){
- const box=document.createElement('button');box.type='button';box.className='ov58-list-thumb';box.setAttribute('aria-label',(r.name||'상품')+' 이미지 '+(admin()?'관리':'보기'));
+ const box=document.createElement('button');box.type='button';box.className='ov58-list-thumb';box.setAttribute('aria-label',(r.name||'상품')+' 이미지 보기');
  cell.style.minWidth='84px';cell.append(box);
  const caption=document.createElement('small');caption.className='ov58-thumb-label';cell.append(caption);
  const pic=document.createElement('span');pic.className='ov58-list-picture';box.append(pic);
  const entries=ov58Ordered(r);
  caption.textContent=entries.length?OV58_KIND[entries[0].kind]+(entries.length>1?' +'+(entries.length-1):''):(admin()?'이미지 등록':'미등록');
  void ov58Paint(pic,r,()=>box.isConnected,entries,entry=>{caption.textContent=OV58_KIND[entry.kind]+(entries.length>1?' +'+(entries.length-1):'');});
- box.onclick=()=>{if(!document.querySelector('dialog[open]'))void ov58OpenGallery(r,refresh)};
+ box.onclick=()=>{if(document.querySelector('dialog[open]'))return;if(!entries.length&&admin())void ov58OpenGallery(r,refresh);else void ov62OpenViewer(r,refresh,{trigger:box});};
  if(admin()){
   box.ondragover=e=>{e.preventDefault();imageDragUntil=Date.now()+2500;box.classList.add('is-drop')};
   box.ondragleave=()=>box.classList.remove('is-drop');
@@ -944,7 +1046,7 @@ async function ovOpenStyleOptions(item,ticket,refresh,includeZero=false){
  const d=document.createElement('dialog');d.className='ov-style-dialog';d.id='ovStyleOptions';d.setAttribute('aria-labelledby','ovStyleTitle');
  d.innerHTML=`<div class="ov-detail-header"><div><h2 id="ovStyleTitle">상품 옵션 재고</h2><p>${esc(code)} · ${esc(item.name??'')}</p></div><button type="button" class="ov-detail-x" aria-label="닫기">×</button></div>
  <div class="ov-style-body">
-  <div class="ov-style-overview"><div class="ov-style-photo" aria-label="품번 대표 이미지"><span>이미지 미등록</span></div><div class="ov-style-overview-text"><div class="ov-style-code">${esc(code)}</div><strong>${esc(item.name??'상품명 미등록')}</strong><p>${esc([item.season,item.category,ovStyleType(code)?.label].filter(Boolean).join(' · ')||'')}</p><dl class="ov-style-stats"><div><dt>등록 옵션</dt><dd data-stat="count">—</dd></div><div><dt>총 보유</dt><dd data-stat="total">—</dd></div><div><dt>오늘 대여 가능</dt><dd data-stat="available">—</dd></div></dl></div></div>
+  <div class="ov-style-overview"><button type="button" class="ov-style-photo ov62-option-photo" aria-label="품번 대표 이미지 확대 보기" disabled><span>이미지 미등록</span></button><div class="ov-style-overview-text"><div class="ov-style-code">${esc(code)}</div><strong>${esc(item.name??'상품명 미등록')}</strong><p>${esc([item.season,item.category,ovStyleType(code)?.label].filter(Boolean).join(' · ')||'')}</p><dl class="ov-style-stats"><div><dt>등록 옵션</dt><dd data-stat="count">—</dd></div><div><dt>총 보유</dt><dd data-stat="total">—</dd></div><div><dt>오늘 대여 가능</dt><dd data-stat="available">—</dd></div></dl></div></div>
   <section class="ov-style-section"><div class="ov-style-tools"><h3>색상 · 사이즈별 재고</h3><label><input type="checkbox" data-zero ${includeZero?'checked':''}>품절 상품 포함</label><button type="button" class="editor-secondary" data-reload>새로고침</button></div>
   <div class="ov-style-table-scroll"><table><thead><tr><th scope="col">선택</th><th scope="col">색상 / 색상코드</th><th scope="col">사이즈</th><th scope="col">바코드</th><th scope="col">보관 위치</th><th scope="col">총 보유</th><th scope="col">대여 가능</th></tr></thead><tbody data-options></tbody></table></div>
   <p class="ov-style-empty" data-empty>옵션 재고 조회 중…</p><p class="ov-style-hint">오늘 기준 가용 수량입니다. 현재 가용 수량이 0개여도 미래 일정의 대여 가능 여부는 신청 화면에서 확인할 수 있습니다.</p></section>
@@ -980,12 +1082,12 @@ async function ovOpenStyleOptions(item,ticket,refresh,includeZero=false){
  }
  zero.onchange=()=>{if(loaded&&!busy)render()};
  async function photo(row,version){
-  const node=get('.ov-style-photo');return ov58Paint(node,row,()=>current()&&version===revision&&node.isConnected);
+  const node=get('.ov-style-photo');node.disabled=false;node.onclick=()=>{if(current()&&!busy&&version===revision)void ov62OpenViewer(row,refresh,{parent:d,trigger:node});};return ov58Paint(node,row,()=>current()&&version===revision&&node.isConnected);
  }
  async function load(){
   if(!current()||busy)return;
   const version=++revision,alive=()=>current()&&version===revision;
-  busy=true;reload.disabled=true;zero.disabled=true;apply.disabled=true;status.textContent='';body.replaceChildren();empty.hidden=false;empty.textContent='옵션 재고 조회 중…';
+  busy=true;reload.disabled=true;zero.disabled=true;apply.disabled=true;get('.ov-style-photo').disabled=true;status.textContent='';body.replaceChildren();empty.hidden=false;empty.textContent='옵션 재고 조회 중…';
   for(const key of ['count','total','available'])get('[data-stat="'+key+'"]').textContent='—';
   try{
    const next=await ovCollectStyleOptions(code,alive);if(!alive()||next===null)return;
@@ -1054,7 +1156,7 @@ function editItem(type,r,refresh){if(!admin())return;const qtyEditable=!r||canDi
 const field=(key,wide=false)=>{const label=fields.find(f=>f[0]===key)[1],value=r?.[key]??'';let control;if(key==='category'&&type==='sample'){control=`<select name="category"><option value="">미분류</option>${[...new Set(['아우터','상의','하의','잡화',...(r?.category?[r.category]:[])])].map(v=>`<option value="${esc(v)}" ${r?.category===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`}else if(key==='notes'){control=`<textarea name="notes" rows="3" placeholder="기타 참고 사항">${esc(value)}</textarea>`}else{control=`<input name="${key}" ${key==='release_date'?'type="date"':'type="text"'} value="${esc(value)}" ${key==='name'?'required placeholder="한글 또는 영문 상품명"':''}>`}return `<label class="editor-field${wide?' editor-wide':''}"><span>${esc(label)}${key==='name'?'<span class="editor-required"> *</span>':''}</span>${control}</label>`};
 d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="editorTitle">${r?'상품 정보 수정':'신규 상품 등록'}</h2>${r?`<p>${esc(r.style_code||r.name)}${r.size?' · '+esc(r.size):''}</p>`:''}</div><button type="button" id="editorX" class="editor-x" title="닫기" aria-label="닫기">×</button></div>
 <div class="editor-body">
- <section class="editor-image-panel"><h3>도식화 원본</h3><p class="ov58-editor-hint">모델컷·제품컷 및 대표 썸네일 순서는 상품 목록의 이미지를 클릭해 관리하세요.</p><div class="drop editor-drop" tabindex="0" aria-label="도식화 이미지 드래그 앤 드롭"><div class="editor-preview"><img id="preview" alt="상품 도식화" hidden><span id="editorImageEmpty">이미지 미등록</span></div><p>이미지를 이곳에 드래그하거나 선택하세요.</p><input type="file" accept="image/jpeg,image/png,image/webp" id="photo" hidden><button type="button" class="editor-secondary" id="choosePhoto">이미지 선택</button><small>JPG, PNG, WEBP · 최대 5MB</small></div>${r?.image_url?'<label class="editor-remove"><input type="checkbox" id="removePhoto"> 기존 이미지 연결 해제</label>':''}</section>
+ <section class="editor-image-panel"><h3>도식화 원본</h3><p class="ov58-editor-hint">모델컷·제품컷 및 대표 썸네일 순서는 상품 목록 이미지 보기 → 이미지 관리에서 변경하세요.</p><div class="drop editor-drop" tabindex="0" aria-label="도식화 이미지 드래그 앤 드롭"><div class="editor-preview"><img id="preview" alt="상품 도식화" hidden><span id="editorImageEmpty">이미지 미등록</span></div><p>이미지를 이곳에 드래그하거나 선택하세요.</p><input type="file" accept="image/jpeg,image/png,image/webp" id="photo" hidden><button type="button" class="editor-secondary" id="choosePhoto">이미지 선택</button><small>JPG, PNG, WEBP · 최대 5MB</small></div>${r?.image_url?'<label class="editor-remove"><input type="checkbox" id="removePhoto"> 기존 이미지 연결 해제</label>':''}</section>
  <div class="editor-fields">
   <section class="editor-section"><h3>기본 정보</h3><div class="editor-grid">${field('name',true)}${field('season')}${field('category')}${field('release_date')}${field('style_code')}</div></section>
   <section class="editor-section"><h3>상품 식별 및 옵션</h3><div class="editor-grid">${field('sku')}${field('barcode')}${field('color')}${field('color_code')}${field('size')}${field('location')}<label class="editor-field editor-wide"><span>총 보유 수량</span><input name="quantity" type="number" min="0" step="1" value="${r?.quantity??0}" max="1000000" ${qtyEditable?'':'disabled'} required>${r?(qtyEditable?'<small>총 보유 수량을 직접 수정할 수 있습니다. 대여 중인 재고의 감소는 제한됩니다.</small>':'<small>직접 수정은 최고 관리자·부관리자만 가능합니다. 재고 관리자는 엑셀 재고 관리를 이용하세요.</small>'):''}</label></div></section>
