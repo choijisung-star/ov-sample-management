@@ -1810,3 +1810,76 @@ dialog.ov75-dialog::backdrop{background:#121a2b80}
  .ov75-dialog .ov-detail-footer{padding:10px 12px;flex-wrap:wrap}
  .ov75-dialog .ov-detail-actions{flex-wrap:wrap;margin-left:auto}
 }
+
+/* V76: preparation picking checklist */
+.ov64-toolbar .ov76-open{background:#edf3ff;color:#2455db;border:1px solid #c3d2f5;border-radius:5px;min-height:36px;padding:7px 10px;font-weight:700;font-size:12px;white-space:nowrap}
+.ov64-toolbar .ov76-open:hover{background:#dbe7ff;border-color:#2455db}
+dialog.ov76-checklist{width:min(1140px,calc(100vw - 28px));height:min(820px,94dvh);max-width:none;max-height:94dvh;margin:auto;padding:0;overflow:hidden;background:#fff;color:#171717;border:0;border-radius:10px;box-shadow:0 22px 64px #0003}
+dialog.ov76-checklist[open]{display:flex;flex-direction:column}
+dialog.ov76-checklist::backdrop{background:#121a2b80}
+.ov76-checklist .ov-detail-header{padding:18px 22px}
+.ov76-body{display:flex;flex:1;min-height:0;flex-direction:column;gap:10px;padding:16px 20px;background:#f5f6f8;overflow:auto}
+.ov76-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:none}
+.ov76-summary>div{background:#fff;border:1px solid #dfe4eb;border-radius:6px;padding:12px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ov76-summary span{color:#536075;font-size:12px;font-weight:650}
+.ov76-summary strong{color:#2455db;font-size:22px;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ov76-summary [data-ov76-short]{color:#a4661d;font-size:16px}
+.ov76-progress{height:6px;flex:none;background:#e1e5eb;border-radius:20px;overflow:hidden}
+.ov76-progress i{display:block;height:100%;width:0;background:#2455db;transition:width .2s ease}
+.ov76-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none}
+.ov76-toolbar>input,.ov76-toolbar>select{min-width:0;min-height:36px;border:1px solid #d7dce5;border-radius:5px;background:#fff;padding:8px 10px;color:#344054;font-size:13px}
+.ov76-toolbar>input{flex:1 1 220px}
+.ov76-toolbar>select{flex:0 1 160px}
+.ov76-toolbar>button{font-size:12px;min-height:36px;white-space:nowrap}
+.ov76-status,.ov76-hint{margin:0;line-height:1.5;font-size:12px;color:#536075;overflow-wrap:anywhere}
+.ov76-status{font-weight:650;color:#344054}
+.ov76-status.is-error{color:#b34237}
+.ov76-table-wrap{flex:1;min-height:150px;border:1px solid #dfe4eb;border-radius:6px;background:#fff;overflow:auto}
+.ov76-table-wrap table{width:100%;min-width:720px;border-collapse:collapse;margin:0;font-size:13px;text-align:left}
+.ov76-table-wrap th{position:sticky;top:0;z-index:1;background:#f0f3f7;color:#536075;padding:10px;text-align:left;white-space:nowrap;font-size:12px}
+.ov76-table-wrap td{border-bottom:1px solid #e8ecf1;padding:9px 10px;vertical-align:middle;color:#344054;overflow-wrap:anywhere}
+.ov76-table-wrap td:first-child{width:43%;min-width:240px}
+.ov76-table-wrap td:nth-child(4){min-width:125px}
+.ov76-table-wrap td:last-child{min-width:120px}
+.ov76-table-wrap .ov76-location td{background:#edf3ff;color:#1945a5;font-size:12px;border-bottom:1px solid #cbd9f6;padding:9px 10px}
+.ov76-location strong{margin-right:12px}
+.ov76-location span{color:#536075;font-size:12px}
+.ov76-product{display:flex;align-items:center;gap:10px}
+.ov76-product>div:last-child{min-width:0;flex:1}
+.ov76-product strong{display:block;font-size:13px;line-height:1.4;margin:2px 0}
+.ov76-product small{display:block;font-size:11px;color:#677386;line-height:1.5}
+.ov76-photo{display:flex;align-items:center;justify-content:center;flex:0 0 62px;width:62px;height:70px;border:1px solid #e2e6ec;border-radius:4px;background:#f5f6f8;color:#8791a3;font-size:10px;overflow:hidden}
+.ov76-photo img{width:100%;height:100%;object-fit:contain}
+.ov76-num{text-align:center;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov76-num small{display:block;margin-top:3px;font-size:11px;font-weight:600}
+.ov76-muted{font-weight:400;color:#8791a3;font-size:11px}
+.ov76-short{color:#a4661d}
+.ov76-step{display:inline-flex;align-items:center;gap:3px}
+.ov76-step button{border:1px solid #d4dce7;border-radius:4px;background:white;color:#344054;width:28px;height:30px;padding:0;font-size:15px;line-height:1;cursor:pointer}
+.ov76-step input{width:53px;min-width:0;height:30px;text-align:center;border:1px solid #d4dce7;border-radius:4px;background:#fff;padding:3px;font-size:13px;color:#344054;appearance:textfield}
+.ov76-step input::-webkit-inner-spin-button,.ov76-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ov76-chip{display:inline-block;font-size:11px;font-weight:650;line-height:1.5;padding:3px 6px;background:#edf1f6;color:#536075;border-radius:3px;white-space:nowrap;margin-bottom:4px}
+.ov76-chip.done{background:#e4f5eb;color:#21774a}
+.ov76-chip.partial{background:#fff1d8;color:#8f611b}
+.ov76-complete{display:block;border:1px solid #c3d2f5;border-radius:4px;background:#fff;color:#2455db;font-size:12px;font-weight:700;padding:5px 8px;white-space:nowrap;cursor:pointer}
+.ov76-complete[aria-pressed=true]{border-color:#cce6d6;color:#21774a}
+.ov76-table-wrap tr.is-done:not(.ov76-location){background:#f8fcfa}
+.ov76-table-wrap [data-ov76-empty]{padding:22px;text-align:center;color:#677386;font-size:13px}
+.ov76-pages{display:flex;align-items:center;justify-content:center;gap:9px;font-size:12px;color:#536075;flex:none}
+.ov76-pages button{font-size:12px;min-height:30px}
+.ov76-checklist .ov-detail-footer p{font-size:11px;line-height:1.5;color:#536075;margin:0;overflow-wrap:anywhere}
+.ov76-checklist button:disabled{opacity:.5;cursor:not-allowed}
+.ov76-checklist button:focus-visible,.ov76-checklist input:focus-visible,.ov76-checklist select:focus-visible{outline:2px solid #2455db;outline-offset:2px}
+@media(max-width:760px){
+ dialog.ov76-checklist{width:calc(100vw - 16px);height:95dvh;max-height:95dvh}
+ .ov76-checklist .ov-detail-header{padding:12px 14px}
+ .ov76-body{padding:9px;gap:8px}
+ .ov76-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .ov76-summary>div{padding:8px;gap:3px}
+ .ov76-summary strong{font-size:18px}
+ .ov76-summary [data-ov76-short]{font-size:13px}
+ .ov76-toolbar>input{flex-basis:100%}
+ .ov76-toolbar>select{flex:1 1 100px;max-width:100%}
+ .ov76-checklist .ov-detail-footer{padding:10px 12px;flex-wrap:wrap}
+ .ov76-checklist .ov-detail-actions{flex-wrap:wrap;margin-left:auto}
+}

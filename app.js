@@ -2656,12 +2656,182 @@ function ov66MergePlan(items,current,fresh){
  }
  return {additions,duplicate,missing};
 }
+// V76 — a local picking checklist for the current rental preparation dialog.
+// It never changes the cart, stock, or rental records.
+const OV76_MAX=2000,OV76_PAGE=25;
+function ov76Signature(row){
+ return JSON.stringify([row.id,row.item_type,row.name,row.style_code,row.sku,row.barcode,row.color,row.color_code,row.size,row.season,row.category,row.location,row.quantity,row.wanted]);
+}
+function ov76Count(value,wanted){
+ if(typeof value!=='number'&&(typeof value!=='string'||!/^\d+$/.test(value)))return null;
+ const n=Number(value);return Number.isSafeInteger(n)&&n>=0&&n<=wanted?n:null;
+}
+function ov76Prepared(row,draft){
+ const record=draft.get(String(row.id));
+ return record&&record.signature===ov76Signature(row)?ov76Count(record.count,row.wanted)??0:0;
+}
+function ov76SetPrepared(row,draft,value){
+ const count=ov76Count(value,row.wanted);if(count===null)throw Error('준비 수량은 0~'+row.wanted+'개로 입력해주세요.');
+ const id=String(row.id);
+ if(!count)draft.delete(id);else draft.set(id,{signature:ov76Signature(row),count});
+ return count;
+}
+function ov76SyncDraft(rows,latest,draft){
+ const valid=new Map();
+ for(const row of rows){
+  const fresh=latest.get(row.id);
+  if(fresh&&!ov64SelectionIssue(row,fresh,true)&&['sample','prop'].includes(fresh.item_type)&&ov73Quantity(fresh)!==null&&Number.isSafeInteger(row.wanted))valid.set(String(row.id),{...fresh,wanted:row.wanted});
+ }
+ for(const [id,record] of draft){
+  const row=valid.get(id);
+  if(!row||record.signature!==ov76Signature(row)||ov76Count(record.count,row.wanted)===null)draft.delete(id);
+ }
+ return valid;
+}
+function ov76Rows(rows,latest,draft){
+ if(!rows.length||rows.length>OV76_MAX)throw Error('피킹 목록에는 1~'+OV76_MAX.toLocaleString('ko-KR')+'개 옵션을 선택해주세요.');
+ const valid=ov76SyncDraft(rows,latest,draft);
+ if(valid.size!==rows.length)throw Error('선택 상품과 수량을 다시 확인해주세요.');
+ return [...valid.values()];
+}
+function ov76Totals(rows,draft,available){
+ let wanted=0,prepared=0,done=0,short=0,unknown=0,missing=0;
+ for(const row of rows){
+  const n=ov76Prepared(row,draft),a=ov75Availability(row,available);
+  wanted+=row.wanted;prepared+=n;done+=n===row.wanted?1:0;short+=a!==null&&a<row.wanted?1:0;unknown+=a===null?1:0;missing+=!String(row.location??'').trim()?1:0;
+ }
+ return {options:rows.length,wanted,prepared,remaining:wanted-prepared,done,short,unknown,missing};
+}
+function ov76State(row,draft){
+ const count=ov76Prepared(row,draft);return count===row.wanted?'done':count>0?'partial':'pending';
+}
+function ov76StateLabel(state){return state==='done'?'준비 완료':state==='partial'?'일부 준비':'미준비';}
+function ov76Matches(row,draft,available,search,type,state){
+ if(type&&row.item_type!==type)return false;
+ const actual=ov76State(row,draft),a=ov75Availability(row,available);
+ if(state==='todo'&&actual==='done'||state==='done'&&actual!=='done'||state==='short'&&!(a!==null&&a<row.wanted)||state==='missing'&&String(row.location??'').trim())return false;
+ return ov75Search(row,search);
+}
+function ov76WorkbookRows(groups,draft,available,snapshot){
+ return [['구분','보관 위치 구분','보관 위치 (원본)','상품명','품번','시즌','색상','색상코드','사이즈','SKU','바코드','선택 수량','준비 수량','남은 준비','오늘 대여 가능','준비 상태','재고 조회 완료 (KST)'],...groups.flatMap(g=>g.rows.map(r=>{
+  const count=ov76Prepared(r,draft),a=ov75Availability(r,available);
+  return [r.item_type==='sample'?'샘플':'소품',ov68LocationLabel(g.location),String(r.location??''),String(r.name??''),String(r.style_code??''),String(r.season??''),String(r.color??''),String(r.color_code??''),String(r.size??''),String(r.sku??''),String(r.barcode??''),r.wanted,count,r.wanted-count,a??'조회 불가',ov76StateLabel(ov76State(r,draft)),snapshot];
+ }))];
+}
+function ov76PrintDocument(groups,draft,available,snapshot,printedAt){
+ const all=groups.flatMap(g=>g.rows);if(!all.length||all.length>OV76_MAX)throw Error('인쇄할 상품은 1~'+OV76_MAX+'개 옵션이어야 합니다.');
+ const n=v=>v.toLocaleString('ko-KR'),t=ov76Totals(all,draft,available);
+ const body=groups.map(g=>{
+  const p=ov76Totals(g.rows,draft,available);
+  return '<tr class="location"><td colspan="8"><strong>'+esc(ov68LocationLabel(g.location))+'</strong> · '+n(p.options)+'개 옵션 · 준비 '+n(p.prepared)+' / '+n(p.wanted)+'개 · 남은 '+n(p.remaining)+'개</td></tr>'+
+  g.rows.map(r=>{
+   const count=ov76Prepared(r,draft),a=ov75Availability(r,available);
+   return '<tr><td><small>'+esc(r.item_type==='sample'?'샘플':'소품')+'</small><strong>'+esc(r.style_code||'—')+'</strong></td><td>'+esc(r.name||'상품명 미등록')+'</td><td>'+esc([r.color||r.color_code,r.size].filter(Boolean).join(' / ')||'—')+'</td><td><small>SKU '+esc(r.sku||'—')+'</small><small>바코드 '+esc(r.barcode||'—')+'</small></td><td class="num">'+n(r.wanted)+'</td><td class="num">'+n(count)+'</td><td class="num">'+(a===null?'조회 불가':n(a))+'</td><td class="check"><span class="box'+(count===r.wanted?' done':'')+'">'+(count===r.wanted?'✓':'')+'</span></td></tr>';
+  }).join('');
+ }).join('');
+ return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>OV 피킹 체크리스트</title><style>'+
+ '@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{margin:0;background:#edeff3;color:#171717;font-family:Arial,"Malgun Gothic",sans-serif;font-size:10pt}.actions{position:sticky;top:0;display:flex;align-items:center;gap:8px;background:#fff;padding:12px 20px;border-bottom:1px solid #ddd;z-index:2}.actions button{background:#2455db;color:#fff;font-weight:700;border:0;padding:10px 16px;border-radius:5px;cursor:pointer}.actions button+button{background:#fff;color:#344054;border:1px solid #ccc}.report{width:min(1140px,100%);margin:12px auto;background:#fff;padding:18px;box-shadow:0 2px 8px #0001}h1{margin:0 0 6px;font-size:18pt}p{margin:4px 0;font-size:9pt;line-height:1.4;color:#455065}.summary{display:flex;gap:20px;flex-wrap:wrap;font-weight:700;margin:12px 0}table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:9pt}thead{display:table-header-group}th,td{border:1px solid #cdd2da;padding:6px 7px;text-align:left;overflow-wrap:anywhere;vertical-align:middle}th{background:#e9edf3;font-weight:700}th:nth-child(1){width:15%}th:nth-child(2){width:28%}th:nth-child(3){width:12%}th:nth-child(4){width:19%}th:nth-child(5),th:nth-child(6),th:nth-child(7){width:7%}th:nth-child(8){width:5%}td small,td strong{display:block}td small{font-size:8pt;color:#455065}.num,.check{text-align:center}.box{display:inline-flex;align-items:center;justify-content:center;width:4mm;height:4mm;border:1px solid #666;font-size:10pt}.box.done{color:#2455db;font-weight:700}.location td{background:#edf3ff;color:#1945a5;font-size:9pt;font-weight:600}.location{break-after:avoid;page-break-after:avoid}tr{break-inside:avoid;page-break-inside:avoid}@media print{body{background:white}.actions{display:none!important}.report{width:auto;margin:0;padding:0;box-shadow:none}th,.location td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>'+
+ '<div class="actions"><button id="ov76Print">인쇄 / PDF 저장</button><button id="ov76Close">닫기</button><span>A4 가로</span></div><main class="report"><h1>촬영·대여 준비 피킹 체크리스트</h1><p>재고 조회 완료: '+esc(snapshot||'—')+' KST · 출력: '+esc(printedAt)+' KST</p><div class="summary"><span>선택 '+n(t.options)+'개 옵션</span><span>준비 수량 '+n(t.prepared)+' / '+n(t.wanted)+'개</span><span>남은 '+n(t.remaining)+'개</span><span>완료 '+n(t.done)+'개 옵션</span></div><p>준비 수량은 작업 체크용이며 실제 대여 신청 또는 재고 차감이 아닙니다. 오늘 가용은 조회 시점 기준으로, 대여 기간의 재고를 보장하지 않습니다.</p><table><thead><tr><th>구분 / 품번</th><th>상품명</th><th>색상 / 사이즈</th><th>SKU / 바코드</th><th>선택</th><th>준비</th><th>오늘 가용</th><th>체크</th></tr></thead><tbody>'+body+'</tbody></table></main></body></html>';
+}
+function ov76OpenChecklist(parent,parentAlive,rows,latest,available,draft,snapshot,onClose){
+ if(!parentAlive()||!parent.open||parent.querySelector('dialog.ov76-checklist[open]'))return;
+ const items=ov76Rows(rows,latest,draft),groups=ov75Group(items);
+ const d=document.createElement('dialog');d.className='ov76-checklist';d.setAttribute('aria-labelledby','ov76Title');
+ d.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov76Title">피킹 체크리스트</h2><p>선택 상품 · 보관 위치 순서로 준비 수량 체크</p></div><button class="ov-detail-x" type="button" aria-label="닫기">×</button></div>
+ <div class="ov76-body"><div class="ov76-summary"><div><span>완료 옵션</span><strong data-ov76-done>—</strong></div><div><span>준비 수량</span><strong data-ov76-prepared>—</strong></div><div><span>남은 준비 수량</span><strong data-ov76-remaining>—</strong></div><div><span>오늘 가용 부족 옵션</span><strong data-ov76-short>—</strong></div></div>
+ <div class="ov76-progress" data-ov76-progress role="progressbar" aria-label="준비 완료 수량" aria-valuemin="0"><i data-ov76-fill></i></div>
+ <div class="ov76-toolbar"><input data-ov76-search type="search" aria-label="피킹 상품 검색" placeholder="상품명 / 품번 / 바코드 / 보관 위치"><select data-ov76-type aria-label="상품 구분"><option value="">샘플·소품 전체</option><option value="sample">샘플</option><option value="prop">소품</option></select><select data-ov76-state aria-label="준비 상태"><option value="">전체 준비 상태</option><option value="todo">남은 준비 상품</option><option value="done">준비 완료</option><option value="short">오늘 가용 부족</option><option value="missing">위치 미등록·공백</option></select><button type="button" class="editor-secondary" data-ov76-reset>전체 체크 초기화</button></div>
+ <p class="ov76-status" data-ov76-status role="status" aria-live="polite"></p><div class="ov76-table-wrap" tabindex="0" role="region" aria-label="피킹 상품 목록"><table><thead><tr><th>상품 / 옵션</th><th>오늘 가용</th><th>선택 수량</th><th>준비 수량</th><th>상태</th></tr></thead><tbody data-ov76-list></tbody></table><p data-ov76-empty hidden>조건에 해당하는 상품이 없습니다.</p></div>
+ <div class="ov76-pages"><button type="button" class="editor-secondary" data-ov76-prev disabled>이전</button><span data-ov76-page>—</span><button type="button" class="editor-secondary" data-ov76-next disabled>다음</button></div><p class="ov76-hint">체크 기록은 현재 대여 준비 목록 창에서만 유지됩니다. 수량·상품 정보가 변경되면 해당 체크를 초기화합니다. 실제 재고나 대여 신청은 변경하지 않습니다.</p></div>
+ <div class="ov-detail-footer"><p data-ov76-time>재고 조회: ${esc(snapshot||'—')} (KST)</p><div class="ov-detail-actions"><button type="button" class="editor-secondary" data-ov76-close>준비 목록으로 돌아가기</button><button type="button" class="editor-secondary" data-ov76-print>전체 인쇄</button><button type="button" class="primary" data-ov76-export>전체 체크리스트 엑셀</button></div></div>`;
+ parent.append(d);d.showModal();
+ const q=s=>d.querySelector(s),list=q('[data-ov76-list]'),search=q('[data-ov76-search]'),type=q('[data-ov76-type]'),state=q('[data-ov76-state]'),reset=q('[data-ov76-reset]'),status=q('[data-ov76-status]'),prev=q('[data-ov76-prev]'),next=q('[data-ov76-next]');
+ const alive=()=>parentAlive()&&d.isConnected&&d.open;
+ let visible=[],page=0,loader=null,rowViews=new Map(),groupViews=new Map();
+ const fmt=n=>n.toLocaleString('ko-KR');
+ function say(message,error=false){status.textContent=message;status.classList.toggle('is-error',error);}
+ function summary(){
+  const p=ov76Totals(items,draft,available);
+  q('[data-ov76-done]').textContent=fmt(p.done)+' / '+fmt(p.options);
+  q('[data-ov76-prepared]').textContent=fmt(p.prepared)+' / '+fmt(p.wanted)+'개';
+  q('[data-ov76-remaining]').textContent=fmt(p.remaining)+'개';
+  q('[data-ov76-short]').textContent=fmt(p.short)+'개'+(p.unknown?' · 조회 불가 '+fmt(p.unknown):'');
+  const progress=q('[data-ov76-progress]');progress.setAttribute('aria-valuemax',String(p.wanted));progress.setAttribute('aria-valuenow',String(p.prepared));q('[data-ov76-fill]').style.width=(p.wanted?p.prepared/p.wanted*100:0)+'%';
+  reset.disabled=!p.prepared;
+  return p;
+ }
+ function close(){loader?.disconnect();d.close();d.remove();if(parentAlive())onClose();}
+ q('.ov-detail-x').onclick=q('[data-ov76-close]').onclick=close;d.oncancel=e=>{e.preventDefault();close();};
+ function syncRow(row){
+  const view=rowViews.get(String(row.id));if(!view)return;
+  const count=ov76Prepared(row,draft),stateValue=ov76State(row,draft);view.input.value=String(count);view.minus.disabled=count===0;view.plus.disabled=count===row.wanted;
+  view.badge.textContent=ov76StateLabel(stateValue);view.badge.className='ov76-chip '+stateValue;
+  view.done.textContent=stateValue==='done'?'완료 해제':'준비 완료';view.done.setAttribute('aria-pressed',String(stateValue==='done'));view.tr.classList.toggle('is-done',stateValue==='done');
+ }
+ function syncGroup(g){
+  const view=groupViews.get(g.key);if(!view)return;const p=ov76Totals(g.rows,draft,available);
+  view.textContent='위치 전체 '+fmt(p.done)+'/'+fmt(p.options)+'개 옵션 완료 · 준비 '+fmt(p.prepared)+'/'+fmt(p.wanted)+'개';
+ }
+ function change(row,value){
+  if(!alive())return;
+  try{
+   ov76SetPrepared(row,draft,value);
+   if(state.value==='todo'||state.value==='done')apply(false);
+   else{syncRow(row);const g=groups.find(g=>g.key===ov75GroupKey(row));if(g)syncGroup(g);summary();}
+   say((row.name||'상품')+' · 준비 '+ov76Prepared(row,draft)+' / '+row.wanted+'개');
+  }catch(e){syncRow(row);say(e.message,true);}
+ }
+ function render(){
+  if(!alive())return;
+  loader?.disconnect();list.replaceChildren();rowViews=new Map();groupViews=new Map();
+  const pages=Math.max(1,Math.ceil(visible.length/OV76_PAGE));page=Math.max(0,Math.min(page,pages-1));q('[data-ov76-empty]').hidden=!!visible.length;
+  q('[data-ov76-page]').textContent=(page+1)+' / '+pages+' · '+fmt(visible.length)+'개 옵션';prev.disabled=page===0;next.disabled=page>=pages-1;
+  loader=ov63PhotoLoader(()=>alive()&&list.isConnected);
+  let last=null;
+  for(const row of visible.slice(page*OV76_PAGE,(page+1)*OV76_PAGE)){
+   const key=ov75GroupKey(row),g=groups.find(g=>g.key===key);
+   if(key!==last){
+    const tr=document.createElement('tr');tr.className='ov76-location';tr.innerHTML='<td colspan="5"><strong>'+esc(ov68LocationLabel(g.location))+'</strong><span data-ov76-group-progress></span></td>';list.append(tr);groupViews.set(key,tr.querySelector('[data-ov76-group-progress]'));syncGroup(g);last=key;
+   }
+   const tr=document.createElement('tr'),a=ov75Availability(row,available),label=esc(row.name||'상품');
+   tr.innerHTML='<td><div class="ov76-product"><div class="ov76-photo" aria-label="상품 이미지"></div><div><small>'+esc(row.item_type==='sample'?'샘플':'소품')+' · '+esc(row.style_code||'품번 미등록')+'</small><strong>'+esc(row.name||'상품명 미등록')+'</strong><small>'+esc([row.color||row.color_code,row.size].filter(Boolean).join(' / ')||'—')+'</small><small>'+(row.barcode?'바코드 ':'SKU ')+esc(row.barcode||row.sku||'—')+'</small></div></div></td><td class="ov76-num">'+(a===null?'<span class="ov76-muted">조회 불가</span>':fmt(a)+(a<row.wanted?'<small class="ov76-short">부족</small>':''))+'</td><td class="ov76-num">'+fmt(row.wanted)+'</td><td><div class="ov76-step"><button type="button" data-ov76-minus aria-label="'+label+' 준비 수량 감소">−</button><input type="number" min="0" max="'+row.wanted+'" step="1" data-ov76-qty aria-label="'+label+' 준비 수량"><button type="button" data-ov76-plus aria-label="'+label+' 준비 수량 증가">+</button></div></td><td><span data-ov76-badge></span><button type="button" data-ov76-complete class="ov76-complete"></button></td>';
+   const input=tr.querySelector('[data-ov76-qty]'),minus=tr.querySelector('[data-ov76-minus]'),plus=tr.querySelector('[data-ov76-plus]'),badge=tr.querySelector('[data-ov76-badge]'),done=tr.querySelector('[data-ov76-complete]');
+   rowViews.set(String(row.id),{tr,input,minus,plus,badge,done});list.append(tr);syncRow(row);
+   input.onchange=()=>change(row,input.value);minus.onclick=()=>change(row,ov76Prepared(row,draft)-1);plus.onclick=()=>change(row,ov76Prepared(row,draft)+1);done.onclick=()=>change(row,ov76State(row,draft)==='done'?0:row.wanted);
+   const pic=tr.querySelector('.ov76-photo');pic.textContent='미등록';
+   if(ov58Ordered(row).length)loader.queue(pic,()=>void ov58Paint(pic,row,()=>alive()&&pic.isConnected));
+  }
+  summary();
+ }
+ function apply(resetPage=true){
+  visible=groups.flatMap(g=>g.rows).filter(r=>ov76Matches(r,draft,available,search.value,type.value,state.value));if(resetPage)page=0;render();
+  say(fmt(visible.length)+'개 옵션 표시 / 전체 '+fmt(items.length)+'개');
+ }
+ search.oninput=type.onchange=state.onchange=()=>apply();
+ reset.onclick=()=>{if(!alive()||!draft.size||!confirm('전체 선택 상품의 준비 체크를 초기화할까요? 실제 재고와 대여 선택은 유지됩니다.'))return;draft.clear();apply();say('준비 체크를 초기화했습니다.');};
+ prev.onclick=()=>{if(alive()&&page>0){page--;render();q('.ov76-table-wrap').scrollTop=0;}};
+ next.onclick=()=>{if(alive()&&(page+1)*OV76_PAGE<visible.length){page++;render();q('.ov76-table-wrap').scrollTop=0;}};
+ q('[data-ov76-export]').onclick=()=>{
+  if(!alive())return;
+  try{downloadWorkbook(xWorkbook(ov76WorkbookRows(groups,draft,available,snapshot),'피킹 체크리스트',{columnWidths:[12,24,24,44,22,12,18,14,12,22,22,14,14,14,17,18,25],freezeHeader:true,filter:true}),'OV-피킹체크리스트-'+today()+'.xlsx');say('전체 '+fmt(items.length)+'개 옵션의 체크리스트를 다운로드합니다.');}
+  catch(e){say('엑셀 다운로드 실패: '+(e.message||String(e)),true);}
+ };
+ q('[data-ov76-print]').onclick=()=>{
+  if(!alive())return;let win=null;
+  try{
+   const html=ov76PrintDocument(groups,draft,available,snapshot,ov75Time());win=window.open('','_blank');if(!win){say('팝업이 차단되었습니다. 인쇄 탭을 허용해주세요.',true);return;}
+   win.opener=null;win.document.open();win.document.write(html);win.document.close();win.document.getElementById('ov76Print').onclick=()=>win.print();win.document.getElementById('ov76Close').onclick=()=>win.close();say('전체 피킹 체크리스트 인쇄 미리보기를 열었습니다.');
+  }catch(e){if(win&&!win.closed)try{win.close();}catch{}say('인쇄 실패: '+(e.message||String(e)),true);}
+ };
+ state.value='';type.value='';apply();
+}
+
 async function ov64OpenPicks(refresh){
  if(!profile?.is_active||document.querySelector('dialog[open]'))return;
  const ticket=epoch,user=profile.id,d=document.createElement('dialog');d.className='ov64-picks-dialog';d.setAttribute('aria-labelledby','ov64Title');
  d.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov64Title">대여 준비 목록</h2><p>샘플·소품 선택 목록 · 실제 대여 신청 전</p></div><button class="ov-detail-x" type="button" aria-label="닫기">×</button></div>
  <div class="ov64-body"><div class="ov64-overview"><div><span>선택 옵션</span><strong data-count>0</strong></div><div><span>선택 수량</span><strong data-total>0</strong></div><div><span>확인 필요</span><strong data-issues>—</strong></div></div>
- <div class="ov64-toolbar"><input type="search" data-search aria-label="선택 상품 검색" placeholder="상품명 / 품번 / 색상 / 사이즈 검색"><select data-type aria-label="상품 구분"><option value="">전체 구분</option><option value="sample">샘플</option><option value="prop">소품</option></select><button type="button" class="editor-secondary" data-reload>재고 새로고침</button><button type="button" class="editor-secondary" data-export disabled>전체 선택 엑셀</button><button type="button" class="ov64-clear" data-clear>전체 선택 해제</button></div>
+ <div class="ov64-toolbar"><input type="search" data-search aria-label="선택 상품 검색" placeholder="상품명 / 품번 / 색상 / 사이즈 검색"><select data-type aria-label="상품 구분"><option value="">전체 구분</option><option value="sample">샘플</option><option value="prop">소품</option></select><button type="button" class="editor-secondary" data-reload>재고 새로고침</button><button type="button" class="editor-secondary" data-export disabled>전체 선택 엑셀</button><button type="button" class="ov76-open" data-ov76-open disabled>피킹 체크리스트</button><button type="button" class="ov64-clear" data-clear>전체 선택 해제</button></div>
  <details class="ov66-saved"><summary>저장한 대여 준비 목록 <span data-saved-count>0개</span></summary>
   <div class="ov66-saved-body">
    <div class="ov66-saved-row"><input type="text" data-saved-name maxlength="60" aria-label="새 목록 이름" placeholder="목록 이름 (예: 룩북 촬영)"><button type="button" class="editor-secondary" data-saved-save>현재 선택 저장</button></div>
@@ -2678,6 +2848,7 @@ async function ov64OpenPicks(refresh){
  const get=s=>d.querySelector(s),list=get('[data-list]'),search=get('[data-search]'),type=get('[data-type]'),reload=get('[data-reload]'),exporter=get('[data-export]'),clear=get('[data-clear]'),next=get('[data-next]'),status=get('[data-status]');
  const alive=()=>d.isConnected&&d.open&&ticket===epoch&&profile?.id===user&&profile.is_active===true;
  let busy=false,ready=false,latest=new Map(),available=new Map(),stockFailed=false,photoLoader=null;
+ const picking=get('[data-ov76-open]'),pickDraft=new Map();let pickSnapshot='';
  const savedName=get('[data-saved-name]'),savedSelect=get('[data-saved-select]'),savedSave=get('[data-saved-save]'),savedLoad=get('[data-saved-load]'),savedDelete=get('[data-saved-delete]'),savedStatus=get('[data-saved-status]');
  let savedLists=[],storageOK=true;
  function savedSay(message,error=false){savedStatus.textContent=message;savedStatus.classList.toggle('is-error',error);}
@@ -2751,6 +2922,10 @@ async function ov64OpenPicks(refresh){
   get('[data-total]').textContent=rows.reduce((n,r)=>n+(Number.isInteger(r.wanted)&&r.wanted>0?r.wanted:0),0).toLocaleString('ko-KR')+'개';
   get('[data-issues]').textContent=ready?bad.toLocaleString('ko-KR')+'개':'—';
   next.disabled=busy||!ready||!rows.length||bad>0;exporter.disabled=next.disabled;
+  const checked=ready?ov76SyncDraft(rows,latest,pickDraft):new Map();
+  const finished=[...checked.values()].filter(r=>ov76State(r,pickDraft)==='done').length;
+  picking.disabled=next.disabled||checked.size!==rows.length||rows.length>OV76_MAX;
+  picking.textContent='피킹 체크리스트'+(rows.length?' ('+finished+'/'+rows.length+')':'');
   clear.disabled=busy||!rows.length;reload.disabled=busy;syncSaved();
   if(!busy&&ready&&!rows.length)say('선택한 상품이 없습니다.');
  }
@@ -2788,7 +2963,7 @@ async function ov64OpenPicks(refresh){
   try{
    const ids=[...cart.keys()],fresh=await ov64ReadPicks(ids,alive);if(!alive()||!fresh)return;
    const a=await ovStyleAvailability([...fresh.values()],alive);if(!alive()||a===null)return;
-   latest=fresh;available=a.result;stockFailed=a.failed;ready=true;
+   latest=fresh;available=a.result;stockFailed=a.failed;ready=true;pickSnapshot=ov75Time();
    // Keep the chosen quantity and dates; refresh only actual inventory information.
    for(const [id,record] of fresh){const old=cart.get(id);if(old)cart.set(id,{...old,...record,wanted:old.wanted,due34:old.due34,open34:old.open34});}
    say(stockFailed?'최신 보유 수량을 확인했습니다. 일부 오늘 가용 수량은 조회되지 않았습니다.':'최신 재고를 확인했습니다. 상품과 수량을 검토해주세요.',stockFailed);
@@ -2809,6 +2984,7 @@ async function ov64OpenPicks(refresh){
   try{downloadWorkbook(xWorkbook(ov64PickWorkbookRows([...cart.values()],available),'대여 준비 목록',{columnWidths:[12,46,22,12,16,14,12,22,24,22,15,15,18],freezeHeader:true,filter:true}),'OV-대여-준비목록-'+today()+'.xlsx');say('전체 선택 목록 엑셀 다운로드를 시작했습니다.');}
   catch(e){say('엑셀 다운로드 실패: '+(e.message||String(e)),true);}
  };
+ picking.onclick=()=>{if(!alive()||picking.disabled||busy||!ready)return;try{ov76OpenChecklist(d,alive,[...cart.values()],latest,available,pickDraft,pickSnapshot,updateSummary);}catch(e){say('피킹 목록 열기 실패: '+(e.message||String(e)),true);}};
  next.onclick=()=>{if(!alive()||busy||!ready||!cart.size||[...cart.values()].some(issue))return;close(true);};
  readSaved();await load();
 }
