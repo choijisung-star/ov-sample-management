@@ -1310,3 +1310,27 @@ dialog.ov64-picks-dialog[open]{display:flex;flex-direction:column}
  .ov65-season-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-bottom:6px;margin-bottom:8px}
  .ov65-season-tabs button{min-height:34px;font-size:12px;padding:6px 3px}
 }
+
+/* V66 — reusable preparation lists. */
+.ov66-saved{flex:none;min-width:0;border:1px solid #dce3ed;border-radius:6px;background:#fff}
+.ov66-saved summary{cursor:pointer;color:#344054;font-size:13px;font-weight:700;padding:10px 13px}
+.ov66-saved summary span{display:inline-block;margin-left:7px;color:#2455db;font-size:12px;font-weight:650}
+.ov66-saved[open] summary{border-bottom:1px solid #e6ebf2}
+.ov66-saved-body{padding:10px 12px;display:grid;gap:8px;max-height:200px;overflow:auto}
+.ov66-saved-row{display:flex;gap:7px;align-items:stretch;min-width:0}
+.ov66-saved-row input,.ov66-saved-row select{flex:1 1 0;min-width:0;box-sizing:border-box;border:1px solid #d7dce5;border-radius:5px;background:#fff;padding:8px 10px;font-size:13px;color:#344054;min-height:34px}
+.ov66-saved-row button{font-size:12px;white-space:nowrap;min-height:34px;padding:7px 10px}
+.ov66-saved-hint,.ov66-saved [data-saved-status]{margin:0;font-size:11px;color:#677386;line-height:1.5;overflow-wrap:anywhere}
+.ov66-saved [data-saved-status]:empty{display:none}
+.ov66-saved [data-saved-status]{color:#2455db;font-weight:600}
+.ov66-saved [data-saved-status].is-error{color:#b34237}
+@media(max-width:760px){
+ .ov66-saved summary{padding:8px 10px;font-size:12px}
+ .ov66-saved-body{padding:8px;gap:6px;max-height:160px}
+ .ov66-saved-row{gap:5px}
+ .ov66-saved-row input,.ov66-saved-row select{font-size:12px;padding:6px}
+ .ov66-saved-row button{font-size:11px;padding:6px}
+}
+/* Keep product review usable on short screens while the saved-list panel is expanded. */
+.ov64-body:has(.ov66-saved[open]){overflow-y:auto}
+.ov64-body:has(.ov66-saved[open]) .ov64-list{min-height:160px}

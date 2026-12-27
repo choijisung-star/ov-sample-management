@@ -1365,12 +1365,62 @@ function ov64PickWorkbookRows(rows,available){
  const headers=['구분','상품명','품번','시즌','색상','색상코드','사이즈','SKU','바코드','보관 위치','선택 수량','총 보유 수량','오늘 대여 가능'];
  return [headers,...rows.map(r=>[r.item_type==='sample'?'샘플':r.item_type==='prop'?'소품':'기타',r.name,r.style_code,r.season,r.color,r.color_code,r.size,r.sku,r.barcode,r.location,r.wanted,r.quantity,available.has(r.id)?available.get(r.id):'조회 불가'].map((v,i)=>i>=10&&typeof v==='number'?v:String(v??'')))];
 }
+// V66 — reusable rental preparations. Store only option IDs and requested quantities per account.
+// A saved list never creates, updates, or reserves inventory.
+const OV66_MAX_LISTS=30,OV66_MAX_ITEMS=2000;
+function ov66Key(user){return 'ov66-preparations:'+String(user);}
+function ov66Title(value){return String(value??'').trim().normalize('NFKC');}
+function ov66ValidId(value){return typeof value==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(value);}
+function ov66ReadLists(user){
+ const raw=localStorage.getItem(ov66Key(user));
+ if(raw===null)return [];
+ const parsed=JSON.parse(raw),ids=new Set(),names=new Set();
+ if(!Array.isArray(parsed)||parsed.length>OV66_MAX_LISTS)throw Error('저장 목록 형식이 올바르지 않습니다.');
+ for(const entry of parsed){
+  const name=entry&&typeof entry.title==='string'?ov66Title(entry.title):'';
+  const key=name.toLowerCase(),itemIds=new Set();
+  if(!entry||!ov66ValidId(entry.id)||ids.has(entry.id)||!name||name.length>60||names.has(key)||!Array.isArray(entry.items)||!entry.items.length||entry.items.length>OV66_MAX_ITEMS)throw Error('저장 목록 형식이 올바르지 않습니다.');
+  ids.add(entry.id);names.add(key);
+  for(const item of entry.items){
+   if(!item||!ov66ValidId(item.id)||itemIds.has(item.id)||!Number.isSafeInteger(item.wanted)||item.wanted<1)throw Error('저장 상품 정보가 올바르지 않습니다.');
+   itemIds.add(item.id);
+  }
+ }
+ return parsed;
+}
+function ov66Capture(rows){
+ if(!rows.length||rows.length>OV66_MAX_ITEMS)throw Error('목록에는 1~2,000개 옵션을 저장할 수 있습니다.');
+ const ids=new Set();
+ return rows.map(row=>{
+  if(!ov66ValidId(row.id)||ids.has(row.id)||!Number.isSafeInteger(row.wanted)||row.wanted<1)throw Error('상품 또는 선택 수량을 확인해주세요.');
+  ids.add(row.id);return {id:row.id,wanted:row.wanted};
+ });
+}
+function ov66MergePlan(items,current,fresh){
+ const additions=[];let duplicate=0,missing=0;
+ for(const item of items){
+  if(current.has(item.id)){duplicate++;continue;}
+  const row=fresh.get(item.id);
+  if(!row||!['sample','prop'].includes(row.item_type)){missing++;continue;}
+  // Dates are not saved: the user must choose the new rental period.
+  additions.push({...row,wanted:item.wanted,due34:undefined,open34:false});
+ }
+ return {additions,duplicate,missing};
+}
 async function ov64OpenPicks(refresh){
  if(!profile?.is_active||document.querySelector('dialog[open]'))return;
  const ticket=epoch,user=profile.id,d=document.createElement('dialog');d.className='ov64-picks-dialog';d.setAttribute('aria-labelledby','ov64Title');
  d.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov64Title">대여 준비 목록</h2><p>샘플·소품 선택 목록 · 실제 대여 신청 전</p></div><button class="ov-detail-x" type="button" aria-label="닫기">×</button></div>
  <div class="ov64-body"><div class="ov64-overview"><div><span>선택 옵션</span><strong data-count>0</strong></div><div><span>선택 수량</span><strong data-total>0</strong></div><div><span>확인 필요</span><strong data-issues>—</strong></div></div>
  <div class="ov64-toolbar"><input type="search" data-search aria-label="선택 상품 검색" placeholder="상품명 / 품번 / 색상 / 사이즈 검색"><select data-type aria-label="상품 구분"><option value="">전체 구분</option><option value="sample">샘플</option><option value="prop">소품</option></select><button type="button" class="editor-secondary" data-reload>재고 새로고침</button><button type="button" class="editor-secondary" data-export disabled>전체 선택 엑셀</button><button type="button" class="ov64-clear" data-clear>전체 선택 해제</button></div>
+ <details class="ov66-saved"><summary>저장한 대여 준비 목록 <span data-saved-count>0개</span></summary>
+  <div class="ov66-saved-body">
+   <div class="ov66-saved-row"><input type="text" data-saved-name maxlength="60" aria-label="새 목록 이름" placeholder="목록 이름 (예: 룩북 촬영)"><button type="button" class="editor-secondary" data-saved-save>현재 선택 저장</button></div>
+   <div class="ov66-saved-row"><select data-saved-select aria-label="저장 목록 선택"><option value="">저장한 목록 선택</option></select><button type="button" class="editor-secondary" data-saved-load>선택 목록에 추가</button><button type="button" class="ov64-clear" data-saved-delete>삭제</button></div>
+   <p class="ov66-saved-hint">이 계정의 현재 브라우저에 저장됩니다. 이미 선택한 상품은 수량을 유지하며, 대여 일정과 실제 재고는 변경되지 않습니다.</p>
+   <p data-saved-status role="status" aria-live="polite"></p>
+  </div>
+ </details>
  <p data-visible class="ov64-visible"></p>
  <div class="ov64-list" data-list></div>
  <p class="ov64-hint">오늘 가용 수량은 참고용입니다. 대여 일정별 재고는 다음 신청 단계에서 다시 확인합니다.</p></div>
@@ -1379,6 +1429,71 @@ async function ov64OpenPicks(refresh){
  const get=s=>d.querySelector(s),list=get('[data-list]'),search=get('[data-search]'),type=get('[data-type]'),reload=get('[data-reload]'),exporter=get('[data-export]'),clear=get('[data-clear]'),next=get('[data-next]'),status=get('[data-status]');
  const alive=()=>d.isConnected&&d.open&&ticket===epoch&&profile?.id===user&&profile.is_active===true;
  let busy=false,ready=false,latest=new Map(),available=new Map(),stockFailed=false,photoLoader=null;
+ const savedName=get('[data-saved-name]'),savedSelect=get('[data-saved-select]'),savedSave=get('[data-saved-save]'),savedLoad=get('[data-saved-load]'),savedDelete=get('[data-saved-delete]'),savedStatus=get('[data-saved-status]');
+ let savedLists=[],storageOK=true;
+ function savedSay(message,error=false){savedStatus.textContent=message;savedStatus.classList.toggle('is-error',error);}
+ function syncSaved(){
+  savedName.disabled=busy||!storageOK;savedSelect.disabled=busy||!storageOK;
+  savedSave.disabled=busy||!storageOK||!ready||!cart.size||[...cart.values()].some(issue)||!ov66Title(savedName.value);
+  const selected=storageOK&&savedLists.some(entry=>entry.id===savedSelect.value);
+  savedLoad.disabled=busy||!selected;savedDelete.disabled=busy||!selected;
+ }
+ function readSaved(selected=savedSelect.value){
+  try{
+   savedLists=ov66ReadLists(user);storageOK=true;
+   savedSelect.replaceChildren(new Option('저장한 목록 선택',''));
+   for(const entry of savedLists){
+    const qty=entry.items.reduce((sum,item)=>sum+item.wanted,0);
+    savedSelect.add(new Option(entry.title+' · '+entry.items.length+'종 / '+qty+'개',entry.id));
+   }
+   savedSelect.value=savedLists.some(entry=>entry.id===selected)?selected:'';
+   get('[data-saved-count]').textContent=savedLists.length+'개';
+  }catch(e){storageOK=false;savedSay('저장 목록을 읽을 수 없습니다. 브라우저 저장 설정을 확인해주세요.',true);}
+  syncSaved();
+ }
+ savedName.oninput=savedSelect.onchange=syncSaved;
+ savedSave.onclick=()=>{
+  if(!alive()||savedSave.disabled)return;
+  try{
+   const title=ov66Title(savedName.value),items=ov66Capture([...cart.values()]);
+   if(!title||title.length>60)throw Error('목록 이름을 1~60자로 입력해주세요.');
+   const entries=ov66ReadLists(user),existing=entries.find(entry=>ov66Title(entry.title).toLowerCase()===title.toLowerCase());
+   if(existing&&!confirm('같은 이름의 저장 목록을 현재 선택으로 덮어쓸까요?'))return;
+   if(!existing&&entries.length>=OV66_MAX_LISTS)throw Error('최대 30개 목록을 저장할 수 있습니다. 사용하지 않는 목록을 삭제해주세요.');
+   const entry={id:existing?.id||crypto.randomUUID(),title,items};
+   const updated=[entry,...entries.filter(e=>e.id!==entry.id)];
+   localStorage.setItem(ov66Key(user),JSON.stringify(updated));
+   savedName.value='';readSaved(entry.id);savedSay('목록을 저장했습니다.');
+  }catch(e){savedSay('저장 실패: '+(e.message||String(e)),true);}
+ };
+ savedDelete.onclick=()=>{
+  if(!alive()||savedDelete.disabled)return;
+  try{
+   const entries=ov66ReadLists(user),entry=entries.find(e=>e.id===savedSelect.value);
+   if(!entry){readSaved();savedSay('이미 삭제된 목록입니다.');return;}
+   if(!confirm('“'+entry.title+'” 저장 목록을 삭제할까요? 현재 선택과 실제 대여는 유지됩니다.'))return;
+   localStorage.setItem(ov66Key(user),JSON.stringify(entries.filter(e=>e.id!==entry.id)));
+   readSaved('');savedSay('저장 목록을 삭제했습니다.');
+  }catch(e){savedSay('삭제 실패: '+(e.message||String(e)),true);}
+ };
+ savedLoad.onclick=async()=>{
+  if(!alive()||savedLoad.disabled)return;
+  try{
+   const entries=ov66ReadLists(user),entry=entries.find(e=>e.id===savedSelect.value);
+   if(!entry){readSaved();savedSay('저장 목록을 찾을 수 없습니다.',true);return;}
+   busy=true;render();savedSay('저장 상품의 최신 정보를 확인 중…');
+   const fresh=await ov64ReadPicks(entry.items.filter(item=>!cart.has(item.id)).map(item=>item.id),alive);
+   if(!alive()||fresh===null)return;
+   const result=ov66MergePlan(entry.items,cart,fresh);
+   for(const row of result.additions)cart.set(row.id,row);
+   updateCartButton();
+   // Re-check all selected options, including zero/changed stock, before rental application.
+   busy=false;await load();
+   if(alive())savedSay(result.additions.length+'개 옵션 추가'+(result.duplicate?' · 기존 선택 '+result.duplicate+'개 유지':'')+(result.missing?' · 조회 불가 '+result.missing+'개 제외':''),result.missing>0);
+  }catch(e){if(alive())savedSay('불러오기 실패: '+(e.message||String(e)),true);}
+  finally{if(alive()){busy=false;render();}}
+ };
+
  function say(msg,error=false){status.textContent=msg;status.classList.toggle('is-error',error);}
  function issue(row){return ov64SelectionIssue(row,latest.get(row.id),ready);}
  function updateSummary(){
@@ -1387,7 +1502,7 @@ async function ov64OpenPicks(refresh){
   get('[data-total]').textContent=rows.reduce((n,r)=>n+(Number.isInteger(r.wanted)&&r.wanted>0?r.wanted:0),0).toLocaleString('ko-KR')+'개';
   get('[data-issues]').textContent=ready?bad.toLocaleString('ko-KR')+'개':'—';
   next.disabled=busy||!ready||!rows.length||bad>0;exporter.disabled=next.disabled;
-  clear.disabled=busy||!rows.length;reload.disabled=busy;
+  clear.disabled=busy||!rows.length;reload.disabled=busy;syncSaved();
   if(!busy&&ready&&!rows.length)say('선택한 상품이 없습니다.');
  }
  function render(){
@@ -1446,7 +1561,7 @@ async function ov64OpenPicks(refresh){
   catch(e){say('엑셀 다운로드 실패: '+(e.message||String(e)),true);}
  };
  next.onclick=()=>{if(!alive()||busy||!ready||!cart.size||[...cart.values()].some(issue))return;close(true);};
- await load();
+ readSaved();await load();
 }
 
 // V54: validate each selected option; the existing transactional RPC remains authoritative.
