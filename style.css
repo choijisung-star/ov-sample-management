@@ -1171,3 +1171,56 @@ dialog.ov62-viewer[open]{display:flex;flex-direction:column}
  .ov62-viewer .ov-detail-actions{width:100%}
  .ov62-viewer .ov-detail-actions button{min-width:0;white-space:normal}
 }
+
+/* V63 — optional photo-first inventory cards, using the existing OV controls. */
+.inventory-list-actions .ov63-view-toggle{display:inline-flex;align-items:stretch;border:1px solid #d9dfe8;border-radius:5px;overflow:hidden;flex-shrink:0;background:#fff}
+.inventory-list-actions .ov63-view-toggle button{border:0;border-radius:0;min-height:32px;padding:6px 11px;box-shadow:none}
+.inventory-list-actions .ov63-view-toggle button+button{border-left:1px solid #d9dfe8}
+.inventory-list-actions .ov63-view-toggle button[aria-pressed="true"]{background:#e9f0ff;color:#2455db;font-weight:750}
+.inventory-list-actions .ov63-view-toggle button:focus-visible{outline:2px solid #2455db;outline-offset:-2px}
+.inventory-list.ov63-gallery-list{background:#f5f6f8;padding:14px 2px 4px;min-width:0;overflow-x:hidden}
+.ov63-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:13px;align-items:stretch;min-width:0}
+.ov63-card{min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid #dfe4eb;border-radius:7px;overflow:hidden;transition:border-color .12s}
+.ov63-card.rental-selected{border-color:#2455db;box-shadow:0 0 0 1px #2455db}
+.ov63-media{position:relative;min-width:0!important;background:#f1f3f6;aspect-ratio:4 / 5;overflow:hidden;border-bottom:1px solid #e7eaf0}
+.ov63-media .ov58-list-thumb{width:100%;height:100%;display:block;box-sizing:border-box;border:0;border-radius:0;padding:0;background:#f4f5f7;color:#7c8796}
+.ov63-media .ov58-list-thumb:hover,.ov63-media .ov58-list-thumb:focus-visible,.ov63-media .ov58-list-thumb.is-drop{outline:2px solid #2455db;outline-offset:-2px;background:#eef3ff}
+.ov63-media .ov58-list-picture{font-size:13px;color:#7c8796}
+.ov63-media .ov58-list-picture img{width:100%;height:100%;object-fit:contain}
+.ov63-media .ov58-thumb-label{position:absolute;bottom:8px;left:8px;max-width:calc(100% - 16px);margin:0;padding:4px 7px;background:#fffffff0;border:1px solid #dfe4eb;border-radius:4px;color:#596579;font-size:10px;font-weight:600;pointer-events:none}
+.ov63-card-info{display:flex;flex-direction:column;flex:1 1 auto;gap:5px;padding:12px 12px 10px;min-width:0}
+.ov63-code-line{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;min-width:0}
+#rows .ov63-card .ov63-code{font-size:11px;font-weight:650;line-height:1.4;color:#536278;overflow-wrap:anywhere}
+.ov63-season{font-size:10px;color:#667185;font-weight:600;white-space:nowrap}
+#rows .ov63-card .ov63-name{display:block;color:#16202d;font-size:14px;line-height:1.4;font-weight:750;overflow-wrap:anywhere;text-align:left}
+#rows .ov63-card .product-name-edit:hover{color:#2455db}
+.ov63-option,.ov63-location{margin:0;line-height:1.4;overflow-wrap:anywhere}
+.ov63-option{font-size:12px;color:#516075;font-weight:550}
+.ov63-location{font-size:11px;color:#788292}
+.ov63-stock{display:grid;grid-template-columns:1fr 1fr;margin-top:auto;padding-top:10px;gap:10px;min-width:0}
+.ov63-stock>div{min-width:0;background:#f5f7fa;padding:9px 8px;border-radius:4px}
+.ov63-stock>div span{display:block;font-size:10px;font-weight:500;color:#677385;line-height:1.3;overflow-wrap:anywhere}
+.ov63-stock>div strong{display:block;font-size:19px;font-variant-numeric:tabular-nums;font-weight:750;line-height:1.2;color:#25354c;margin-top:4px}
+.ov63-stock .inventory-available strong{color:#2455db}
+.ov63-stock .inventory-available strong.ov63-unavailable{color:#ae443a}
+.ov63-stock .inventory-available strong.ov63-unknown{font-size:12px;color:#788292;line-height:1.6}
+.ov63-card-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:9px 11px;border-top:1px solid #e7ecf1;background:#fff;min-height:46px}
+.ov63-card.rental-selected .ov63-card-actions{background:#edf3ff}
+.ov63-card-select{display:inline-flex;align-items:center;gap:6px;cursor:pointer;flex-shrink:0;font-size:12px;font-weight:650;color:#34435c;min-height:28px}
+.ov63-card-select:has(input:disabled){color:#8a95a3;cursor:default}
+#rows .ov63-card .rental-pick{width:20px;height:20px}
+#rows .ov63-card .ov-style-options-button{margin:0;font-size:11px;padding:5px 8px;min-height:29px;white-space:nowrap}
+@media(max-width:700px){
+ .ov63-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .inventory-list.ov63-gallery-list{padding:8px 2px 3px}
+ .ov63-card-info{padding:8px;gap:4px}
+ #rows .ov63-card .ov63-name{font-size:12px}
+ #rows .ov63-card .ov63-code{font-size:10px}
+ .ov63-option,.ov63-location{font-size:11px}
+ .ov63-stock{gap:5px;padding-top:7px}
+ .ov63-stock>div{padding:7px 5px}
+ .ov63-stock>div strong{font-size:16px}
+ .ov63-card-actions{padding:6px 8px;gap:4px}
+ .ov63-card-select{font-size:11px}
+}
+@media(max-width:340px){.ov63-grid{grid-template-columns:1fr}}
