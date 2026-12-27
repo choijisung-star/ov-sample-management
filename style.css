@@ -1224,3 +1224,77 @@ dialog.ov62-viewer[open]{display:flex;flex-direction:column}
  .ov63-card-select{font-size:11px}
 }
 @media(max-width:340px){.ov63-grid{grid-template-columns:1fr}}
+
+/* V64 — selected samples / props, before rental dates and confirmation. */
+.inventory-controls .ov64-selection-button{background:#e9f0ff;color:#2455db;border:1px solid #c3d2f5;border-radius:5px;min-height:38px;padding:8px 13px;font-weight:700;white-space:nowrap;font-size:13px}
+.inventory-controls .ov64-selection-button:hover{background:#dbe7ff;border-color:#2455db}
+.ov64-page-select{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:5px 9px;border:1px solid #d6dbe3;border-radius:5px;color:#344054;font-size:12px;font-weight:600;background:#fff;cursor:pointer;white-space:nowrap}
+.ov64-page-select input{width:15px;height:15px;margin:0;accent-color:#2455db;cursor:pointer}
+.ov64-page-select:has(input:checked),.ov64-page-select:has(input:indeterminate){border-color:#a4baf0;background:#ecf2ff;color:#2455db}
+.ov64-page-select:has(input:disabled){color:#8b95a5;cursor:default}
+dialog.ov64-picks-dialog{width:min(1080px,calc(100vw - 30px));height:min(850px,92dvh);max-width:none;max-height:92dvh;margin:auto;padding:0;overflow:hidden;background:white;color:#171717;border:0;border-radius:10px;box-shadow:0 22px 64px #0003}
+dialog.ov64-picks-dialog[open]{display:flex;flex-direction:column}
+.ov64-picks-dialog::backdrop{background:#121a2b80}
+.ov64-picks-dialog .ov-detail-header{padding:18px 23px}
+.ov64-body{min-height:0;flex:1;display:flex;flex-direction:column;gap:10px;background:#f5f6f8;padding:16px 20px;overflow:hidden}
+.ov64-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:none}
+.ov64-overview>div{display:flex;flex-direction:column;gap:7px;padding:13px 15px;background:white;border:1px solid #dfe4eb;border-radius:6px;min-width:0}
+.ov64-overview span{font-size:12px;font-weight:600;color:#677386}
+.ov64-overview strong{font-size:23px;font-weight:750;font-variant-numeric:tabular-nums;color:#2455db;line-height:1.25}
+.ov64-overview>div:last-child strong{color:#ad443a}
+.ov64-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex:none}
+.ov64-toolbar input[type="search"],.ov64-toolbar select{min-width:0;min-height:36px;box-sizing:border-box;border:1px solid #d7dce5;border-radius:5px;padding:7px 10px;color:#344054;background:white;font-size:13px}
+.ov64-toolbar input[type="search"]{flex:1 1 230px}
+.ov64-toolbar button{min-height:36px;font-size:12px;white-space:nowrap}
+.ov64-clear,.ov64-remove{background:white;border:1px solid #e2c6c2;border-radius:5px;color:#ad443a;font-size:12px;padding:8px 10px;cursor:pointer}
+.ov64-clear:not(:disabled):hover,.ov64-remove:not(:disabled):hover{background:#fff3f0;border-color:#ad443a}
+.ov64-visible{margin:0;color:#607088;font-size:12px;font-weight:600}
+.ov64-list{flex:1;min-height:0;overflow:auto;background:white;border:1px solid #dfe4eb;border-radius:6px;overscroll-behavior:contain}
+.ov64-item{display:grid;grid-template-columns:80px minmax(160px,1fr) 130px 92px auto;grid-template-areas:"photo info stock qty remove";gap:14px;align-items:center;padding:13px 15px;border-bottom:1px solid #e9edf2}
+.ov64-item:last-child{border-bottom:0}
+.ov64-item.has-issue{background:#fff9f8}
+.ov64-item-photo{grid-area:photo;width:80px;height:96px;display:grid;place-items:center;background:#f2f4f7;color:#7c8795;border:1px solid #e4e8ee;border-radius:5px;overflow:hidden;font-size:11px;text-align:center}
+.ov64-item-photo img{width:100%;height:100%;display:block;object-fit:contain}
+.ov64-item-info{grid-area:info;min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+.ov64-item-info small{font-size:11px;color:#6c7789;font-weight:600}
+.ov64-item-info strong{font-size:14px;line-height:1.4;color:#252f40}
+.ov64-item-info span{font-size:12px;line-height:1.4;color:#647185}
+.ov64-item-info [data-item-issue]{font-size:11px;line-height:1.4;color:#b34237;margin:0}
+.ov64-item-info [data-item-issue][hidden]{display:none!important}
+.ov64-item-stock{grid-area:stock;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ov64-item-stock div,.ov64-item-qty{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ov64-item-stock span,.ov64-item-qty span{font-size:11px;line-height:1.25;color:#677386;white-space:nowrap}
+.ov64-item-stock strong{font-size:18px;font-weight:750;color:#304158;font-variant-numeric:tabular-nums}
+.ov64-item-stock>div:last-child strong{color:#2455db}
+.ov64-item-qty{grid-area:qty}
+.ov64-item-qty input{box-sizing:border-box;min-width:0;width:100%;font-size:14px;padding:7px 8px;border:1px solid #cfd7e3;border-radius:5px;color:#27364c;background:white}
+.ov64-item-qty input[aria-invalid=true]:not(:disabled){border-color:#b34237}
+.ov64-remove{grid-area:remove;justify-self:end;min-width:54px}
+.ov64-hint{color:#677386;font-size:11px;margin:0;line-height:1.5}
+.ov64-empty{text-align:center;color:#687386;font-size:13px;padding:32px 12px;margin:0}
+.ov64-picks-dialog [data-status]{font-size:12px;color:#536075;margin:0;overflow-wrap:anywhere;line-height:1.4}
+.ov64-picks-dialog [data-status].is-error{color:#b34237}
+.ov64-picks-dialog button:disabled{opacity:.5;cursor:not-allowed}
+.ov64-picks-dialog button:focus-visible,.ov64-picks-dialog input:focus-visible,.ov64-picks-dialog select:focus-visible{outline:2px solid #2455db;outline-offset:2px}
+.ov64-picks-dialog .ov-detail-actions{flex-shrink:0}
+@media(max-width:760px){
+ dialog.ov64-picks-dialog{width:calc(100vw - 16px);height:94dvh;max-height:94dvh}
+ .ov64-picks-dialog .ov-detail-header{padding:13px 14px}
+ .ov64-body{padding:10px;gap:8px}
+ .ov64-overview{gap:6px}
+ .ov64-overview>div{padding:9px 10px;gap:4px}
+ .ov64-overview strong{font-size:19px}
+ .ov64-toolbar{gap:5px}
+ .ov64-toolbar input[type="search"]{flex-basis:100%}
+ .ov64-toolbar button{padding:6px 8px;min-height:32px;font-size:11px}
+ .ov64-toolbar select{min-height:32px;font-size:11px}
+ .ov64-item{grid-template-columns:64px minmax(0,1fr) minmax(65px,85px) auto;grid-template-areas:"photo info info info" "stock stock qty remove";gap:9px;padding:11px 10px}
+ .ov64-item-photo{width:64px;height:76px}
+ .ov64-item-stock{gap:6px}
+ .ov64-item-stock strong{font-size:15px}
+ .ov64-item-info strong{font-size:13px}
+ .ov64-remove{padding:7px 6px;min-width:40px}
+ .ov64-picks-dialog .ov-detail-footer{flex-wrap:wrap;padding:10px 12px}
+ .ov64-picks-dialog .ov-detail-actions{width:100%}
+ .ov64-picks-dialog .ov-detail-actions button{min-width:0;white-space:normal;font-size:12px}
+}
