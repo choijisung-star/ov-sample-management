@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);const db=window.supabase?.createClient('https://ejbrxundklybizjsfxrt.supabase.co','sb_publishable_NCZaTtnAWwmZOXOnc27CBw_kThctk7g');let autoRefresh=null,inventoryLayoutObserver=null;let profile=null,session=null,epoch=0,authGeneration=0,loadingUser=null;const pageMemory=new Map();function readPage(id){try{return sessionStorage.getItem("ov-page:"+id)||localStorage.getItem("ov-page:"+id)||pageMemory.get(id)}catch{return pageMemory.get(id)}}function savePage(id,name){pageMemory.set(id,name);try{sessionStorage.setItem("ov-page:"+id,name)}catch{}try{localStorage.setItem("ov-page:"+id,name)}catch{}}const groups={'현황':['대시보드'],'재고 관리':['샘플 관리','소품 관리'],'대여 관리':['일정 관리','내 대여 내역','알림'],'시스템 관리':['팀원 관리','휴지통','백업','설정']};const roles={owner:'최고 관리자',deputy_admin:'부관리자',senior_admin:'재고 관리자',admin:'관리자',member:'일반 팀원'};const roleKey=p=>p?.role==='senior_admin'&&p?.ov_deputy_admin===true?'deputy_admin':p?.role;const canDirectQuantity=()=>profile?.is_active===true&&['owner','deputy_admin'].includes(roleKey(profile));const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const msg=x=>$('#message').textContent=x;function lock(){autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;document.querySelector('#editor')?.remove();profile=null;cart.clear();document.querySelectorAll("dialog").forEach(d=>d.remove());epoch++;$('aside').hidden=true;$('main').hidden=true;$('#login').hidden=false;$('#content').replaceChildren();$('#identity').textContent='';$('#exit').hidden=!session;$('#loginform').hidden=!!session}async function load(s){session=s;lock();const ticket=epoch;if(!s){msg('');return}msg('계정 권한 확인 중…');const {data,error}=await db.from('profiles').select('id,name,role,is_active,ov_deputy_admin').eq('id',s.user.id).single();if(ticket!==epoch)return;if(error||!data?.is_active||!roles[data.role]){msg(error?'계정 정보를 조회하지 못했습니다: '+error.message:'관리자 승인 대기 중입니다.');return}profile=data;$('#login').hidden=true;$('aside').hidden=false;$('main').hidden=false;$('#identity').textContent=data.name+' · '+roles[roleKey(data)];$('#nav').replaceChildren();for(const [g,items] of Object.entries(groups)){if(g==='시스템 관리'&&data.role==='member')continue;const l=document.createElement('label');l.textContent=g;$('#nav').append(l);for(const item of items){if(['팀원 관리','휴지통','백업'].includes(item)&&data.role!=='owner')continue;const b=document.createElement('button');b.textContent=item;if(item==='알림')b.dataset.notificationNav='true';b.onclick=()=>{window.scrollTo(0,0);show(item)};$('#nav').append(b)}}updateNotificationBadge();const saved=readPage(data.id);show([...$('#nav').querySelectorAll('button')].some(b=>(b.dataset.notificationNav?'알림':b.textContent)===saved)?saved:'대시보드')}
-function table(rows,cols){return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}async function show(name){if(!profile)return;autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;savePage(profile.id,name);const ticket=++epoch;$('#title').textContent=name;$('#subtitle').textContent='실제 데이터베이스 연결';$('#hero').hidden=name!=='대시보드';$('#nav').querySelectorAll('button').forEach(b=>b.classList.toggle('active',(b.dataset.notificationNav?'알림':b.textContent)===name));const c=$('#content');c.innerHTML='<div class="panel">조회 중…</div>';try{if(name==='대시보드'){const results=await Promise.all(['sample','prop'].map(t=>db.from('inventory').select('id',{count:'exact',head:true}).eq('item_type',t).is('deleted_at',null)));if(ticket!==epoch)return;if(results.some(r=>r.error))throw Error(results.find(r=>r.error).error.message);c.innerHTML='<div class="cards">'+['샘플 등록 항목','소품 등록 항목'].map((v,i)=>`<div class="card"><span>${v}</span><strong>${results[i].count}</strong></div>`).join('')+'<div class="card"><span>반납 기한 미정</span><div id="open34"></div></div></div><div id="ov43Due" class="panel ov-due-panel"></div><div id="teamCalendar" class="panel"></div>';const dueRefresh=ov43DuePanel(ticket);await Promise.all([open34(ticket),dueRefresh()]);await teamCalendar(ticket,dueRefresh);return}if(['샘플 관리','소품 관리'].includes(name)){await inventoryPage(name,ticket);return}if(name==='내 대여 내역'){await rentalPage(ticket);return}if(name==='일정 관리'){await calendarPage(ticket);return}if(name==='알림'){await notificationPage(ticket);return}if(name==='휴지통'&&profile.role==='owner'){await rentalTrashPage(ticket);return}if(name==='팀원 관리'){await memberPage(ticket);return}if(name==='백업'){await backupPage(ticket);return}c.innerHTML='<div class="panel">이 기능은 아직 연결되지 않았습니다.</div>'}catch(e){if(ticket===epoch)c.innerHTML='<div class="panel">조회 오류: '+esc(e.message)+'</div>'}}
+function table(rows,cols){return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}async function show(name){if(!profile)return;autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;savePage(profile.id,name);const ticket=++epoch;$('#title').textContent=name;$('#subtitle').textContent='실제 데이터베이스 연결';$('#hero').hidden=name!=='대시보드';$('#nav').querySelectorAll('button').forEach(b=>b.classList.toggle('active',(b.dataset.notificationNav?'알림':b.textContent)===name));const c=$('#content');c.innerHTML='<div class="panel">조회 중…</div>';try{if(name==='대시보드'){const results=await Promise.all(['sample','prop'].map(t=>db.from('inventory').select('id',{count:'exact',head:true}).eq('item_type',t).is('deleted_at',null)));if(ticket!==epoch)return;if(results.some(r=>r.error))throw Error(results.find(r=>r.error).error.message);c.innerHTML='<div class="cards">'+['샘플 등록 항목','소품 등록 항목'].map((v,i)=>`<div class="card"><span>${v}</span><strong>${results[i].count}</strong></div>`).join('')+'<div class="card"><span>반납 기한 미정</span><div id="open34"></div></div></div><div id="ov43Due" class="panel ov-due-panel"></div><div id="teamCalendar" class="panel"></div>';const dueRefresh=ov56DuePanel(ticket);await Promise.all([open34(ticket),dueRefresh()]);await teamCalendar(ticket,dueRefresh);return}if(['샘플 관리','소품 관리'].includes(name)){await inventoryPage(name,ticket);return}if(name==='내 대여 내역'){await rentalPage(ticket);return}if(name==='일정 관리'){await calendarPage(ticket);return}if(name==='알림'){await notificationPage(ticket);return}if(name==='휴지통'&&profile.role==='owner'){await rentalTrashPage(ticket);return}if(name==='팀원 관리'){await memberPage(ticket);return}if(name==='백업'){await backupPage(ticket);return}c.innerHTML='<div class="panel">이 기능은 아직 연결되지 않았습니다.</div>'}catch(e){if(ticket===epoch)c.innerHTML='<div class="panel">조회 오류: '+esc(e.message)+'</div>'}}
 $('#brandHome').onclick=()=>{if(!profile)return;window.scrollTo(0,0);show('대시보드')};
 async function logout(){if(!db)return;const {error}=await db.auth.signOut();if(error){alert(error.message);return}session=null;authGeneration++;loadingUser=null;lock();msg('로그아웃되었습니다.')}$('#logout').onclick=logout;$('#exit').onclick=logout;async function signIn(e){e?.preventDefault();if(!db)return;const f=$('#loginform'),b=$('#login-button');if(b.disabled||!f.reportValidity())return;b.disabled=true;msg('로그인 중…');try{const {error}=await db.auth.signInWithPassword({email:$('#login-email').value.trim(),password:$('#login-password').value});if(error)msg('로그인 실패: '+error.message);else f.reset()}catch(e){msg(e.message)}finally{b.disabled=false}};$('#loginform').onsubmit=signIn;$('#login-button').onclick=signIn;if(db)$('#login-button').disabled=false;if(!db){msg('연결 라이브러리를 불러오지 못했습니다. 새로고침해 주세요.')}else{db.auth.onAuthStateChange((event,s)=>{
  // Supabase can emit SIGNED_IN again on window focus. Never rebuild the UI for the same account.
@@ -630,7 +630,7 @@ async function rentalPage(ticket){
   <label class="ov55-date-field"><span>조회 기준</span><select data-ov55-date-field aria-label="기간 조회 기준"><option value="start">대여 시작일</option><option value="due">반납 예정일</option></select></label>
   <div class="ov55-dates"><label><span>시작일</span><input type="date" data-ov55-from aria-label="조회 시작일"></label><span class="ov55-date-separator" aria-hidden="true">~</span><label><span>종료일</span><input type="date" data-ov55-to aria-label="조회 종료일"></label></div>
   <button type="button" data-ov55-week>7일 이내 반납</button><button type="button" data-ov55-clear>필터 초기화</button>
-  <button type="button" data-ov55-export class="ov55-export" disabled>검색 결과 엑셀</button>
+  <button type="button" data-ov55-export data-ov46-disabled-ok class="ov55-export" disabled>검색 결과 엑셀</button>
  </div>
  <div class="ov46-result"><div class="ov55-result-count"><span data-ov46-count></span><strong data-ov55-outstanding></strong></div><p data-ov55-range-error class="is-error" role="status" hidden></p><p role="status" data-ov46-message hidden></p></div>
  </div><div data-ov46-list class="ov46-rental-list"><p class="panel">대여 내역을 불러오는 중…</p></div>
@@ -1057,50 +1057,110 @@ function ovShowRentalDetail({title,borrower,start,end,state,items,kind='rental',
 }
 
 
-// V43: today's and overdue outstanding items, with a read-only role-scoped RPC.
-function ov43DuePanel(ticket){
+// V56 — outstanding rental worklist, with the same owner/self visibility as V43.
+// The backend returns current started loans only; never infer availability from calendar events.
+const ov56DueLabels={late:'반납 지연',today:'오늘 반납',soon:'7일 이내',future:'8일 이후',open:'기한 미정',unknown:'기한 확인 필요'};
+const ov56DueRank={late:0,today:1,soon:2,future:3,open:4,unknown:5};
+function ov56DueState(row,asOf){
+ if(row.is_open_ended===true)return 'open';
+ if(!ovCartDate(row.due_date))return 'unknown';
+ if(row.due_date<asOf)return 'late';
+ if(row.due_date===asOf)return 'today';
+ return row.due_date<=ov55PlusDays(asOf,7)?'soon':'future';
+}
+function ov56DueText(r,asOf){
+ const state=ov56DueState(r,asOf);
+ if(state==='late'){
+  const days=(Date.parse(asOf+'T00:00:00Z')-Date.parse(r.due_date+'T00:00:00Z'))/86400000;
+  return days+'일 지연';
+ }
+ return ov56DueLabels[state];
+}
+function ov56Worklist(result,profile){
+ if(!result||!ovCartDate(result.as_of)||!Array.isArray(result.items))throw Error('반납 현황 응답을 확인해주세요.');
+ const owner=result.owner===true&&profile.role==='owner',ids=new Set(),rows=[];
+ for(const r of result.items){
+  if(!owner&&r.borrower_id!==profile.id)continue;
+  if(!r.rental_id||!r.rental_item_id||!r.borrower_id||ids.has(r.rental_item_id))throw Error('대여 항목 식별 정보를 확인하지 못했습니다.');
+  if(!ovCartDate(r.start_date)||r.start_date>result.as_of||!ov46ActiveStates.has(r.status))throw Error('대여 시작일 또는 상태를 확인하지 못했습니다.');
+  const q=ovDetailNumber(r.quantity),ret=ovDetailNumber(r.returned_quantity),rem=ovDetailNumber(r.remaining_quantity);
+  if(q===null||ret===null||rem===null||rem<=0||q-ret!==rem)throw Error('대여 수량 정보를 확인하지 못했습니다.');
+  ids.add(r.rental_item_id);
+  rows.push({...r,quantity:q,returned_quantity:ret,remaining_quantity:rem,dueState:ov56DueState(r,result.as_of)});
+ }
+ rows.sort((a,b)=>ov56DueRank[a.dueState]-ov56DueRank[b.dueState]||ov55CompareDate(a.due_date,b.due_date)||String(a.borrower_name||'').localeCompare(String(b.borrower_name||''),'ko')||String(a.rental_item_id).localeCompare(String(b.rental_item_id)));
+ return {rows,owner,asOf:result.as_of};
+}
+function ov56WorklistFilter(rows,term='',borrower='',type='all'){
+ const words=term.normalize('NFKC').toLocaleLowerCase('ko-KR').trim().split(/\s+/).filter(Boolean);
+ return rows.filter(r=>(!borrower||r.borrower_id===borrower)&&(type==='all'||r.item_type===type)&&words.every(w=>[r.name,r.style_code,r.borrower_name,r.purpose,r.color,r.size,r.sku,r.barcode].filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase('ko-KR').includes(w)));
+}
+function ov56WorklistWorkbook(rows,asOf){
+ return [['재고 구분','대여자','상품명','품번','색상','사이즈','대여 시작일','반납 예정일','대여 목적','대여 수량','반납 수량','미반납 수량','상태'],...rows.map(r=>[
+  r.item_type==='sample'?'샘플':r.item_type==='prop'?'소품':'기타',r.borrower_name||'',r.name||'',r.style_code||'',r.color||'',r.size||'',r.start_date,r.is_open_ended===true?'기한 미정':r.due_date||'',r.purpose||'',r.quantity,r.returned_quantity,r.remaining_quantity,ov56DueText(r,asOf)
+ ])];
+}
+function ov56DuePanel(ticket){
  const root=$('#ov43Due');if(!root)return async()=>{};
+ const initialUser=profile.id;
+ root.classList.add('ov56-due-panel');
  root.innerHTML=`<div class="ov-due-head"><div><h2>반납 현황</h2><p data-due-scope></p></div><div class="ov-due-tools"><time data-due-date></time><button type="button" data-due-reload>새로고침</button></div></div>
  <div class="ov-due-filters" role="group" aria-label="반납 상태">
- <button type="button" data-due-filter="all" aria-pressed="true"><span>전체</span><strong>—</strong><small>건</small></button>
- <button type="button" data-due-filter="today" aria-pressed="false"><span>오늘 반납</span><strong>—</strong><small>건</small></button>
- <button type="button" data-due-filter="late" aria-pressed="false"><span>반납 지연</span><strong>—</strong><small>건</small></button>
- </div><div class="ov-due-search"><input type="search" placeholder="상품명 / 품번 / 대여자 검색" aria-label="반납 상품 검색"><span data-due-result></span></div>
+ ${[['all','미반납 전체'],['late','반납 지연'],['today','오늘 반납'],['soon','내일~7일'],['future','8일 이후'],['open','기한 미정']].map(([key,label])=>`<button type="button" data-due-filter="${key}" aria-pressed="${key==='all'}"><span>${label}</span><strong>—</strong><small>건</small></button>`).join('')}
+ </div>
+ <div class="ov56-due-controls"><input type="search" data-due-search placeholder="상품명 / 품번 / 대여자 / 대여 목적 검색" aria-label="반납 상품 검색">
+ <select data-due-borrower aria-label="대여자" hidden><option value="">전체 대여자</option></select>
+ <select data-due-type aria-label="재고 구분"><option value="all">전체 구분</option><option value="sample">샘플</option><option value="prop">소품</option></select>
+ <button type="button" data-due-reset>초기화</button>
+ <button type="button" data-due-export data-ov46-disabled-ok disabled>엑셀 다운로드</button></div>
+ <div class="ov56-due-result"><span data-due-result></span><strong data-due-quantity></strong></div>
  <p data-due-message role="status" hidden></p><div data-due-list class="ov-due-list"></div>
  <div class="ov-due-pager" hidden><button type="button" data-due-prev>이전</button><span data-due-page></span><button type="button" data-due-next>다음</button></div>`;
- const $r=s=>root.querySelector(s),search=$r('input'),message=$r('[data-due-message]'),list=$r('[data-due-list]'),pager=$r('.ov-due-pager');
- let rows=[],filter='all',page=0,signature='',sequence=0,loaded=false,owner=false;
- const size=5,active=()=>root.isConnected&&ticket===epoch&&profile?.is_active===true;
- function status(t){message.textContent=t;message.hidden=!t}
- const safeCount=n=>Number.isInteger(n)&&n>=0?n:0;
- function filtered(){
-  const term=search.value.trim().toLocaleLowerCase('ko-KR');
-  return rows.filter(r=>(filter==='all'||(filter==='today'?r.late_days===0:r.late_days>0))&&
-    (!term||[r.name,r.style_code,r.borrower_name,r.purpose,r.color,r.size].some(v=>String(v??'').toLocaleLowerCase('ko-KR').includes(term))));
+ const $r=s=>root.querySelector(s),search=$r('[data-due-search]'),borrower=$r('[data-due-borrower]'),type=$r('[data-due-type]'),message=$r('[data-due-message]'),list=$r('[data-due-list]'),pager=$r('.ov-due-pager'),download=$r('[data-due-export]');
+ let rows=[],filter='all',page=0,signature='',sequence=0,loaded=false,owner=false,asOf='',exportRows=[],refreshing=false;
+ const size=8,active=()=>root.isConnected&&ticket===epoch&&profile?.id===initialUser&&profile.is_active===true;
+ function status(t,error=true){message.textContent=t;message.hidden=!t;message.classList.toggle('is-success',!error)}
+ function syncExport(){download.disabled=!loaded||refreshing||!exportRows.length}
+ function borrowerOptions(){
+  const previous=borrower.value,people=new Map();
+  for(const r of rows)people.set(r.borrower_id,r.borrower_name||'이름 미등록');
+  const sorted=[...people.entries()].sort((a,b)=>a[1].localeCompare(b[1],'ko')||a[0].localeCompare(b[0]));
+  const duplicates=new Map(),number=new Map();for(const [,name] of sorted)duplicates.set(name,(duplicates.get(name)||0)+1);
+  borrower.replaceChildren(new Option('전체 대여자',''));
+  for(const [id,name] of sorted){const n=(number.get(name)||0)+1;number.set(name,n);borrower.append(new Option(duplicates.get(name)>1?name+' ('+n+')':name,id))}
+  // A previously selected borrower who now has no outstanding items stays selected:
+  // do not unexpectedly show all other borrowers just because they finished returning.
+  if(owner&&previous&&!people.has(previous))borrower.append(new Option('선택한 대여자 (미반납 없음)',previous));
+  borrower.hidden=!owner;borrower.value=owner?previous:'';
  }
  function showItem(r){
-  if(!active())return;
+  if(!active()||!loaded)return;
   const onChanged=async()=>{if(autoRefresh)await autoRefresh();else await refresh()};
   ovShowRentalDetail({title:r.purpose,borrower:r.borrower_name,start:r.start_date,end:r.due_date,
-   state:r.late_days>0?'late':ovLoanState(r),items:[ovDetailItem(r)],rentalId:r.rental_id,ticket,onChanged,
+   state:r.dueState==='late'?'late':r.dueState==='open'?'open':r.dueState==='unknown'?'unknown':ovLoanState(r),
+   items:[ovDetailItem(r)],rentalId:r.rental_id,ticket,onChanged,
    borrowerCorrection:owner&&r.borrower_id?{rentalId:r.rental_id,borrowerId:r.borrower_id,onSaved:onChanged}:null});
  }
  function render(){
   if(!active()||!loaded)return;
-  const counts={all:rows.length,today:rows.filter(r=>r.late_days===0).length,late:rows.filter(r=>r.late_days>0).length};
+  const scoped=ov56WorklistFilter(rows,search.value,owner?borrower.value:'',type.value),counts={all:scoped.length};
+  for(const r of scoped)counts[r.dueState]=(counts[r.dueState]||0)+1;
   for(const b of root.querySelectorAll('[data-due-filter]')){
-    b.setAttribute('aria-pressed',String(b.dataset.dueFilter===filter));
-    b.querySelector('strong').textContent=counts[b.dataset.dueFilter].toLocaleString('ko-KR');
+   b.setAttribute('aria-pressed',String(b.dataset.dueFilter===filter));
+   b.querySelector('strong').textContent=(counts[b.dataset.dueFilter]||0).toLocaleString('ko-KR');
   }
-  const found=filtered(),pages=Math.max(1,Math.ceil(found.length/size));page=Math.min(page,pages-1);
-  $r('[data-due-result]').textContent=found.length.toLocaleString('ko-KR')+'건';
+  const found=scoped.filter(r=>filter==='all'||r.dueState===filter),pages=Math.max(1,Math.ceil(found.length/size));page=Math.min(page,pages-1);
+  exportRows=found;syncExport();
+  $r('[data-due-result]').textContent='상품 '+found.length.toLocaleString('ko-KR')+'건';
+  $r('[data-due-quantity]').textContent='미반납 '+found.reduce((sum,r)=>sum+r.remaining_quantity,0).toLocaleString('ko-KR')+'개';
   list.replaceChildren();
-  if(!found.length){const empty=document.createElement('p');empty.className='ov-due-empty';empty.textContent=search.value.trim()?'검색 결과가 없습니다.':filter==='late'?'반납 지연 상품이 없습니다.':filter==='today'?'오늘 반납 예정인 상품이 없습니다.':'오늘 반납 및 지연 상품이 없습니다.';list.append(empty)}
+  if(!found.length){const empty=document.createElement('p');empty.className='ov-due-empty';empty.textContent='조건에 맞는 미반납 상품이 없습니다.';list.append(empty)}
   else{
    const table=document.createElement('table');table.innerHTML='<thead><tr><th scope="col">상품</th><th scope="col">대여자</th><th scope="col">반납 예정일</th><th scope="col">미반납</th><th scope="col">상태</th><th scope="col">처리</th></tr></thead><tbody></tbody>';
    const body=table.querySelector('tbody');
    for(const r of found.slice(page*size,(page+1)*size)){
-    const tr=document.createElement('tr');tr.innerHTML=`<td><button class="ov-due-name" type="button">${esc(r.name)}</button><span class="ov-due-meta">${esc([r.style_code,r.color,r.size].filter(Boolean).join(' · '))}</span></td><td>${esc(r.borrower_name||'—')}</td><td class="ov-due-date-cell">${esc(r.due_date)}</td><td class="ov-due-qty">${safeCount(r.remaining_quantity)}개</td><td><span class="ov-due-badge ${r.late_days>0?'is-late':'is-today'}">${r.late_days>0?esc(r.late_days)+'일 지연':'오늘 반납'}</span></td><td><button type="button" class="ov-due-action">${r.borrower_id===profile.id?'반납':'대리 반납'}</button></td>`;
+    const tr=document.createElement('tr'),meta=[r.style_code,r.color,r.size,r.item_type==='sample'?'샘플':r.item_type==='prop'?'소품':''].filter(Boolean).join(' · ');
+    tr.innerHTML=`<td><button class="ov-due-name" type="button">${esc(r.name||'상품 정보 없음')}</button><span class="ov-due-meta">${esc(meta)}</span></td><td>${esc(r.borrower_name||'—')}</td><td class="ov-due-date-cell">${esc(r.is_open_ended===true?'기한 미정':r.due_date||'—')}</td><td class="ov-due-qty">${r.remaining_quantity}개</td><td><span class="ov-due-badge is-${r.dueState}">${esc(ov56DueText(r,asOf))}</span></td><td><button type="button" class="ov-due-action">${r.borrower_id===profile.id?'반납':'대리 반납'}</button></td>`;
     tr.querySelectorAll('button').forEach(b=>b.onclick=()=>showItem(r));body.append(tr);
    }
    list.append(table);
@@ -1109,22 +1169,34 @@ function ov43DuePanel(ticket){
   $r('[data-due-prev]').disabled=page===0;$r('[data-due-next]').disabled=page>=pages-1;
  }
  async function refresh(){
-  const n=++sequence;
+  if(!active()||refreshing)return;
+  const n=++sequence;refreshing=true;syncExport();
   try{
-   const result=await rpc('ov43_due_items');if(!active()||n!==sequence)return;
-   if(!result||!Array.isArray(result.items))throw Error('반납 현황 응답을 확인해주세요.');
-   owner=result.owner===true&&profile.role==='owner';
-   const next=result.items.filter(r=>r.rental_id&&r.rental_item_id&&(owner||r.borrower_id===profile.id)&&Number.isInteger(r.late_days)&&r.late_days>=0&&r.remaining_quantity>0);
-   $r('[data-due-scope]').textContent=owner?'팀 전체 · 미반납 상품 기준':'내 대여 · 미반납 상품 기준';
-   $r('[data-due-date]').textContent=ovDetailDate(result.as_of);
-   $r('[data-due-date]').dateTime=result.as_of||'';
+   const result=await rpc('ov56_outstanding_items');if(!active()||n!==sequence)return;
+   const next=ov56Worklist(result,profile);
+   const key=JSON.stringify([next.asOf,next.owner,next.rows]);
+   owner=next.owner;asOf=next.asOf;
+   $r('[data-due-scope]').textContent=(owner?'팀 전체':'내 대여')+' · 현재 대여 중 (대여 예정 제외)';
+   $r('[data-due-date]').textContent=ovDetailDate(asOf);$r('[data-due-date]').dateTime=asOf;
    status('');
-   const key=JSON.stringify([result.as_of,owner,next]);
-   if(!loaded||signature!==key){rows=next;signature=key;loaded=true;render()}
-  }catch(e){if(active()&&n===sequence){const needsUpdate=/ov43_due_items.*(?:schema cache|function)|Could not find the function.*ov43_due_items/i.test(e.message);status(needsUpdate?'반납 현황 조회 기능 업데이트가 필요합니다. 최고 관리자에게 문의해주세요.':'반납 현황 조회 실패: '+e.message+(loaded?' (이전 조회 결과)':''));if(!loaded)list.textContent=needsUpdate?'데이터베이스 업데이트 후 다시 조회해주세요.':'새로고침하여 다시 조회해주세요.'}}
+   if(!loaded||signature!==key){rows=next.rows;signature=key;loaded=true;borrowerOptions();render()}
+  }catch(e){
+   if(active()&&n===sequence){
+    loaded=false;exportRows=[];rows=[];signature='';pager.hidden=true;
+    for(const b of root.querySelectorAll('[data-due-filter]'))b.querySelector('strong').textContent='—';
+    $r('[data-due-result]').textContent='';$r('[data-due-quantity]').textContent='';$r('[data-due-date]').textContent='';$r('[data-due-date]').removeAttribute('datetime');
+    const missing=/ov56_outstanding_items.*(?:schema cache|function)|Could not find the function.*ov56_outstanding_items/i.test(e.message);
+    status(missing?'V56 데이터베이스 업데이트가 필요합니다. 최고 관리자에게 문의해주세요.':'반납 현황 조회 실패: '+e.message);
+    list.textContent='새로고침하여 다시 조회해주세요.';
+   }
+  }finally{refreshing=false;if(active())syncExport()}
  }
- root.querySelectorAll('[data-due-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.dueFilter;page=0;render()});
- search.oninput=()=>{page=0;render()};$r('[data-due-prev]').onclick=()=>{page=Math.max(0,page-1);render()};$r('[data-due-next]').onclick=()=>{page++;render()};
+ function change(){page=0;render()}
+ root.querySelectorAll('[data-due-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.dueFilter;change()});
+ search.oninput=change;borrower.onchange=change;type.onchange=change;
+ $r('[data-due-reset]').onclick=()=>{search.value='';borrower.value='';type.value='all';filter='all';change()};
+ $r('[data-due-prev]').onclick=()=>{page=Math.max(0,page-1);render()};$r('[data-due-next]').onclick=()=>{page++;render()};
+ download.onclick=()=>{if(!active()||!loaded||refreshing||!exportRows.length)return;try{downloadWorkbook(xWorkbook(ov56WorklistWorkbook(exportRows,asOf),'반납 현황'),'OV-반납현황-'+asOf+'.xlsx');status(exportRows.length+'개 상품의 엑셀 다운로드를 시작했습니다.',false)}catch(e){status('다운로드 오류: '+e.message)}};
  $r('[data-due-reload]').onclick=refresh;
  list.textContent='반납 현황 조회 중…';
  return refresh;

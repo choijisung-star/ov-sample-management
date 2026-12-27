@@ -727,3 +727,25 @@ dialog.ov-style-dialog[open]{display:flex;flex-direction:column}
 .ov55-date-toolbar button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:800px){.ov55-date-toolbar [data-ov55-export]{margin-left:0}.ov55-main-toolbar [data-ov55-sort]{width:160px;flex:1}.ov55-date-toolbar .ov55-date-field select{width:120px}.ov55-date-toolbar .ov55-dates input{width:128px}}
 @media(max-width:540px){.ov46-toolbar.ov55-date-toolbar{gap:8px;align-items:flex-end}.ov55-date-toolbar .ov55-date-field{flex:1 1 100%}.ov55-date-toolbar .ov55-date-field select{width:100%}.ov55-date-toolbar .ov55-dates{width:100%}.ov55-date-toolbar .ov55-dates label{flex:1 1 0;min-width:0}.ov55-date-toolbar .ov55-dates input{width:100%;min-width:0}.ov55-date-toolbar button{flex:1;padding:8px;font-size:12px}.ov55-result-count{gap:8px}}
+
+/* V56: outstanding return worklist. */
+.ov56-due-panel .ov-due-filters{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.ov56-due-panel .ov-due-filters button{padding:12px;min-height:86px}
+.ov56-due-panel .ov-due-filters button span{white-space:nowrap;font-size:12px}
+.ov56-due-panel .ov-due-filters button strong{font-size:24px;font-variant-numeric:tabular-nums}
+.ov56-due-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 9px}
+.ov56-due-controls input,.ov56-due-controls select,.ov56-due-controls button{height:41px;margin:0;border:1px solid #d9dee6;border-radius:5px;background:#fff;padding:8px 11px;font:inherit;font-size:13px;color:#344054;min-width:0}
+.ov56-due-controls input{flex:1 1 260px;width:auto}
+.ov56-due-controls select{width:132px}
+.ov56-due-controls button{white-space:nowrap;font-weight:600}
+.ov56-due-controls button[data-due-export]{color:#2455db;border-color:#c7d5f7}
+.ov56-due-controls button:disabled{opacity:.45;cursor:not-allowed}
+.ov56-due-result{display:flex;align-items:center;gap:12px;margin:0 0 12px;color:#667085;font-size:12px}
+.ov56-due-result strong{color:#2455db;font-variant-numeric:tabular-nums;font-weight:650}
+.ov56-due-panel .ov-due-badge.is-soon{color:#2455db;background:#eef3ff}
+.ov56-due-panel .ov-due-badge.is-future{color:#536477;background:#edf1f5}
+.ov56-due-panel .ov-due-badge.is-open{color:#9a5b14;background:#fff3e3}
+.ov56-due-panel .ov-due-badge.is-unknown{color:#8a4c1c;background:#fff0df}
+.ov56-due-panel [data-due-message].is-success{color:#277443}
+@media(max-width:1000px){.ov56-due-panel .ov-due-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.ov56-due-panel .ov-due-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ov56-due-controls input{flex-basis:100%}.ov56-due-controls select{flex:1}.ov56-due-controls button{flex:1}.ov56-due-panel .ov-due-filters button{min-height:68px;padding:9px}}
