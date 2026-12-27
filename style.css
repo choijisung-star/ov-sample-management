@@ -881,3 +881,33 @@ main .ov57-schedule-head h2{margin:0;font-size:17px}
  .ov57-schedule-meta{padding:0 12px 10px}.ov57-schedule-table{padding:0 12px}.ov57-schedule-footer{padding:12px}.ov57-month-tools input{width:134px}
 }
 @media(max-width:390px){.ov57-workspace-label{display:none}.ov57-account{margin-left:auto}.ov57-schedule-tools button{flex:1}.ov57-month-tools{gap:4px}.ov57-month-tools button{padding:6px 8px!important}}
+
+/* V57.1 — OV campaign sidebar. Reuse the existing campaign files.
+   The blue gradient covers the photograph, not the menu text. */
+body>aside{
+  background-color:#2455db;
+  background-image:linear-gradient(180deg,rgba(36,85,219,.92) 0%,rgba(26,72,203,.83) 52%,rgba(20,60,183,.76) 100%),url("hero-mobile.webp");
+  background-size:cover,cover;
+  background-position:center,50% 50%;
+  background-repeat:no-repeat;
+  border-right-color:#2455db;
+  color:#fff;
+}
+body>aside>small{color:#e3ebff}
+body>aside nav label{color:#e3ebff}
+body>aside nav button{color:#fff}
+body>aside nav button:hover{background:rgba(255,255,255,.15);color:#fff}
+body>aside nav button.active{background:rgba(255,255,255,.22);color:#fff}
+body>aside nav button.active::before{background:#fff}
+body>aside nav button:focus-visible{outline-color:#fff}
+body>aside nav button[aria-current="page"]{text-shadow:0 1px 2px #143cb780}
+@media(min-width:701px){
+  body>aside{scrollbar-color:rgba(255,255,255,.45) transparent}
+}
+@media(max-width:700px){
+  body>aside{
+    background-image:linear-gradient(90deg,rgba(26,72,203,.94),rgba(26,72,203,.80)),url("hero-pc.webp");
+    background-position:center,50% 42%;
+    box-shadow:0 2px 6px #1749b433;
+  }
+}
