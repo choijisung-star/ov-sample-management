@@ -1507,3 +1507,51 @@ dialog.ov69-audit-dialog[open]{display:flex;flex-direction:column}
  .ov69-audit-dialog .ov-detail-footer{padding:10px 12px;flex-wrap:wrap}
  .ov69-audit-dialog .ov-detail-actions{width:100%}
 }
+
+/* V70 — stocktake discrepancy review */
+.ov69-overview>button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:12px 14px;min-width:0;background:#fff;border:1px solid #dfe4eb;border-radius:6px;cursor:pointer}
+.ov69-overview>button[aria-pressed="true"]{background:#edf3ff;border-color:#2455db;box-shadow:inset 0 0 0 1px #2455db}
+.ov69-overview>button:nth-child(3) strong{color:#b34237}
+.ov69-overview>button:nth-child(4) strong{color:#a4661d}
+.ov70-review-summary{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;padding:0 2px;font-size:12px;color:#677386}
+.ov70-review-summary strong{font-variant-numeric:tabular-nums;color:#344054}
+.ov70-review-summary span:first-child strong{color:#b34237}
+.ov70-review-summary span:nth-child(2) strong{color:#2455db}
+.ov69-table{min-width:1000px}
+.ov69-table td:has([data-ov70-review-label]){min-width:112px}
+.ov69-table .ov70-review-label{color:#9a631d;font-weight:650;font-size:11px}
+.ov69-table .ov70-review-label.is-reviewed{color:#2455db}
+.ov70-review-button{border:1px solid #c3d2f5;background:white;color:#2455db;border-radius:4px;padding:5px 8px;white-space:nowrap;font-size:11px;font-weight:650;margin-top:4px;cursor:pointer}
+.ov70-review-button[hidden]{display:none!important}
+dialog.ov70-review-dialog{width:min(560px,calc(100vw - 24px));max-width:none;max-height:90dvh;margin:auto;padding:0;overflow:auto;background:white;color:#171717;border:0;border-radius:10px;box-shadow:0 14px 46px #0004}
+dialog.ov70-review-dialog::backdrop{background:#121a2b80}
+.ov70-review-dialog .ov-detail-header{padding:17px 20px}
+.ov70-review-dialog .ov-detail-header p{overflow-wrap:anywhere}
+.ov70-review-body{display:grid;gap:14px;padding:18px 20px;background:#f5f6f8}
+.ov70-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ov70-counts>div{display:flex;flex-direction:column;gap:5px;background:white;border:1px solid #dfe4eb;border-radius:5px;padding:10px}
+.ov70-counts span{font-size:12px;color:#677386}
+.ov70-counts strong{font-size:20px;font-variant-numeric:tabular-nums}
+.ov70-counts .short{color:#b34237}.ov70-counts .over{color:#2455db}
+.ov70-review-body label{display:grid;gap:6px;font-size:13px;font-weight:650}
+.ov70-review-body select,.ov70-review-body textarea{width:100%;box-sizing:border-box;min-width:0;border:1px solid #d7dce5;background:white;border-radius:5px;padding:10px;font-size:13px;color:#344054}
+.ov70-review-body p{margin:0;font-size:12px;line-height:1.5;color:#677386}
+.ov70-review-body [data-review-status]{color:#b34237}
+.ov70-review-body [data-review-status]:empty{display:none}
+.ov70-review-dialog [data-review-remove][hidden]{display:none!important}
+.ov70-review-dialog .ov-detail-footer{padding:12px 20px}
+.ov70-review-dialog .ov-detail-actions{margin-left:auto}
+@media(max-width:760px){
+ .ov69-overview>button{padding:7px 9px;gap:3px}
+ .ov70-review-summary{gap:5px 9px;font-size:11px}
+ .ov69-audit-dialog>.ov-detail-footer .ov-detail-actions{flex-wrap:wrap}
+ .ov69-audit-dialog>.ov-detail-footer .ov-detail-actions button{min-width:0;white-space:normal;font-size:11px}
+ .ov70-review-body{padding:13px;gap:10px}
+ .ov70-counts>div{padding:8px}
+ .ov70-counts span{font-size:11px}
+ .ov70-review-dialog .ov-detail-footer{padding:10px 13px}
+}
+@media(max-width:760px){
+ .ov70-review-dialog .ov-detail-actions{flex-wrap:wrap;width:100%}
+ .ov70-review-dialog .ov-detail-actions button{min-width:0;min-height:36px;padding:7px 10px;font-size:12px}
+}

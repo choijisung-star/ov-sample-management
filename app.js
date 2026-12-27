@@ -1152,25 +1152,65 @@ function ov69WorkbookRows(type,rows,draft){
   return [type==='sample'?'샘플':'소품',row.style_code??'',row.name??'',row.season??'',row.color??'',row.color_code??'',row.size??'',String(row.sku??''),String(row.barcode??''),row.location??'',ov69Baseline(row)??'',r?.baseline??'',r?.site??'',r?.offsite??'',result.total??'',result.diff??'',OV69_LABELS[result.state],r?.note??'',r?.updated??''];
  })];
 }
+// V70 — discrepancy follow-up is a local review record, not a stock adjustment.
+const OV70_ACTIONS={recount:'재실사 필요',locate:'보관·대여 확인',adjust:'수량 조정 검토',explained:'차이 사유 확인'};
+function ov70Review(row,record){
+ const v=record?.review;
+ if(ov69Result(row,record).state!=='diff'||!v||!Object.hasOwn(OV70_ACTIONS,v.action)||typeof v.note!=='string'||!v.note.trim()||v.note.length>300||typeof v.updated!=='string'||v.baseline!==record.baseline||v.site!==record.site||v.offsite!==record.offsite)return null;
+ return v;
+}
+function ov70ReviewState(row,record){
+ return ov69Result(row,record).state==='diff'?(ov70Review(row,record)?.action||'unreviewed'):'';
+}
+function ov70MatchesState(row,record,state,review){
+ const result=ov69Result(row,record);
+ const matches=!state||state===result.state||(state==='complete'&&['match','diff'].includes(result.state))||(state==='pending_all'&&['pending','unknown','changed'].includes(result.state));
+ return matches&&(!review||ov70ReviewState(row,record)===review);
+}
+function ov70ReviewSummary(rows,draft){
+ const result={short:0,over:0,unreviewed:0,reviewed:0,recheck:0};
+ for(const row of rows){
+  const rec=draft.get(String(row.id)),r=ov69Result(row,rec);
+  if(r.state==='changed'){result.recheck++;continue;}
+  if(r.state!=='diff')continue;
+  result[r.diff<0?'short':'over']++;
+  result[ov70Review(row,rec)?'reviewed':'unreviewed']++;
+ }
+ return result;
+}
+function ov70ExceptionRows(rows,draft){
+ return rows.filter(row=>['diff','changed'].includes(ov69Result(row,draft.get(String(row.id))).state));
+}
+function ov70WorkbookRows(type,rows,draft){
+ const values=ov69WorkbookRows(type,rows,draft);
+ values[0].push('후속 조치','검토 메모','검토 기록 시각');
+ rows.forEach((row,i)=>{
+  const rec=draft.get(String(row.id)),review=ov70Review(row,rec),state=ov70ReviewState(row,rec);
+  values[i+1].push(review?OV70_ACTIONS[review.action]:state==='unreviewed'?'미검토':'',review?.note??'',review?.updated??'');
+ });
+ return values;
+}
+
 async function ov69OpenAudit(type,ticket,filters){
  if(!bulkManager()||ticket!==epoch||document.querySelector('dialog[open]'))return;
  const user=profile.id,d=document.createElement('dialog');
  d.className='ov69-audit-dialog';d.setAttribute('aria-labelledby','ov69Title');
  d.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov69Title">재고 실사</h2><p>${type==='sample'?'샘플':'소품'} · 현재 검색·필터 범위 · 보유 수량 0 포함</p></div><button type="button" class="ov-detail-x" aria-label="닫기">×</button></div>
- <div class="ov69-body"><div class="ov69-overview"><div><span>실사 대상</span><strong data-audit-total>—</strong></div><div><span>확인 완료</span><strong data-audit-complete>—</strong></div><div><span>차이 있음</span><strong data-audit-diff>—</strong></div><div><span>미확인·재실사</span><strong data-audit-pending>—</strong></div></div>
+ <div class="ov69-body"><div class="ov69-overview" role="group" aria-label="실사 상태 바로가기"><button type="button" data-ov70-filter="" aria-pressed="true"><span>실사 대상</span><strong data-audit-total>—</strong></button><button type="button" data-ov70-filter="complete" aria-pressed="false"><span>확인 완료</span><strong data-audit-complete>—</strong></button><button type="button" data-ov70-filter="diff" aria-pressed="false"><span>차이 있음</span><strong data-audit-diff>—</strong></button><button type="button" data-ov70-filter="pending_all" aria-pressed="false"><span>미확인·재실사</span><strong data-audit-pending>—</strong></button></div>
+ <div class="ov70-review-summary"><span>부족 <strong data-ov70-short>—</strong>건</span><span>초과 <strong data-ov70-over>—</strong>건</span><span>미검토 <strong data-ov70-unreviewed>—</strong>건</span><span>검토 기록 <strong data-ov70-reviewed>—</strong>건</span><span>기준 변경 <strong data-ov70-recheck>—</strong>건</span></div>
  <div class="ov69-instruction">총 보유 수량에는 대여 중인 상품도 포함됩니다. 현장과 대여·촬영 등 현장 외에서 확인한 수량을 각각 입력하세요. 해당 수량이 없으면 0을 입력하고, 아직 모르면 비워두세요. 두 수량이 확인돼야 차이를 계산합니다.</div>
- <div class="ov69-toolbar"><input type="search" data-audit-search aria-label="실사 대상 검색" placeholder="상품명 / 품번 / 위치 / 바코드 검색"><select data-audit-state aria-label="실사 상태"><option value="">전체 상태</option><option value="pending">미확인</option><option value="diff">차이 있음</option><option value="match">일치</option><option value="changed">기준 변경·재실사</option><option value="unknown">시스템 수량 확인</option></select><button type="button" class="editor-secondary" data-audit-apply>필터 갱신</button><button type="button" class="editor-secondary" data-audit-reload>재고 다시 조회</button></div>
+ <div class="ov69-toolbar"><input type="search" data-audit-search aria-label="실사 대상 검색" placeholder="상품명 / 품번 / 위치 / 바코드 검색"><select data-audit-state aria-label="실사 상태"><option value="">전체 상태</option><option value="complete">확인 완료</option><option value="pending_all">미확인·재실사 전체</option><option value="pending">미확인</option><option value="diff">차이 있음</option><option value="match">일치</option><option value="changed">기준 변경·재실사</option><option value="unknown">시스템 수량 확인</option></select><select data-ov70-review-filter aria-label="후속 조치"><option value="">전체 후속 조치</option><option value="unreviewed">미검토</option>${Object.entries(OV70_ACTIONS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select><button type="button" class="editor-secondary" data-audit-apply>필터 갱신</button><button type="button" class="editor-secondary" data-audit-reload>재고 다시 조회</button></div>
  <p data-audit-status class="ov69-status" role="status" aria-live="polite">조회 중…</p>
- <div class="ov69-table-wrap" tabindex="0" role="region" aria-label="실사 상품 목록"><table class="ov69-table"><thead><tr><th scope="col">상품 / 옵션 / 위치</th><th scope="col">시스템<br>총 보유</th><th scope="col">현장 확인</th><th scope="col">현장 외 확인</th><th scope="col">차이 / 상태</th><th scope="col">메모</th><th scope="col">관리</th></tr></thead><tbody data-audit-list></tbody></table><p data-audit-empty hidden>해당 상품이 없습니다.</p></div>
+ <div class="ov69-table-wrap" tabindex="0" role="region" aria-label="실사 상품 목록"><table class="ov69-table"><thead><tr><th scope="col">상품 / 옵션 / 위치</th><th scope="col">시스템<br>총 보유</th><th scope="col">현장 확인</th><th scope="col">현장 외 확인</th><th scope="col">차이 / 상태</th><th scope="col">실사 메모</th><th scope="col">후속 조치</th><th scope="col">관리</th></tr></thead><tbody data-audit-list></tbody></table><p data-audit-empty hidden>해당 상품이 없습니다.</p></div>
  <div class="ov69-pagination"><button type="button" class="editor-secondary" data-audit-prev disabled>이전</button><span data-audit-page>—</span><button type="button" class="editor-secondary" data-audit-next disabled>다음</button></div>
  <p class="ov69-local" data-audit-local role="status">실사 기록은 이 계정의 현재 브라우저에 임시 저장됩니다. 시스템 재고는 변경하지 않습니다. 실사표는 재고 업로드 양식이 아닙니다.</p></div>
- <div class="ov-detail-footer"><p data-audit-export-status role="status" aria-live="polite"></p><div class="ov-detail-actions"><button type="button" class="editor-secondary" data-audit-close>닫기</button><button type="button" class="primary" data-audit-export disabled>전체 실사표 엑셀 다운로드</button></div></div>`;
+ <div class="ov-detail-footer"><p data-audit-export-status role="status" aria-live="polite"></p><div class="ov-detail-actions"><button type="button" class="editor-secondary" data-audit-close>닫기</button><button type="button" class="editor-secondary" data-ov70-export disabled>차이·재실사 엑셀</button><button type="button" class="primary" data-audit-export disabled>전체 실사표 엑셀 다운로드</button></div></div>`;
  document.body.append(d);d.showModal();
  const q=s=>d.querySelector(s),list=q('[data-audit-list]'),search=q('[data-audit-search]'),state=q('[data-audit-state]'),status=q('[data-audit-status]'),exporter=q('[data-audit-export]'),reload=q('[data-audit-reload]'),prev=q('[data-audit-prev]'),next=q('[data-audit-next]');
  const alive=()=>d.isConnected&&d.open&&epoch===ticket&&profile?.id===user&&bulkManager();
  let rows=[],visible=[],draft=new Map(),storageOK=true,dirty=false,ready=false,busy=false,page=0;
  const scope={...filters,stock:''};
- const local=q('[data-audit-local]'),exportStatus=q('[data-audit-export-status]');
+ const local=q('[data-audit-local]'),exportStatus=q('[data-audit-export-status]'),reviewFilter=q('[data-ov70-review-filter]'),exceptionExport=q('[data-ov70-export]');
  function localWarning(){local.textContent='이 브라우저에 임시 저장할 수 없습니다. 닫기 전에 엑셀로 저장하세요.';local.classList.toggle('is-error',true);}
  try{draft=ov69ReadDraft(user,type);}catch(e){storageOK=false;localWarning();}
  function saveRecord(row,record){
@@ -1197,7 +1237,12 @@ async function ov69OpenAudit(type,ticket,filters){
  function summary(){
   const s=ov69Summary(rows,draft);
   for(const [selector,value] of [['[data-audit-total]',s.total],['[data-audit-complete]',s.complete],['[data-audit-diff]',s.diff],['[data-audit-pending]',s.pending+s.changed]])q(selector).textContent=ready?value.toLocaleString('ko-KR'):'—';
+  const reviewSummary=ov70ReviewSummary(rows,draft);
+  for(const key of Object.keys(reviewSummary))q('[data-ov70-'+key+']').textContent=ready?reviewSummary[key].toLocaleString('ko-KR'):'—';
   exporter.disabled=busy||!ready||!rows.length;
+  exceptionExport.disabled=busy||!ready||!ov70ExceptionRows(rows,draft).length;
+  for(const key of ['', 'complete','diff','pending_all']){const b=q('[data-ov70-filter="'+key+'"]');b.disabled=busy||!ready;b.setAttribute('aria-pressed',String(state.value===key&&!reviewFilter.value));}
+
  }
  function paintRow(tr,row){
   const result=ov69Result(row,draft.get(String(row.id)));
@@ -1206,6 +1251,43 @@ async function ov69OpenAudit(type,ticket,filters){
   diff.textContent=result.diff===null?'—':(result.diff>0?'+':'')+result.diff;
   tr.classList.toggle('has-diff',result.state==='diff');tr.classList.toggle('has-changed',result.state==='changed');
   tr.querySelector('[data-audit-reset]').disabled=!draft.has(String(row.id));
+  const review=ov70Review(row,draft.get(String(row.id))),reviewButton=tr.querySelector('[data-ov70-review]'),reviewLabel=tr.querySelector('[data-ov70-review-label]');
+  reviewButton.hidden=result.state!=='diff';reviewButton.textContent=review?'검토 수정':'검토하기';
+  reviewLabel.textContent=result.state==='changed'?'재실사 필요':result.state==='diff'?(review?OV70_ACTIONS[review.action]:'미검토'):'—';
+  reviewLabel.className='ov70-review-label'+(review?' is-reviewed':'');
+
+ }
+ function openReview(row,tr){
+  if(!alive()||busy||d.querySelector('dialog.ov70-review-dialog'))return;
+  const key=String(row.id),rec=draft.get(key),r=ov69Result(row,rec);
+  if(r.state!=='diff')return;
+  const prior=ov70Review(row,rec),child=document.createElement('dialog');
+  child.className='ov70-review-dialog';child.setAttribute('aria-labelledby','ov70ReviewTitle');
+  child.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov70ReviewTitle">재고 차이 검토</h2><p>${esc(row.name||'상품명 미등록')} · ${esc([row.style_code,row.color||row.color_code,row.size].filter(Boolean).join(' / '))}</p></div><button type="button" class="ov-detail-x" aria-label="닫기">×</button></div><div class="ov70-review-body"><div class="ov70-counts"><div><span>시스템 총 보유</span><strong>${ov69Baseline(row)}</strong></div><div><span>실사 합계</span><strong>${r.total}</strong></div><div><span>${r.diff<0?'부족':'초과'}</span><strong class="${r.diff<0?'short':'over'}">${Math.abs(r.diff)}</strong></div></div><label>후속 조치<select data-review-action><option value="">선택</option>${Object.entries(OV70_ACTIONS).map(([v,label])=>`<option value="${v}">${label}</option>`).join('')}</select></label><label>검토 메모<textarea data-review-note rows="3" maxlength="300" placeholder="차이 원인 또는 다음 확인할 내용을 입력하세요."></textarea></label><p>검토 기록만 이 브라우저에 저장합니다. 수량 조정은 기존 재고 수정 권한과 절차를 이용하세요.</p><p data-review-status role="status" aria-live="polite"></p></div><div class="ov-detail-footer"><div class="ov-detail-actions"><button type="button" class="editor-secondary" data-review-remove ${prior?'':'hidden'}>검토 초기화</button><button type="button" class="editor-secondary" data-review-cancel>취소</button><button type="button" class="primary" data-review-save>저장하기</button></div></div>`;
+  d.append(child);child.showModal();
+  const find=s=>child.querySelector(s),action=find('[data-review-action]'),note=find('[data-review-note]'),reviewStatus=find('[data-review-status]');
+  action.value=prior?.action||'';note.value=prior?.note||'';
+  function dismiss(force=false){
+   if(!force&&(action.value!==(prior?.action||'')||note.value!==(prior?.note||''))&&!confirm('저장하지 않은 검토 내용이 있습니다. 닫을까요?'))return;
+   child.close();child.remove();
+  }
+  function persist(remove=false){
+   if(!alive()||!child.open)return;
+   if(!remove&&(!Object.hasOwn(OV70_ACTIONS,action.value)||!note.value.trim()||note.value.trim().length>300)){reviewStatus.textContent='후속 조치와 검토 메모를 입력해주세요.';return;}
+   if(remove&&!confirm('검토 기록만 초기화할까요? 실사 수량은 유지됩니다.'))return;
+   let current=draft.get(key);
+   if(storageOK){try{const latest=ov69ReadDraft(user,type);current=latest.get(key);draft=latest;}catch(e){storageOK=false;localWarning();}}
+   if(!current||current.updated!==rec.updated||current.baseline!==rec.baseline||current.site!==rec.site||current.offsite!==rec.offsite||JSON.stringify(current.review??null)!==JSON.stringify(rec.review??null)||ov69Result(row,current).state!=='diff'){
+    dismiss(true);applyFilters();say('실사 또는 검토 기록이 변경되었습니다. 현재 값을 다시 검토해주세요.',true);return;
+   }
+   const nextRecord={...current};
+   if(remove)delete nextRecord.review;
+   else nextRecord.review={action:action.value,note:note.value.trim(),updated:new Date().toISOString(),baseline:current.baseline,site:current.site,offsite:current.offsite};
+   saveRecord(row,nextRecord);
+   dismiss(true);paintRow(tr,row);summary();say(remove?'검토 기록 초기화 완료.':'검토 기록 저장 완료. 시스템 재고는 변경되지 않았습니다.');
+  }
+  find('.ov-detail-x').onclick=find('[data-review-cancel]').onclick=()=>dismiss();child.oncancel=e=>{e.preventDefault();e.stopPropagation();dismiss()};
+  find('[data-review-save]').onclick=()=>persist();find('[data-review-remove]').onclick=()=>persist(true);
  }
  function render(){
   if(!alive()||!ready)return;
@@ -1215,7 +1297,7 @@ async function ov69OpenAudit(type,ticket,filters){
   for(const row of visible.slice(page*OV69_PAGE,(page+1)*OV69_PAGE)){
    const key=String(row.id),record=draft.get(key),baseline=ov69Baseline(row),tr=document.createElement('tr');
    const details=[row.style_code||'품번 미등록',row.season,row.color||row.color_code,row.size].filter(Boolean).join(' · ');
-   tr.innerHTML=`<td><strong>${esc(row.name||'상품명 미등록')}</strong><small>${esc(details)}</small><small>${esc('보관: '+(row.location||'미등록'))}</small><small>${esc(row.barcode?'바코드: '+row.barcode:row.sku?'SKU: '+row.sku:'')}</small></td><td><strong class="ov69-stock">${baseline===null?'—':baseline}</strong></td><td><input data-audit-site type="number" min="0" max="${OV69_MAX_COUNT}" step="1" inputmode="numeric" value="${record?.site??''}" aria-label="${esc(row.name||'상품')} 현장 수량" placeholder="—"></td><td><input data-audit-offsite type="number" min="0" max="${OV69_MAX_COUNT}" step="1" inputmode="numeric" value="${record?.offsite??''}" aria-label="${esc(row.name||'상품')} 현장 외 수량" placeholder="—"></td><td><strong data-audit-difference></strong><span data-audit-result></span></td><td><input type="text" data-audit-note maxlength="200" value="${esc(record?.note??'')}" placeholder="메모" aria-label="${esc(row.name||'상품')} 실사 메모"></td><td><button type="button" class="ov69-reset" data-audit-reset>초기화</button></td>`;
+   tr.innerHTML=`<td><strong>${esc(row.name||'상품명 미등록')}</strong><small>${esc(details)}</small><small>${esc('보관: '+(row.location||'미등록'))}</small><small>${esc(row.barcode?'바코드: '+row.barcode:row.sku?'SKU: '+row.sku:'')}</small></td><td><strong class="ov69-stock">${baseline===null?'—':baseline}</strong></td><td><input data-audit-site type="number" min="0" max="${OV69_MAX_COUNT}" step="1" inputmode="numeric" value="${record?.site??''}" aria-label="${esc(row.name||'상품')} 현장 수량" placeholder="—"></td><td><input data-audit-offsite type="number" min="0" max="${OV69_MAX_COUNT}" step="1" inputmode="numeric" value="${record?.offsite??''}" aria-label="${esc(row.name||'상품')} 현장 외 수량" placeholder="—"></td><td><strong data-audit-difference></strong><span data-audit-result></span></td><td><input type="text" data-audit-note maxlength="200" value="${esc(record?.note??'')}" placeholder="메모" aria-label="${esc(row.name||'상품')} 실사 메모"></td><td><small data-ov70-review-label></small><button type="button" class="ov70-review-button" data-ov70-review hidden>검토하기</button></td><td><button type="button" class="ov69-reset" data-audit-reset>초기화</button></td>`;
    const site=tr.querySelector('[data-audit-site]'),off=tr.querySelector('[data-audit-offsite]'),note=tr.querySelector('[data-audit-note]');
    function edited(){
     if(!alive()||busy)return;
@@ -1223,9 +1305,10 @@ async function ov69OpenAudit(type,ticket,filters){
     const siteCount=ov69Count(site.value),offCount=ov69Count(off.value),memo=note.value.slice(0,200);
     site.setAttribute('aria-invalid',String(site.value!==''&&siteCount===null));off.setAttribute('aria-invalid',String(off.value!==''&&offCount===null));
     const rec=siteCount===null&&offCount===null&&!memo?null:{baseline:old?old.baseline:baseline,site:siteCount,offsite:offCount,note:memo,updated:new Date().toISOString()};
+    if(rec&&old?.review&&rec.site===old.site&&rec.offsite===old.offsite&&rec.baseline===old.baseline)rec.review=old.review;
     saveRecord(row,rec);paintRow(tr,row);summary();
    }
-   site.oninput=off.oninput=note.oninput=edited;
+   site.oninput=off.oninput=note.oninput=edited;tr.querySelector('[data-ov70-review]').onclick=()=>openReview(row,tr);
    tr.querySelector('[data-audit-reset]').onclick=()=>{
     if(!alive()||busy||!draft.has(key)||!confirm('이 상품의 실사 기록을 초기화할까요? 시스템 재고는 유지됩니다.'))return;
     site.value=off.value=note.value='';site.setAttribute('aria-invalid','false');off.setAttribute('aria-invalid','false');saveRecord(row,null);paintRow(tr,row);summary();
@@ -1236,7 +1319,7 @@ async function ov69OpenAudit(type,ticket,filters){
  }
  function applyFilters(){
   if(!alive()||!ready)return;
-  visible=rows.filter(row=>ov69SearchRow(row,search.value)&&(!state.value||ov69Result(row,draft.get(String(row.id))).state===state.value));
+  visible=rows.filter(row=>ov69SearchRow(row,search.value)&&ov70MatchesState(row,draft.get(String(row.id)),state.value,reviewFilter.value));
   page=0;render();say('실사 대상 '+rows.length.toLocaleString('ko-KR')+'개 옵션 · 표시 '+visible.length.toLocaleString('ko-KR')+'개');
  }
  async function load(){
@@ -1250,15 +1333,21 @@ async function ov69OpenAudit(type,ticket,filters){
   }catch(e){if(alive())say('실사 대상 조회 실패: '+(e.message||String(e)),true);}
   finally{busy=false;if(alive()){reload.disabled=false;summary();}}
  }
- search.oninput=state.onchange=q('[data-audit-apply]').onclick=applyFilters;
+ search.oninput=q('[data-audit-apply]').onclick=applyFilters;
+ state.onchange=()=>{reviewFilter.value='';applyFilters()};
+ reviewFilter.onchange=()=>{if(reviewFilter.value)state.value='diff';applyFilters()};
+ for(const key of ['', 'complete','diff','pending_all'])q('[data-ov70-filter="'+key+'"]').onclick=()=>{state.value=key;reviewFilter.value='';applyFilters()};
  reload.onclick=()=>void load();prev.onclick=()=>{if(!busy&&page>0){page--;render();q('.ov69-table-wrap').scrollTop=0}};next.onclick=()=>{if(!busy&&(page+1)*OV69_PAGE<visible.length){page++;render();q('.ov69-table-wrap').scrollTop=0}};
- exporter.onclick=()=>{
-  if(!alive()||busy||!ready||!rows.length)return;
+ function exportAudit(exceptions=false){
+  if(!alive()||busy||!ready)return;
+  const out=exceptions?ov70ExceptionRows(rows,draft):rows;
+  if(!out.length)return;
   try{
-   downloadWorkbook(xWorkbook(ov69WorkbookRows(type,rows,draft),'재고 실사',{columnWidths:[12,22,40,12,18,14,12,24,24,20,16,16,14,14,14,16,23,40,25],freezeHeader:true,filter:true}),'OV-'+(type==='sample'?'샘플':'소품')+'-재고실사-'+today()+'.xlsx');
-   exportStatus.textContent='전체 '+rows.length.toLocaleString('ko-KR')+'개 옵션의 실사표 다운로드를 시작했습니다.';
+   downloadWorkbook(xWorkbook(ov70WorkbookRows(type,out,draft),exceptions?'차이·재실사':'재고 실사',{columnWidths:[12,22,40,12,18,14,12,24,24,20,16,16,14,14,14,16,23,40,25,25,45,25],freezeHeader:true,filter:true}),'OV-'+(type==='sample'?'샘플':'소품')+'-'+(exceptions?'차이재실사':'재고실사')+'-'+today()+'.xlsx');
+   exportStatus.textContent=(exceptions?'차이·재실사 ':'전체 ')+out.length.toLocaleString('ko-KR')+'개 옵션의 다운로드를 시작했습니다.';
   }catch(e){exportStatus.textContent='엑셀 다운로드 실패: '+(e.message||String(e));}
- };
+ }
+ exporter.onclick=()=>exportAudit();exceptionExport.onclick=()=>exportAudit(true);
  await load();
 }
 
