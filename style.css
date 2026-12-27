@@ -968,3 +968,22 @@ dialog.ov58-gallery-dialog[open],dialog.ov58-import-dialog[open]{display:flex;fl
  .ov58-gallery-mini{width:48px;height:58px}
  .ov58-import-body{padding:12px}
 }
+
+/* V59 — quick representative, image lifecycle filter and shared colour option edits. */
+.inventory-search .ov59-image-filter{flex:0 0 auto;max-width:230px;min-height:38px;border:1px solid #d6dce6;border-radius:5px;background:#fff;padding:8px 12px;font-size:13px;color:#263348}
+.ov59-share{display:grid;gap:9px;margin-top:18px;padding:14px;background:#f3f6fe;border:1px solid #dce5fb;border-radius:6px}
+.ov59-share h3{font-size:14px;color:#293b66;margin:0}
+.ov59-share label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;line-height:1.45;cursor:pointer}
+.ov59-share input{flex:0 0 auto;accent-color:#2655d9;width:16px;height:16px;margin:0}
+.ov59-share p{font-size:12px;color:#596780;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.ov59-share .ov59-share-help{font-size:11px}
+.ov59-share-sizes{display:flex;flex-wrap:wrap;gap:5px}
+.ov59-share-sizes:empty{display:none}
+.ov59-share-sizes span{display:inline-flex;align-items:center;min-width:22px;justify-content:center;padding:4px 8px;border-radius:4px;border:1px solid #cfdbf4;background:white;color:#3454a1;font-size:12px;font-weight:650}
+.ov58-gallery-row-actions button:first-child:not(:disabled){color:#2455d9;border-color:#b8c8ef;background:#fff}
+@media(max-width:720px){
+ .inventory-search .ov59-image-filter{max-width:100%;min-width:0}
+ .ov58-gallery-row{grid-template-columns:48px minmax(0,1fr)}
+ .ov58-gallery-row-actions{grid-column:1/-1;justify-content:flex-end;flex-wrap:wrap}
+ .ov58-gallery-row-actions button{min-height:32px}
+}
