@@ -749,3 +749,135 @@ dialog.ov-style-dialog[open]{display:flex;flex-direction:column}
 .ov56-due-panel [data-due-message].is-success{color:#277443}
 @media(max-width:1000px){.ov56-due-panel .ov-due-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.ov56-due-panel .ov-due-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ov56-due-controls input{flex-basis:100%}.ov56-due-controls select{flex:1}.ov56-due-controls button{flex:1}.ov56-due-panel .ov-due-filters button{min-height:68px;padding:9px}}
+
+/* V57 — OV workspace: restrained monochrome commerce admin, OV blue for actions.
+   Keep the original campaign image as a compact dashboard banner, not a page background. */
+:root{--ov57-ink:#171a21;--ov57-muted:#67717d;--ov57-line:#e0e4e9;--ov57-blue:#2455db;--ov57-paper:#fff;--ov57-surface:#f4f5f7}
+body{background:var(--ov57-surface);color:var(--ov57-ink);font-family:Arial,'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
+body>aside{width:222px;background:#20232b;color:#fff;padding:26px 16px;border-right:1px solid #20232b}
+body>aside h2{font-size:22px;letter-spacing:-.85px;line-height:1.16;margin:0 0 7px;padding:0 10px}
+body>aside>small{display:block;color:#c0c5cf;opacity:1;font-size:11px;letter-spacing:.45px;padding:0 10px}
+body>aside nav{margin-top:30px}
+body>aside nav label{color:#a7afbc;opacity:1;letter-spacing:.7px;font-size:11px;margin:21px 10px 7px}
+body>aside nav button{position:relative;padding:11px 12px 11px 14px;line-height:1.4;font-size:13px;font-weight:600;color:#e3e6ed;border-radius:4px}
+body>aside nav button:hover{background:#303540;color:#fff}
+body>aside nav button.active{background:#344a85;color:#fff}
+body>aside nav button.active::before{content:"";position:absolute;inset:7px auto 7px 0;width:3px;background:#83a4ff;border-radius:2px}
+body>aside nav button:focus-visible{outline:2px solid #98b3ff;outline-offset:-2px}
+body>main{padding:0 28px 32px;min-width:0}
+body>main>header,main:has(#hero:not([hidden]))>header{display:flex;min-height:58px;align-items:center;justify-content:space-between;gap:14px;margin:0 -28px;padding:12px 28px;background:#fff;color:#5a646f;font-size:12px;border:0;border-bottom:1px solid var(--ov57-line);border-radius:0}
+.ov57-workspace-label{font-size:12px;font-weight:650;display:flex;align-items:center;gap:9px;color:#3c4652}
+.ov57-workspace-label span{color:#a5aeb8;font-weight:400}
+.ov57-account{display:flex;align-items:center;gap:10px;text-align:right}
+.ov57-account #identity{overflow-wrap:anywhere}
+#logout{padding:7px 12px;background:#fff;color:#434b56;border:1px solid #d9dee5;border-radius:4px;white-space:nowrap}
+#logout:hover{color:var(--ov57-blue);border-color:var(--ov57-blue)}
+.ov57-page-head{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0;padding:23px 0 16px;min-height:76px}
+.ov57-page-title{min-width:0}
+body>main .ov57-page-title h1,main:has(#hero:not([hidden])) .ov57-page-title h1{color:var(--ov57-ink);text-shadow:none;font-size:27px;letter-spacing:-.6px;margin:0;line-height:1.35}
+body>main .ov57-page-title #subtitle,main:has(#hero:not([hidden])) .ov57-page-title #subtitle{color:var(--ov57-muted);text-shadow:none;font-size:12px;line-height:1.5;margin:7px 0 0}
+#hero:not([hidden]){position:relative;inset:auto;z-index:auto;flex:none;width:clamp(180px,29vw,370px);height:100px;margin:0;opacity:1;border-radius:5px;overflow:hidden;border:1px solid #e0e4e9;pointer-events:none;background:#e7e9ed}
+#hero img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
+main:has(#hero:not([hidden])){min-height:100vh}
+main:has(#hero:not([hidden])) .card,main:has(#hero:not([hidden])) .panel{background:#fff}
+main .panel,main .card{border-color:var(--ov57-line);border-radius:6px;box-shadow:none}
+main .panel{margin-top:12px;margin-bottom:12px}
+main .ov57-page-head+#content>.panel:first-child{margin-top:0}
+main .panel h2{letter-spacing:-.25px}
+main .primary{background:var(--ov57-blue);border-radius:4px}
+main .toolbar button:not(.primary):not(.danger):not(.product-name-edit),.ov57-schedule button:where(:not(.danger)){border:1px solid #d6dce3;border-radius:4px;background:#fff;color:#38414c;min-height:35px;padding:7px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+main .toolbar button:not(.primary):not(.danger):hover,.ov57-schedule button:not(:disabled):hover{border-color:var(--ov57-blue);color:var(--ov57-blue)}
+main .panel table th{color:#4f5965;font-size:12px;font-weight:650;background:#f4f5f7;border-bottom:1px solid #dfe3e8}
+main .panel table td{font-size:13px}
+main .panel table tbody tr:hover>td{background-color:#fafbfe}
+main .panel table tbody tr.rental-selected:hover>td{background-color:#eef4ff}
+main :is(input,select,textarea):focus-visible{outline:2px solid #c4d6ff;outline-offset:1px;border-color:var(--ov57-blue)}
+main button:focus-visible{outline:2px solid var(--ov57-blue);outline-offset:2px}
+main .inventory-controls{border-radius:6px 6px 0 0}
+.ov57-dashboard-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.ov57-dashboard-cards .card{min-width:0;min-height:114px;position:relative;text-align:left;padding:16px 20px;color:var(--ov57-ink);font:inherit}
+.ov57-dashboard-cards .card>span{display:block;font-size:12px;font-weight:600;color:var(--ov57-muted)}
+.ov57-dashboard-cards .card>strong{font-size:31px;line-height:1.2;margin:9px 0 3px;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.ov57-dashboard-cards .ov57-stat-link>small{display:block;font-size:11px;color:var(--ov57-blue);font-weight:600;margin-top:5px}
+.ov57-dashboard-cards .ov57-stat-link:hover{border-color:var(--ov57-blue);background:#f5f8ff}
+.ov57-open-card #open34{margin-top:10px;max-height:78px;font-size:12px;color:#646d79}
+.ov57-open-card #open34 .ov-open-detail-link{font-size:12px;padding:5px 8px}
+main #ov43Due,main #teamCalendar{padding:20px;border-radius:6px}
+main #teamCalendar .team-cal-grid{border-radius:4px}
+main #teamCalendar .cal-head h2{font-size:18px}
+main .ov56-due-panel .ov-due-head h2{font-size:18px}
+main .ov56-due-panel .ov-due-filters button{border-radius:4px;background:#f7f8fa}
+main .ov56-due-panel .ov-due-filters button[aria-pressed=true]{background:#edf3ff;border-color:var(--ov57-blue)}
+main .ov56-due-panel .ov56-due-controls input,main .ov56-due-panel .ov56-due-controls select,main .ov56-due-panel .ov56-due-controls button{height:37px;border-radius:4px}
+main .ov46-rental-tools,.ov46-loan-card{border-radius:6px}
+dialog.product-editor,dialog.ov-calendar-detail,dialog.ov-borrower-editor,dialog.rental-order{border-radius:8px}
+
+/* V57 schedule list — simple summary, focused filters and roomy product identity. */
+main .ov57-schedule{padding:0;min-width:0;overflow:hidden}
+.ov57-schedule-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:18px 20px;border-bottom:1px solid var(--ov57-line)}
+main .ov57-schedule-head h2{margin:0;font-size:17px}
+.ov57-month-tools,.ov57-schedule-tools,.ov57-schedule-pager{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.ov57-month-tools input,.ov57-schedule-tools input,.ov57-schedule-tools select{height:36px;margin:0;padding:6px 10px;border:1px solid #d7dde4;border-radius:4px;background:#fff;color:#303744;font:inherit;font-size:12px;min-width:0}
+.ov57-month-tools input{width:150px}
+.ov57-month-tools [data-month-prev],.ov57-month-tools [data-month-next]{font-size:19px;min-width:35px;padding:0 8px}
+.ov57-schedule-counters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:16px 20px 12px}
+.ov57-schedule .ov57-schedule-counters button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;min-height:56px;padding:10px 12px;background:#f7f8fa;border-radius:4px}
+.ov57-schedule-counters button span{color:#5b6572;font-size:12px;font-weight:600}
+.ov57-schedule-counters button strong{font-size:20px;font-variant-numeric:tabular-nums;color:#242b36}
+.ov57-schedule .ov57-schedule-counters button[aria-pressed=true]{background:#edf3ff;border-color:var(--ov57-blue)}
+.ov57-schedule-counters button[aria-pressed=true] strong{color:var(--ov57-blue)}
+.ov57-schedule-tools{padding:0 20px 10px}
+.ov57-schedule-tools input{flex:1 1 265px;width:auto}
+.ov57-schedule-tools select{width:125px}
+.ov57-schedule-tools button[data-event-export]{color:var(--ov57-blue);border-color:#c6d5fa}
+.ov57-schedule-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 20px 12px;color:#67717d;font-size:12px}
+.ov57-schedule-meta [data-event-count]{font-weight:600}
+.ov57-schedule-meta [data-event-warning]{color:#996b1b}
+#eventStatus{font-size:12px;padding:0 20px;margin:0 0 12px;color:#277443;white-space:pre-wrap;overflow-wrap:anywhere}
+#eventStatus.is-error{color:#aa362b}
+.ov57-schedule-table{overflow-x:auto;padding:0 20px;min-height:80px;color:#65707d;font-size:13px}
+#events.ov57-schedule-table table{min-width:965px;width:100%;table-layout:fixed}
+#events.ov57-schedule-table th:nth-child(1){width:113px}
+#events.ov57-schedule-table th:nth-child(2){width:86px}
+#events.ov57-schedule-table th:nth-child(3){width:98px}
+#events.ov57-schedule-table th:nth-child(4){width:23%}
+#events.ov57-schedule-table th:nth-child(5){width:19%}
+#events.ov57-schedule-table th:nth-child(7){width:112px}
+#events.ov57-schedule-table td{vertical-align:top;color:#222a34;overflow-wrap:anywhere;line-height:1.5;padding:13px 10px;font-weight:400}
+#events.ov57-schedule-table td:nth-child(4){font-weight:400;color:#222a34;min-width:0}
+.ov57-end-date{display:block;margin-top:2px;color:#667085;font-size:11px;font-variant-numeric:tabular-nums}
+.ov57-event-badge{display:inline-block;padding:4px 7px;border-radius:3px;font-size:11px;font-weight:650;background:#eef0f3;color:#566170;white-space:nowrap}
+.ov57-event-badge.is-rental{background:#eaf0ff;color:#2455db}
+.ov57-event-badge.is-return{background:#e8f5ed;color:#277443}
+.ov57-event-product{display:flex;flex-direction:column;gap:2px;min-width:0;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #ebedf0}
+.ov57-event-product:last-child{border:0;padding-bottom:0;margin-bottom:0}
+.ov57-event-product strong{font-size:12px;color:#2455db}
+.ov57-event-product span{font-size:12px;color:#252c35}
+.ov57-event-product small,.ov57-event-fallback{font-size:11px;color:#697482}
+.ov57-event-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px}
+.ov57-event-actions .danger{margin:0;padding:6px 9px;font-size:12px;min-height:33px;border-radius:4px;white-space:nowrap}
+.ov57-schedule-empty{margin:0;text-align:center;padding:38px 12px;border:1px dashed #e1e5ea;border-radius:4px;color:#697482}
+.ov57-schedule-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 20px;font-size:11px;color:#78818d}
+.ov57-schedule-pager{font-size:12px;font-weight:600;color:#4e5866}
+@media(max-width:1000px){body>aside{width:200px}body>main{padding:0 20px 24px}body>main>header,main:has(#hero:not([hidden]))>header{margin:0 -20px;padding:12px 20px}.ov57-dashboard-cards .card{padding:14px 16px}}
+@media(max-width:700px){
+ body>aside{width:100%;padding:11px 10px 8px;box-shadow:0 2px 6px #20232b20}
+ body>aside h2{display:inline-block;font-size:20px;padding:0 7px;margin:0}
+ body>aside>small{display:inline-block;padding:0 5px;font-size:10px}
+ body>aside nav{margin-top:8px;gap:4px}
+ body>aside nav button{padding:8px 10px;font-size:12px}
+ body>aside nav button.active::before{inset:auto 6px 0;width:auto;height:2px}
+ body>main{padding:0 12px 20px}
+ body>main>header,main:has(#hero:not([hidden]))>header{margin:0 -12px;padding:10px 12px;min-height:49px;font-size:11px}
+ .ov57-workspace-label{font-size:11px;gap:5px}.ov57-account{gap:5px}#logout{padding:5px 8px}
+ .ov57-page-head{padding:16px 0 12px;gap:10px;min-height:60px}
+ body>main .ov57-page-title h1,main:has(#hero:not([hidden])) .ov57-page-title h1{font-size:23px}
+ #hero:not([hidden]){width:clamp(116px,34vw,200px);height:70px}
+ .ov57-dashboard-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+ .ov57-dashboard-cards .card{min-height:96px;padding:12px}.ov57-dashboard-cards .card>strong{font-size:26px}.ov57-open-card{grid-column:1/-1;min-height:72px!important}
+ main #ov43Due,main #teamCalendar{padding:12px}
+ .ov57-schedule-head{padding:14px 12px}.ov57-schedule-counters{padding:12px;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .ov57-schedule-tools{padding:0 12px 10px}.ov57-schedule-tools input{flex-basis:100%}.ov57-schedule-tools select{flex:1}
+ .ov57-schedule-meta{padding:0 12px 10px}.ov57-schedule-table{padding:0 12px}.ov57-schedule-footer{padding:12px}.ov57-month-tools input{width:134px}
+}
+@media(max-width:390px){.ov57-workspace-label{display:none}.ov57-account{margin-left:auto}.ov57-schedule-tools button{flex:1}.ov57-month-tools{gap:4px}.ov57-month-tools button{padding:6px 8px!important}}

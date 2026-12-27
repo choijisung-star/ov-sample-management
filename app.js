@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);const db=window.supabase?.createClient('https://ejbrxundklybizjsfxrt.supabase.co','sb_publishable_NCZaTtnAWwmZOXOnc27CBw_kThctk7g');let autoRefresh=null,inventoryLayoutObserver=null;let profile=null,session=null,epoch=0,authGeneration=0,loadingUser=null;const pageMemory=new Map();function readPage(id){try{return sessionStorage.getItem("ov-page:"+id)||localStorage.getItem("ov-page:"+id)||pageMemory.get(id)}catch{return pageMemory.get(id)}}function savePage(id,name){pageMemory.set(id,name);try{sessionStorage.setItem("ov-page:"+id,name)}catch{}try{localStorage.setItem("ov-page:"+id,name)}catch{}}const groups={'현황':['대시보드'],'재고 관리':['샘플 관리','소품 관리'],'대여 관리':['일정 관리','내 대여 내역','알림'],'시스템 관리':['팀원 관리','휴지통','백업','설정']};const roles={owner:'최고 관리자',deputy_admin:'부관리자',senior_admin:'재고 관리자',admin:'관리자',member:'일반 팀원'};const roleKey=p=>p?.role==='senior_admin'&&p?.ov_deputy_admin===true?'deputy_admin':p?.role;const canDirectQuantity=()=>profile?.is_active===true&&['owner','deputy_admin'].includes(roleKey(profile));const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const msg=x=>$('#message').textContent=x;function lock(){autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;document.querySelector('#editor')?.remove();profile=null;cart.clear();document.querySelectorAll("dialog").forEach(d=>d.remove());epoch++;$('aside').hidden=true;$('main').hidden=true;$('#login').hidden=false;$('#content').replaceChildren();$('#identity').textContent='';$('#exit').hidden=!session;$('#loginform').hidden=!!session}async function load(s){session=s;lock();const ticket=epoch;if(!s){msg('');return}msg('계정 권한 확인 중…');const {data,error}=await db.from('profiles').select('id,name,role,is_active,ov_deputy_admin').eq('id',s.user.id).single();if(ticket!==epoch)return;if(error||!data?.is_active||!roles[data.role]){msg(error?'계정 정보를 조회하지 못했습니다: '+error.message:'관리자 승인 대기 중입니다.');return}profile=data;$('#login').hidden=true;$('aside').hidden=false;$('main').hidden=false;$('#identity').textContent=data.name+' · '+roles[roleKey(data)];$('#nav').replaceChildren();for(const [g,items] of Object.entries(groups)){if(g==='시스템 관리'&&data.role==='member')continue;const l=document.createElement('label');l.textContent=g;$('#nav').append(l);for(const item of items){if(['팀원 관리','휴지통','백업'].includes(item)&&data.role!=='owner')continue;const b=document.createElement('button');b.textContent=item;if(item==='알림')b.dataset.notificationNav='true';b.onclick=()=>{window.scrollTo(0,0);show(item)};$('#nav').append(b)}}updateNotificationBadge();const saved=readPage(data.id);show([...$('#nav').querySelectorAll('button')].some(b=>(b.dataset.notificationNav?'알림':b.textContent)===saved)?saved:'대시보드')}
-function table(rows,cols){return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}async function show(name){if(!profile)return;autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;savePage(profile.id,name);const ticket=++epoch;$('#title').textContent=name;$('#subtitle').textContent='실제 데이터베이스 연결';$('#hero').hidden=name!=='대시보드';$('#nav').querySelectorAll('button').forEach(b=>b.classList.toggle('active',(b.dataset.notificationNav?'알림':b.textContent)===name));const c=$('#content');c.innerHTML='<div class="panel">조회 중…</div>';try{if(name==='대시보드'){const results=await Promise.all(['sample','prop'].map(t=>db.from('inventory').select('id',{count:'exact',head:true}).eq('item_type',t).is('deleted_at',null)));if(ticket!==epoch)return;if(results.some(r=>r.error))throw Error(results.find(r=>r.error).error.message);c.innerHTML='<div class="cards">'+['샘플 등록 항목','소품 등록 항목'].map((v,i)=>`<div class="card"><span>${v}</span><strong>${results[i].count}</strong></div>`).join('')+'<div class="card"><span>반납 기한 미정</span><div id="open34"></div></div></div><div id="ov43Due" class="panel ov-due-panel"></div><div id="teamCalendar" class="panel"></div>';const dueRefresh=ov56DuePanel(ticket);await Promise.all([open34(ticket),dueRefresh()]);await teamCalendar(ticket,dueRefresh);return}if(['샘플 관리','소품 관리'].includes(name)){await inventoryPage(name,ticket);return}if(name==='내 대여 내역'){await rentalPage(ticket);return}if(name==='일정 관리'){await calendarPage(ticket);return}if(name==='알림'){await notificationPage(ticket);return}if(name==='휴지통'&&profile.role==='owner'){await rentalTrashPage(ticket);return}if(name==='팀원 관리'){await memberPage(ticket);return}if(name==='백업'){await backupPage(ticket);return}c.innerHTML='<div class="panel">이 기능은 아직 연결되지 않았습니다.</div>'}catch(e){if(ticket===epoch)c.innerHTML='<div class="panel">조회 오류: '+esc(e.message)+'</div>'}}
+function table(rows,cols){return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}async function show(name){if(!profile)return;autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;savePage(profile.id,name);const ticket=++epoch;$('#title').textContent=name;$('#subtitle').textContent=name==='대시보드'?'샘플·소품 재고 및 대여 현황':name==='일정 관리'?'월별 대여 및 반납 기록':'';$('#subtitle').hidden=!$('#subtitle').textContent;$('#hero').hidden=name!=='대시보드';$('#nav').querySelectorAll('button').forEach(b=>{const isCurrent=(b.dataset.notificationNav?'알림':b.textContent)===name;b.classList.toggle('active',isCurrent);if(isCurrent)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const c=$('#content');c.innerHTML='<div class="panel">조회 중…</div>';try{if(name==='대시보드'){const results=await Promise.all(['sample','prop'].map(t=>db.from('inventory').select('id',{count:'exact',head:true}).eq('item_type',t).is('deleted_at',null)));if(ticket!==epoch)return;if(results.some(r=>r.error))throw Error(results.find(r=>r.error).error.message);c.innerHTML='<div class="cards ov57-dashboard-cards">'+['샘플 등록 항목','소품 등록 항목'].map((v,i)=>`<button type="button" class="card ov57-stat-link" data-dashboard-inventory="${i}"><span>${v}</span><strong>${results[i].count}</strong><small>목록 보기 →</small></button>`).join('')+'<div class="card ov57-open-card"><span>반납 기한 미정</span><div id="open34"></div></div></div><div id="ov43Due" class="panel ov-due-panel"></div><div id="teamCalendar" class="panel"></div>';c.querySelectorAll('[data-dashboard-inventory]').forEach(b=>b.onclick=()=>{window.scrollTo(0,0);show(Number(b.dataset.dashboardInventory)===0?'샘플 관리':'소품 관리')});const dueRefresh=ov56DuePanel(ticket);await Promise.all([open34(ticket),dueRefresh()]);await teamCalendar(ticket,dueRefresh);return}if(['샘플 관리','소품 관리'].includes(name)){await inventoryPage(name,ticket);return}if(name==='내 대여 내역'){await rentalPage(ticket);return}if(name==='일정 관리'){await calendarPage(ticket);return}if(name==='알림'){await notificationPage(ticket);return}if(name==='휴지통'&&profile.role==='owner'){await rentalTrashPage(ticket);return}if(name==='팀원 관리'){await memberPage(ticket);return}if(name==='백업'){await backupPage(ticket);return}c.innerHTML='<div class="panel">이 기능은 아직 연결되지 않았습니다.</div>'}catch(e){if(ticket===epoch)c.innerHTML='<div class="panel">조회 오류: '+esc(e.message)+'</div>'}}
 $('#brandHome').onclick=()=>{if(!profile)return;window.scrollTo(0,0);show('대시보드')};
 async function logout(){if(!db)return;const {error}=await db.auth.signOut();if(error){alert(error.message);return}session=null;authGeneration++;loadingUser=null;lock();msg('로그아웃되었습니다.')}$('#logout').onclick=logout;$('#exit').onclick=logout;async function signIn(e){e?.preventDefault();if(!db)return;const f=$('#loginform'),b=$('#login-button');if(b.disabled||!f.reportValidity())return;b.disabled=true;msg('로그인 중…');try{const {error}=await db.auth.signInWithPassword({email:$('#login-email').value.trim(),password:$('#login-password').value});if(error)msg('로그인 실패: '+error.message);else f.reset()}catch(e){msg(e.message)}finally{b.disabled=false}};$('#loginform').onsubmit=signIn;$('#login-button').onclick=signIn;if(db)$('#login-button').disabled=false;if(!db){msg('연결 라이브러리를 불러오지 못했습니다. 새로고침해 주세요.')}else{db.auth.onAuthStateChange((event,s)=>{
  // Supabase can emit SIGNED_IN again on window focus. Never rebuild the UI for the same account.
@@ -868,12 +868,185 @@ async function ovOpenCalendarEditor({id,ticket=epoch,onSaved=()=>{},noteOnly=fal
  }catch(err){d.querySelector('[data-event-product]').textContent='';message(err.message||'일정을 불러오지 못했습니다.')}
 }
 
-async function calendarPage(ticket){
- const c=$('#content');c.innerHTML=`<div class="panel"><div class="toolbar"><input type="month" id="eventMonth" value="${today().slice(0,7)}"><button id="eventRefresh">새로고침</button></div><p>일정 수정에서 비고와 상품별 반납 기한을 변경할 수 있습니다. 일정만 삭제하면 실제 대여 및 재고는 유지됩니다.</p><p id="eventStatus" role="status"></p><div id="events"></div></div>`;
- const out=c.querySelector('#events'),status=c.querySelector('#eventStatus'),month=c.querySelector('#eventMonth');let seq=0,busy=false;
- async function refresh(){if(busy||ticket!==epoch)return;const n=++seq,m=month.value;if(!m)return;const [y,mo]=m.split('-').map(Number),last=new Date(Date.UTC(y,mo,0)).getUTCDate();try{let rows=[];for(let offset=0;;offset+=200){const {data,error}=await db.from('calendar_events').select('id,rental_id,title,event_type,start_date,end_date,description,'+ovScheduleInventorySelect).is('deleted_at',null).lte('start_date',m+'-'+last).gte('end_date',m+'-01').order('start_date').order('id').range(offset,offset+199);if(error)throw error;rows.push(...data);if(data.length<200)break;}if(ticket!==epoch||n!==seq||busy)return;const owner=profile?.role==='owner',ownIds=new Set();if(!owner){const ids=[...new Set(rows.filter(r=>r.event_type==='rental'&&r.rental_id).map(r=>r.rental_id))];for(let j=0;j<ids.length;j+=100){const {data,error}=await db.from('rentals').select('id').eq('borrower_id',profile.id).is('deleted_at',null).in('id',ids.slice(j,j+100));if(error)throw error;for(const row of data)ownIds.add(row.id)}}if(ticket!==epoch||n!==seq||busy)return;out.innerHTML=rows.length?table(rows.map(r=>({...r,product:ovScheduleProductText(r),event_type:eventNames[r.event_type]||r.event_type})),[['start_date','시작일'],['end_date','종료일'],['event_type','구분'],['product','품번 / 옵션'],['title','일정'],['description','비고'],['action','관리']]):'<p>등록된 일정이 없습니다.</p>';out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!owner&&!(rows[i].event_type==='rental'&&ownIds.has(rows[i].rental_id)))return;const edit=document.createElement('button');edit.className='ov-event-edit';edit.textContent='수정';edit.onclick=()=>{if(!busy&&ticket===epoch&&profile?.is_active)void ovOpenCalendarEditor({id:rows[i].id,ticket,onSaved:async()=>{status.textContent='일정을 수정했습니다.';await refresh()}})};tr.lastChild.append(edit);if(!owner)return;const btn=document.createElement('button');btn.className='danger';btn.textContent='일정 삭제';tr.lastChild.append(btn);btn.onclick=async()=>{if(busy||ticket!==epoch||profile?.role!=='owner'||!confirm('이 일정만 휴지통으로 이동할까요? 대여 상태와 재고는 유지됩니다.'))return;busy=true;++seq;btn.disabled=true;month.disabled=true;try{await rpc('manage_calendar_trash',{p_event_id:rows[i].id,p_restore:false});status.textContent='일정을 휴지통으로 이동했습니다.';}catch(e){status.textContent='삭제 오류: '+e.message}finally{busy=false;btn.disabled=false;month.disabled=false}await refresh()}})}catch(e){if(ticket===epoch&&n===seq)status.textContent='조회 오류: '+e.message}}
- month.onchange=refresh;c.querySelector('#eventRefresh').onclick=refresh;await refresh();if(ticket===epoch)autoRefresh=refresh;
+// V57 — searchable monthly schedule list. All querying remains under existing RLS.
+function ov57MonthBounds(month){
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||'')||!ovCartDate(month+'-01'))return null;
+ const first=month+'-01',d=new Date(first+'T00:00:00Z');
+ d.setUTCMonth(d.getUTCMonth()+1,0);
+ return {first,last:d.toISOString().slice(0,10)};
 }
+function ov57MoveMonth(month,delta){
+ const b=ov57MonthBounds(month);if(!b)return null;
+ const d=new Date(b.first+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);
+ const next=d.toISOString().slice(0,7);return ov57MonthBounds(next)?next:null;
+}
+function ov57ScheduleProducts(row,legacy){
+ if(row.inventory)return [row.inventory];
+ if(row.inventory_id)return [];
+ return row.event_type==='rental'&&row.rental_id?legacy.get(row.rental_id)||[]:[];
+}
+function ov57ScheduleRows(rows,loans,legacy,user){
+ return rows.map(r=>{
+  const loan=loans.get(r.rental_id),own=loan?.borrower_id===user.id;
+  return {...r,products:ov57ScheduleProducts(r,legacy),borrower_id:loan?.borrower_id||null,
+   borrower_name:own?user.name||loan?.borrower?.name||'':loan?.borrower?.name||'',own};
+ });
+}
+function ov57ScheduleFilter(rows,{term='',kind='all',scope='all',sort='date_desc'}={}){
+ const words=term.normalize('NFKC').toLocaleLowerCase('ko-KR').trim().split(/\s+/).filter(Boolean);
+ const found=rows.filter(r=>{
+  if(scope==='mine'&&!r.own)return false;
+  if(kind!=='all'&&(kind==='return'?!['return','partial_return'].includes(r.event_type):kind==='rental'?!['rental','checkout'].includes(r.event_type):kind==='other'?['rental','checkout','return','partial_return'].includes(r.event_type):kind!==r.event_type))return false;
+  const hay=[r.title,r.description,r.borrower_name,eventNames[r.event_type]||r.event_type,r.start_date,r.end_date,...r.products.flatMap(i=>[i.name,i.style_code,i.color,i.size])].filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase('ko-KR');
+  return words.every(w=>hay.includes(w));
+ });
+ return found.sort((a,b)=>{
+  const date=sort==='date_asc'?a.start_date.localeCompare(b.start_date):b.start_date.localeCompare(a.start_date);
+  return date||String(a.id).localeCompare(String(b.id));
+ });
+}
+function ov57CanEditSchedule(row,user){
+ return user.is_active===true&&(user.role==='owner'||(row.event_type==='rental'&&row.own===true&&row.borrower_id===user.id));
+}
+function ov57ScheduleExportRows(rows,user){
+ return user.role==='owner'?rows:rows.filter(r=>r.own===true&&r.borrower_id===user.id);
+}
+function ov57ScheduleWorkbook(rows){
+ return [['시작일','종료일','구분','대여자','품번','상품명','색상 / 사이즈','일정','비고'],...rows.map(r=>[
+  r.start_date,r.end_date,eventNames[r.event_type]||r.event_type,r.borrower_name||'',r.products.map(i=>i.style_code||'').join(' / '),r.products.map(i=>i.name||'').join(' / '),
+  r.products.map(i=>ovScheduleOption(i)).join(' / '),r.title||'',r.description||''
+ ])];
+}
+async function ov57FetchSchedule(month,user,{stillCurrent=()=>true}={}){
+ const bounds=ov57MonthBounds(month);if(!bounds)throw Error('조회 월을 확인해주세요.');
+ const source=[],seen=new Set();let expected=null;
+ for(;;){
+  const offset=source.length;
+  const {data,error,count}=await db.from('calendar_events').select('id,rental_id,title,event_type,start_date,end_date,description,'+ovScheduleInventorySelect,{count:'exact'}).is('deleted_at',null).lte('start_date',bounds.last).gte('end_date',bounds.first).order('start_date').order('id').range(offset,offset+199);
+  if(!stillCurrent())return null;
+  if(error)throw Error(error.message);
+  if(!Array.isArray(data)||!Number.isInteger(count)||count<0||expected!==null&&count!==expected||offset+data.length>count||(!data.length&&offset<count))throw Error('일정 조회 결과가 변경되었습니다. 다시 조회해주세요.');
+  expected=count;
+  for(const r of data){
+   if(!r.id||seen.has(r.id)||!ovCartDate(r.start_date)||!ovCartDate(r.end_date))throw Error('일정 식별 정보를 확인하지 못했습니다.');
+   seen.add(r.id);source.push(r);
+  }
+  if(source.length===expected)break;
+ }
+ const ids=[...new Set(source.map(r=>r.rental_id).filter(Boolean))],loans=new Map(),legacy=new Map();
+ let incomplete=false;
+ // Names are read through the existing rentals/profiles RLS; no new team privileges.
+ for(let j=0;j<ids.length;j+=80){
+  const part=ids.slice(j,j+80);
+  let result=await db.from('rentals').select('id,borrower_id,borrower:profiles!rentals_borrower_id_fkey(name)').is('deleted_at',null).in('id',part);
+  if(!stillCurrent())return null;
+  if(result.error){
+   incomplete=true;
+   // Keep the original owner/self edit verification even if the optional name relationship is unavailable.
+   let query=db.from('rentals').select('id,borrower_id').is('deleted_at',null).in('id',part);
+   if(user.role!=='owner')query=query.eq('borrower_id',user.id);
+   result=await query;if(!stillCurrent())return null;
+  }
+  if(result.error||!Array.isArray(result.data)){incomplete=true;continue;}
+  for(const r of result.data)if(part.includes(r.id))loans.set(r.id,r);
+ }
+ // Legacy aggregate rental events have no inventory_id. Resolve their linked products only
+ // when the existing rental/item RLS allows it. Never guess products for return events.
+ const old=[...new Set(source.filter(r=>r.event_type==='rental'&&r.rental_id&&!r.inventory_id&&loans.has(r.rental_id)).map(r=>r.rental_id))];
+ for(let j=0;j<old.length;j+=40){
+  const part=old.slice(j,j+40);
+  const result=await db.from('rentals').select('id,rental_items(inventory(id,name,style_code,color,size))').is('deleted_at',null).in('id',part);
+  if(!stillCurrent())return null;
+  if(result.error||!Array.isArray(result.data)){incomplete=true;continue}
+  for(const r of result.data)if(part.includes(r.id))legacy.set(r.id,(r.rental_items||[]).map(i=>i.inventory).filter(Boolean));
+ }
+ return {rows:ov57ScheduleRows(source,loans,legacy,user),incomplete};
+}
+async function calendarPage(ticket){
+ const c=$('#content'),user=profile.id;
+ c.innerHTML=`<section class="panel ov57-schedule">
+  <div class="ov57-schedule-head"><h2>월별 일정</h2><div class="ov57-month-tools">
+  <button type="button" data-month-prev aria-label="이전 달">‹</button><input type="month" id="eventMonth" aria-label="조회 월" value="${today().slice(0,7)}"><button type="button" data-month-next aria-label="다음 달">›</button><button type="button" data-month-today>이번 달</button><button type="button" id="eventRefresh">새로고침</button></div></div>
+  <div class="ov57-schedule-counters" role="group" aria-label="일정 종류">${[['all','전체 일정'],['rental','대여 일정'],['return','반납 기록'],['other','기타 일정']].map(([key,label])=>`<button type="button" data-event-kind="${key}" aria-pressed="${key==='all'}"><span>${label}</span><strong>—</strong></button>`).join('')}</div>
+  <div class="ov57-schedule-tools"><input type="search" data-event-search aria-label="일정 검색" placeholder="품번 / 상품명 / 대여자 / 일정 / 비고 검색"><select aria-label="일정 범위" data-event-scope><option value="all">전체 일정</option><option value="mine">내 대여 일정</option></select><select data-event-sort aria-label="정렬"><option value="date_desc">최근 일정순</option><option value="date_asc">오래된 일정순</option></select><button type="button" data-event-reset>초기화</button><button type="button" data-event-export data-ov46-disabled-ok disabled>${profile.role==='owner'?'엑셀 다운로드':'내 일정 엑셀'}</button></div>
+  <div class="ov57-schedule-meta"><span data-event-count></span><span data-event-warning></span></div>
+  <p id="eventStatus" role="status" hidden></p><div id="events" class="ov57-schedule-table"></div>
+  <div class="ov57-schedule-footer"><span>일정 삭제는 실제 대여·재고에 영향을 주지 않습니다.</span><div class="ov57-schedule-pager" hidden><button type="button" data-event-prev data-ov46-disabled-ok>이전</button><span data-event-page></span><button type="button" data-event-next data-ov46-disabled-ok>다음</button></div></div>
+ </section>`;
+ const root=c.querySelector('.ov57-schedule'),$r=s=>root.querySelector(s),out=$r('#events'),status=$r('#eventStatus'),month=$r('#eventMonth'),search=$r('[data-event-search]'),scope=$r('[data-event-scope]'),sort=$r('[data-event-sort]'),download=$r('[data-event-export]'),pager=$r('.ov57-schedule-pager');
+ const active=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true&&root.isConnected;
+ const pageSize=25;
+ let rows=[],visible=[],kind='all',page=0,sequence=0,busy=false,loading=false,ready=false,loadedMonth='',signature='';
+ const tell=(s,error=false)=>{status.textContent=s;status.hidden=!s;status.classList.toggle('is-error',error)};
+ function sync(){download.disabled=!ready||busy||loading||!ov57ScheduleExportRows(visible,profile).length;root.querySelectorAll('[data-event-action]').forEach(b=>b.disabled=busy||loading||!ready)}
+ function filters(){return {term:search.value,scope:scope.value,sort:sort.value}}
+ function change(){page=0;render()}
+ function render(){
+  if(!active()||!ready)return;
+  const f=filters(),base=ov57ScheduleFilter(rows,f);
+  for(const b of root.querySelectorAll('[data-event-kind]')){
+   b.setAttribute('aria-pressed',String(b.dataset.eventKind===kind));b.querySelector('strong').textContent=ov57ScheduleFilter(base,{kind:b.dataset.eventKind,sort:sort.value}).length.toLocaleString('ko-KR');
+  }
+  visible=ov57ScheduleFilter(base,{kind,sort:sort.value});const pages=Math.max(1,Math.ceil(visible.length/pageSize));page=Math.min(page,pages-1);
+  $r('[data-event-count]').textContent='검색 결과 '+visible.length.toLocaleString('ko-KR')+'건 / 전체 '+rows.length.toLocaleString('ko-KR')+'건';
+  out.replaceChildren();
+  if(!visible.length){const el=document.createElement('p');el.className='ov57-schedule-empty';el.textContent='조건에 맞는 일정이 없습니다.';out.append(el)}
+  else{
+   const t=document.createElement('table');t.innerHTML='<thead><tr><th scope="col">일정 기간</th><th scope="col">구분</th><th scope="col">대여자</th><th scope="col">상품 / 옵션</th><th scope="col">일정</th><th scope="col">비고</th><th scope="col">관리</th></tr></thead><tbody></tbody>';
+   const body=t.querySelector('tbody');
+   for(const r of visible.slice(page*pageSize,(page+1)*pageSize)){
+    const tr=document.createElement('tr'),name=eventNames[r.event_type]||r.event_type||'기타',group=['return','partial_return'].includes(r.event_type)?'return':['rental','checkout'].includes(r.event_type)?'rental':'other';
+    const products=r.products.length?r.products.map(i=>`<div class="ov57-event-product"><strong>${esc(i.style_code||'품번 미등록')}</strong><span>${esc(i.name||'상품명 미등록')}</span><small>${esc(ovScheduleOption(i))}</small></div>`).join(''):`<span class="ov57-event-fallback">${esc(ovScheduleProductText(r))}</span>`;
+    tr.innerHTML=`<td><strong>${esc(r.start_date)}</strong>${r.end_date!==r.start_date?'<span class="ov57-end-date">~ '+esc(r.end_date)+'</span>':''}</td><td><span class="ov57-event-badge is-${group}">${esc(name)}</span></td><td class="ov57-event-borrower">${esc(r.borrower_name||(r.rental_id?'확인 불가':'—'))}</td><td>${products}</td><td class="ov57-event-title">${esc(r.title||'—')}</td><td class="ov57-event-note">${esc(r.description||'—')}</td><td><div class="ov57-event-actions"></div></td>`;
+    const a=tr.querySelector('.ov57-event-actions');
+    const button=(label,cls,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.setAttribute('data-event-action','');b.onclick=fn;a.append(b)};
+    if(ov57CanEditSchedule(r,profile))button('수정','ov-event-edit',()=>{
+     if(!active()||busy||loading||!ready||!ov57CanEditSchedule(r,profile))return;
+     void ovOpenCalendarEditor({id:r.id,ticket,noteOnly:profile.role!=='owner',onSaved:async()=>{tell('일정을 수정했습니다.');await refresh({notice:'일정을 수정했습니다.'})}});
+    });
+    if(profile.role==='owner')button('일정 삭제','danger',async()=>{
+     if(!active()||busy||loading||!ready||profile.role!=='owner'||!confirm('이 일정만 휴지통으로 이동할까요? 대여 상태와 재고는 유지됩니다.'))return;
+     busy=true;++sequence;sync();month.disabled=true;
+     let notice='';
+     try{await rpc('manage_calendar_trash',{p_event_id:r.id,p_restore:false});notice='일정을 휴지통으로 이동했습니다.'}
+     catch(e){if(active())tell('삭제 오류: '+e.message,true)}
+     finally{busy=false;month.disabled=false;if(active())sync()}
+     if(notice&&active())await refresh({notice});
+    });
+    if(!a.childElementCount)a.textContent='—';body.append(tr);
+   }
+   out.append(t);
+  }
+  pager.hidden=pages<=1;$r('[data-event-page]').textContent=(page+1)+' / '+pages;$r('[data-event-prev]').disabled=page===0;$r('[data-event-next]').disabled=page>=pages-1;sync();
+ }
+ async function refresh({background=false,notice=''}={}){
+  if(!active()||busy||background&&loading)return;
+  const m=month.value;if(!ov57MonthBounds(m)){tell('조회 월을 선택해주세요.',true);return}
+  const n=++sequence;loading=true;
+  if(m!==loadedMonth||!ready){ready=false;visible=[];pager.hidden=true;out.textContent='일정 조회 중…';$r('[data-event-count]').textContent='';$r('[data-event-warning]').textContent='';for(const b of root.querySelectorAll('[data-event-kind]'))b.querySelector('strong').textContent='—'}
+  sync();
+  try{
+   const result=await ov57FetchSchedule(m,profile,{stillCurrent:()=>active()&&n===sequence&&month.value===m&&!busy});
+   if(!result||!active()||n!==sequence)return;
+   const key=JSON.stringify([m,result]);
+   $r('[data-event-warning]').textContent=result.incomplete?'일부 연결 정보는 조회할 수 없습니다.':'';
+   if(!ready||signature!==key){rows=result.rows;ready=true;loadedMonth=m;signature=key;render()}
+   tell(notice);
+  }catch(e){
+   if(active()&&n===sequence){ready=false;rows=[];visible=[];signature='';pager.hidden=true;out.textContent='일정 조회 실패. 새로고침해주세요.';$r('[data-event-count]').textContent='';for(const b of root.querySelectorAll('[data-event-kind]'))b.querySelector('strong').textContent='—';tell((notice?notice+' · ':'')+'조회 오류: '+e.message,true)}
+  }finally{if(n===sequence){loading=false;if(active())sync()}}
+ }
+ function setMonth(m){if(!m||busy)return;month.value=m;page=0;void refresh()}
+ root.querySelectorAll('[data-event-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.eventKind;change()});
+ $r('[data-month-prev]').onclick=()=>setMonth(ov57MoveMonth(month.value,-1));$r('[data-month-next]').onclick=()=>setMonth(ov57MoveMonth(month.value,1));$r('[data-month-today]').onclick=()=>setMonth(today().slice(0,7));
+ month.onchange=()=>{if(!ov57MonthBounds(month.value)){month.value=loadedMonth||today().slice(0,7);tell('조회 월을 확인해주세요.',true);return}setMonth(month.value)};$r('#eventRefresh').onclick=()=>refresh();
+ search.oninput=change;scope.onchange=change;sort.onchange=change;
+ $r('[data-event-reset]').onclick=()=>{search.value='';scope.value='all';sort.value='date_desc';kind='all';change()};
+ $r('[data-event-prev]').onclick=()=>{page=Math.max(0,page-1);render()};$r('[data-event-next]').onclick=()=>{page++;render()};
+ download.onclick=()=>{if(!active()||!ready||busy||loading)return;const selected=ov57ScheduleExportRows(visible,profile);if(!selected.length)return;try{downloadWorkbook(xWorkbook(ov57ScheduleWorkbook(selected),'일정 관리'),'OV-일정관리-'+loadedMonth+'.xlsx');tell(selected.length+'건의 엑셀 다운로드를 시작했습니다.')}catch(e){tell('다운로드 오류: '+e.message,true)}};
+ await refresh();if(active())autoRefresh=()=>refresh({background:true});
+}
+
 // V40 — correct the current borrower without changing the original actor.
 async function ovOpenBorrowerEditor({rentalId,borrowerId,borrowerName,ticket=epoch,onSaved=()=>{}}){
  if(ticket!==epoch||profile?.role!=='owner'||!rentalId||!borrowerId)return;
