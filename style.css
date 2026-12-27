@@ -1757,3 +1757,56 @@ dialog.ov74-dialog::backdrop{background:#121a2b80}
  .ov74-dialog .ov-detail-footer{padding:10px 12px;flex-wrap:wrap}
  .ov74-dialog .ov-detail-actions{margin-left:auto;flex-wrap:wrap}
 }
+
+/* V75: storage location report */
+dialog.ov75-dialog{width:min(1180px,calc(100vw - 28px));height:min(820px,94dvh);max-width:none;max-height:94dvh;margin:auto;padding:0;overflow:hidden;background:#fff;color:#171717;border:0;border-radius:10px;box-shadow:0 22px 64px #0003}
+dialog.ov75-dialog[open]{display:flex;flex-direction:column}
+dialog.ov75-dialog::backdrop{background:#121a2b80}
+.ov75-dialog .ov-detail-header{padding:18px 22px}
+.ov75-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:16px 20px;background:#f5f6f8;overflow:auto}
+.ov75-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:none}
+.ov75-toolbar>input,.ov75-toolbar>select{min-width:0;border:1px solid #d7dce5;border-radius:5px;background:#fff;min-height:36px;padding:8px 10px;font-size:13px;color:#344054}
+.ov75-toolbar>input{flex:1 1 190px}
+.ov75-toolbar>select{flex:0 1 195px;max-width:100%}
+.ov75-toolbar button,.ov75-status-row button{font-size:12px;min-height:36px;white-space:nowrap}
+.ov75-scope-label,.ov75-hint{color:#677386;font-size:12px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.ov75-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;flex:none}
+.ov75-summary>div{display:flex;flex-direction:column;gap:6px;padding:12px;min-width:0;border:1px solid #dfe4eb;border-radius:6px;background:#fff}
+.ov75-summary span{font-size:12px;font-weight:650;color:#536075}
+.ov75-summary strong{color:#2455db;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
+.ov75-summary [data-ov75-missing]{color:#a4661d}
+.ov75-status-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;flex:none}
+.ov75-status-row p{font-size:12px;line-height:1.5;color:#344054;font-weight:650;margin:0;overflow-wrap:anywhere;flex:1 1 220px}
+.ov75-status-row p.is-error{color:#b34237}
+.ov75-table-wrap{flex:1;min-height:145px;overflow:auto;border:1px solid #dfe4eb;border-radius:6px;background:#fff}
+.ov75-table-wrap table{width:100%;min-width:780px;border-collapse:collapse;margin:0;text-align:left;font-size:13px}
+.ov75-table-wrap th{position:sticky;top:0;z-index:1;background:#f0f3f7;color:#536075;padding:10px;white-space:nowrap;text-align:left;font-size:12px}
+.ov75-table-wrap td{padding:10px;border-bottom:1px solid #e8ecf1;vertical-align:middle;color:#344054;overflow-wrap:anywhere}
+.ov75-table-wrap td:first-child{width:28%;min-width:170px}
+.ov75-table-wrap td:nth-child(2){width:18%;min-width:120px}
+.ov75-table-wrap td:nth-child(4){width:23%;min-width:145px}
+.ov75-table-wrap td small{display:block;color:#687588;font-size:11px;margin-top:3px;line-height:1.5}
+.ov75-table-wrap td strong{font-size:13px}
+.ov75-table-wrap .ov75-location-row td{background:#edf3ff;color:#1945a5;font-size:12px;border-bottom:1px solid #cbd9f6;padding:9px 10px}
+.ov75-location-row td strong{display:inline-block;margin-right:12px}
+.ov75-location-row td span{color:#536075;font-size:12px}
+.ov75-num{font-variant-numeric:tabular-nums;font-weight:650;text-align:center;white-space:nowrap}
+.ov75-muted{font-weight:400;color:#8791a3;font-size:11px}
+.ov75-table-wrap [data-ov75-empty]{padding:22px;text-align:center;color:#677386;font-size:13px}
+.ov75-pages{display:flex;align-items:center;justify-content:center;gap:9px;font-size:12px;color:#536075;flex:none}
+.ov75-pages button{font-size:12px;min-height:30px}
+.ov75-dialog .ov-detail-footer p{font-size:11px;line-height:1.5;color:#536075;margin:0;overflow-wrap:anywhere}
+.ov75-dialog button:disabled,.ov75-dialog input:disabled,.ov75-dialog select:disabled{opacity:.55;cursor:not-allowed}
+.ov75-dialog button:focus-visible,.ov75-dialog input:focus-visible,.ov75-dialog select:focus-visible{outline:2px solid #2455db;outline-offset:2px}
+@media(max-width:760px){
+ dialog.ov75-dialog{width:calc(100vw - 16px);height:95dvh;max-height:95dvh}
+ .ov75-dialog .ov-detail-header{padding:12px 14px}
+ .ov75-body{padding:9px;gap:8px}
+ .ov75-toolbar>input{flex-basis:100%}
+ .ov75-toolbar>select{flex:1 1 120px;max-width:100%}
+ .ov75-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .ov75-summary>div{padding:8px;gap:3px}
+ .ov75-summary strong{font-size:18px}
+ .ov75-dialog .ov-detail-footer{padding:10px 12px;flex-wrap:wrap}
+ .ov75-dialog .ov-detail-actions{flex-wrap:wrap;margin-left:auto}
+}
