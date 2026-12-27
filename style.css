@@ -987,3 +987,76 @@ dialog.ov58-gallery-dialog[open],dialog.ov58-import-dialog[open]{display:flex;fl
  .ov58-gallery-row-actions{grid-column:1/-1;justify-content:flex-end;flex-wrap:wrap}
  .ov58-gallery-row-actions button{min-height:32px}
 }
+
+/* V60 — image production worklist. OV blue, compact operational table. */
+.ov60-open-button{background:#e9f0ff;color:#2455db;border:1px solid #b9ccf7;border-radius:5px;font-weight:700;padding:10px 13px;white-space:nowrap}
+.ov60-open-button:hover{background:#dbe7ff}
+dialog.ov60-worklist{width:min(1360px,calc(100vw - 36px));max-width:none;height:min(920px,92dvh);max-height:92dvh;margin:auto;padding:0;overflow:hidden;border:0;border-radius:10px;background:white;color:#171717;box-shadow:0 22px 64px #0003}
+dialog.ov60-worklist[open]{display:flex;flex-direction:column}
+.ov60-worklist::backdrop{background:#121a2b80}
+.ov60-worklist [hidden]{display:none!important}
+.ov60-body{min-height:0;flex:1;display:flex;flex-direction:column;gap:12px;background:#f5f6f8;padding:18px 22px;overflow:hidden}
+.ov60-controls{flex:none;display:grid;gap:12px}
+.ov60-filter-row,.ov60-task-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ov60-filter-row input[type=search]{min-width:180px;flex:1 1 300px}
+.ov60-worklist select,.ov60-worklist input[type=search]{min-width:0;box-sizing:border-box;border:1px solid #d6dce6;border-radius:5px;padding:9px 11px;color:#293346;background:white;min-height:38px;font-size:13px}
+.ov60-worklist button:focus-visible,.ov60-worklist select:focus-visible,.ov60-worklist input:focus-visible{outline:2px solid #2655d9;outline-offset:2px}
+.ov60-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.ov60-stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-width:0;gap:8px;text-align:left;padding:13px 14px;border:1px solid #dfe4ec;border-radius:6px;background:white;color:#202c42;cursor:pointer}
+.ov60-stat span{font-size:12px;font-weight:650;line-height:1.35;word-break:keep-all}
+.ov60-stat strong{font-size:25px;font-variant-numeric:tabular-nums;line-height:1.05;color:#2455db}
+.ov60-stat[aria-pressed=true]{background:#eaf0ff;border-color:#2655d9;outline:1px solid #2655d9}
+.ov60-stat:hover{border-color:#7f9ce5}
+.ov60-stat.ov60-none strong{color:#b04539}
+.ov60-stat.ov60-model strong{color:#16734a}
+.ov60-task-row label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650}
+.ov60-task-row [data-count]{font-size:13px;color:#5c677a}
+.ov60-task-row [data-reload]{margin-left:auto;white-space:nowrap}
+.ov60-table-wrap{flex:1;min-height:0;overflow:auto;background:white;border:1px solid #e0e4eb;border-radius:6px}
+.ov60-table{width:100%;min-width:1040px;border-collapse:separate;border-spacing:0;font-size:13px}
+.ov60-table th{position:sticky;top:0;z-index:2;text-align:left;background:#f0f3f7;color:#536075;white-space:nowrap;font-size:12px;font-weight:700;padding:13px 12px;border-bottom:1px solid #e1e5ed}
+.ov60-table td{padding:11px 12px;border-bottom:1px solid #edf0f4;vertical-align:middle;line-height:1.45;white-space:normal}
+.ov60-table tr:last-child td{border-bottom:none}
+.ov60-table td small{display:block;font-size:11px;color:#687386;margin-top:3px;overflow-wrap:anywhere}
+.ov60-item{display:flex;align-items:center;gap:10px;min-width:245px;max-width:340px}
+.ov60-item>div:last-child{min-width:0}
+.ov60-item strong{display:block;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
+.ov60-thumb{display:grid;place-items:center;width:52px;height:65px;flex:0 0 52px;background:#f4f6f8;border:1px solid #e2e7ee;border-radius:4px;overflow:hidden;font-size:10px;color:#778494;text-align:center}
+.ov60-thumb img{width:100%;height:100%;object-fit:contain}
+.ov60-badge{display:inline-flex;align-items:center;padding:5px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap;background:#edf0f4;color:#535e6e}
+.ov60-badge.ov60-none{background:#fceeed;color:#af382d}
+.ov60-badge.ov60-drawing{background:#eef1f5;color:#53647a}
+.ov60-badge.ov60-official{background:#fff2dc;color:#94600d}
+.ov60-badge.ov60-product{background:#e9f0ff;color:#2455db}
+.ov60-badge.ov60-model{background:#e6f4eb;color:#17734b}
+.ov60-meter{height:5px;background:#edf0f5;border-radius:3px;width:84px;overflow:hidden;margin-top:6px}
+.ov60-meter>div{height:100%;background:#2855d6;border-radius:3px}
+.ov60-parts{min-width:160px}
+.ov60-parts>span{display:inline-flex;gap:4px;margin:2px 3px 2px 0;white-space:nowrap;border-radius:4px;padding:3px 6px;font-size:11px;background:#eef2f6;color:#627084}
+.ov60-parts>span.is-full{color:#17734b;background:#e7f4eb}
+.ov60-parts>span.is-partial{color:#a1670f;background:#fdf1dc}
+.ov60-table td:last-child{min-width:155px;width:170px}
+.ov60-table td:last-child select,.ov60-table td:last-child button{width:100%;min-height:32px;font-size:12px}
+.ov60-table td:last-child button{margin-top:6px;color:#2455db}
+.ov60-empty{padding:24px;text-align:center;color:#687386;font-size:13px}
+.ov60-pages{flex:none;display:flex;align-items:center;justify-content:center;gap:12px}
+.ov60-pages span{font-size:13px;font-weight:650;color:#536075}
+.ov60-worklist [data-status]{font-size:12px;line-height:1.45;color:#596780;margin:0;overflow-wrap:anywhere}
+.ov60-worklist [data-status].is-error{color:#b42318}
+@media(max-width:800px){
+ dialog.ov60-worklist{width:calc(100vw - 20px);height:94dvh;max-height:94dvh}
+ .ov60-body{padding:12px;gap:9px;overflow:auto}
+ .ov60-controls{gap:8px}
+ .ov60-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .ov60-stat{padding:10px;gap:5px}
+ .ov60-stat strong{font-size:21px}
+ .ov60-filter-row input[type=search]{flex-basis:100%}
+ .ov60-filter-row select{flex:1 1 125px;max-width:100%}
+ .ov60-task-row{gap:6px}
+ .ov60-task-row label{width:100%}
+ .ov60-task-row label select{flex:1}
+ .ov60-table-wrap{min-height:200px}
+ .ov60-worklist .ov-detail-footer{flex-wrap:wrap;padding:12px}
+ .ov60-worklist .ov-detail-actions{width:100%}
+ .ov60-worklist .ov-detail-actions button{min-width:0;white-space:normal}
+}
