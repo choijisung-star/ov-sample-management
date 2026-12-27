@@ -1191,6 +1191,43 @@ function ov70WorkbookRows(type,rows,draft){
  return values;
 }
 
+// V71 — barcode/SKU stocktake; scans update only the V69 local draft.
+function ov71Code(value){
+ const code=String(value??'').trim();
+ if(!code||code.length>128||/[\u0000-\u001f\u007f]/.test(code))throw Error('바코드 또는 SKU를 1~128자로 입력해주세요.');
+ const normalized=code.normalize('NFKC');
+ if(normalized.length>128)throw Error('코드가 너무 깁니다.');
+ return {code,normalized,sku:normalized.toUpperCase()};
+}
+function ov71FindCodes(rows,input){
+ const {code,normalized,sku}=ov71Code(input);
+ return rows.flatMap(row=>{
+  const barcode=String(row.barcode??'').trim(),itemSku=String(row.sku??'').trim();
+  const matches=[];
+  if(barcode&&(barcode===code||barcode.normalize('NFKC')===normalized))matches.push('바코드');
+  if(itemSku&&itemSku.normalize('NFKC').toUpperCase()===sku)matches.push('SKU');
+  return matches.length?[{row,matches}]:[];
+ });
+}
+function ov71SiteRecord(row,previous,operation,value,updated=new Date().toISOString()){
+ const baseline=ov69Baseline(row);
+ if(baseline===null)throw Error('시스템 수량을 먼저 확인해주세요.');
+ if(previous&&previous.baseline!==baseline)throw Error('기준 수량이 변경되었습니다. 실사표에서 해당 기록을 초기화하고 재실사해주세요.');
+ const current=previous?.site??null;
+ let site;
+ if(operation==='set')site=ov69Count(value);
+ else if(operation==='plus')site=(current??0)+1;
+ else if(operation==='minus')site=current===null?null:Math.max(0,current-1);
+ else throw Error('지원하지 않는 실사 작업입니다.');
+ if(site===null||ov69Count(site)===null)throw Error('현장 수량은 0~1,000,000 사이의 정수로 입력해주세요.');
+ if(current===site)return previous;
+ const next={baseline,site,offsite:previous?.offsite??null,note:previous?.note??'',updated};
+ return next; // A change in counts invalidates the V70 discrepancy review.
+}
+function ov71SameRecord(a,b){
+ return JSON.stringify(a??null)===JSON.stringify(b??null);
+}
+
 async function ov69OpenAudit(type,ticket,filters){
  if(!bulkManager()||ticket!==epoch||document.querySelector('dialog[open]'))return;
  const user=profile.id,d=document.createElement('dialog');
@@ -1199,7 +1236,7 @@ async function ov69OpenAudit(type,ticket,filters){
  <div class="ov69-body"><div class="ov69-overview" role="group" aria-label="실사 상태 바로가기"><button type="button" data-ov70-filter="" aria-pressed="true"><span>실사 대상</span><strong data-audit-total>—</strong></button><button type="button" data-ov70-filter="complete" aria-pressed="false"><span>확인 완료</span><strong data-audit-complete>—</strong></button><button type="button" data-ov70-filter="diff" aria-pressed="false"><span>차이 있음</span><strong data-audit-diff>—</strong></button><button type="button" data-ov70-filter="pending_all" aria-pressed="false"><span>미확인·재실사</span><strong data-audit-pending>—</strong></button></div>
  <div class="ov70-review-summary"><span>부족 <strong data-ov70-short>—</strong>건</span><span>초과 <strong data-ov70-over>—</strong>건</span><span>미검토 <strong data-ov70-unreviewed>—</strong>건</span><span>검토 기록 <strong data-ov70-reviewed>—</strong>건</span><span>기준 변경 <strong data-ov70-recheck>—</strong>건</span></div>
  <div class="ov69-instruction">총 보유 수량에는 대여 중인 상품도 포함됩니다. 현장과 대여·촬영 등 현장 외에서 확인한 수량을 각각 입력하세요. 해당 수량이 없으면 0을 입력하고, 아직 모르면 비워두세요. 두 수량이 확인돼야 차이를 계산합니다.</div>
- <div class="ov69-toolbar"><input type="search" data-audit-search aria-label="실사 대상 검색" placeholder="상품명 / 품번 / 위치 / 바코드 검색"><select data-audit-state aria-label="실사 상태"><option value="">전체 상태</option><option value="complete">확인 완료</option><option value="pending_all">미확인·재실사 전체</option><option value="pending">미확인</option><option value="diff">차이 있음</option><option value="match">일치</option><option value="changed">기준 변경·재실사</option><option value="unknown">시스템 수량 확인</option></select><select data-ov70-review-filter aria-label="후속 조치"><option value="">전체 후속 조치</option><option value="unreviewed">미검토</option>${Object.entries(OV70_ACTIONS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select><button type="button" class="editor-secondary" data-audit-apply>필터 갱신</button><button type="button" class="editor-secondary" data-audit-reload>재고 다시 조회</button></div>
+ <div class="ov69-toolbar"><input type="search" data-audit-search aria-label="실사 대상 검색" placeholder="상품명 / 품번 / 위치 / 바코드 검색"><select data-audit-state aria-label="실사 상태"><option value="">전체 상태</option><option value="complete">확인 완료</option><option value="pending_all">미확인·재실사 전체</option><option value="pending">미확인</option><option value="diff">차이 있음</option><option value="match">일치</option><option value="changed">기준 변경·재실사</option><option value="unknown">시스템 수량 확인</option></select><select data-ov70-review-filter aria-label="후속 조치"><option value="">전체 후속 조치</option><option value="unreviewed">미검토</option>${Object.entries(OV70_ACTIONS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select><button type="button" class="ov71-open-scan" data-ov71-open disabled>바코드 실사</button><button type="button" class="editor-secondary" data-audit-apply>필터 갱신</button><button type="button" class="editor-secondary" data-audit-reload>재고 다시 조회</button></div>
  <p data-audit-status class="ov69-status" role="status" aria-live="polite">조회 중…</p>
  <div class="ov69-table-wrap" tabindex="0" role="region" aria-label="실사 상품 목록"><table class="ov69-table"><thead><tr><th scope="col">상품 / 옵션 / 위치</th><th scope="col">시스템<br>총 보유</th><th scope="col">현장 확인</th><th scope="col">현장 외 확인</th><th scope="col">차이 / 상태</th><th scope="col">실사 메모</th><th scope="col">후속 조치</th><th scope="col">관리</th></tr></thead><tbody data-audit-list></tbody></table><p data-audit-empty hidden>해당 상품이 없습니다.</p></div>
  <div class="ov69-pagination"><button type="button" class="editor-secondary" data-audit-prev disabled>이전</button><span data-audit-page>—</span><button type="button" class="editor-secondary" data-audit-next disabled>다음</button></div>
@@ -1240,6 +1277,7 @@ async function ov69OpenAudit(type,ticket,filters){
   const reviewSummary=ov70ReviewSummary(rows,draft);
   for(const key of Object.keys(reviewSummary))q('[data-ov70-'+key+']').textContent=ready?reviewSummary[key].toLocaleString('ko-KR'):'—';
   exporter.disabled=busy||!ready||!rows.length;
+  q('[data-ov71-open]').disabled=busy||!ready||!rows.length;
   exceptionExport.disabled=busy||!ready||!ov70ExceptionRows(rows,draft).length;
   for(const key of ['', 'complete','diff','pending_all']){const b=q('[data-ov70-filter="'+key+'"]');b.disabled=busy||!ready;b.setAttribute('aria-pressed',String(state.value===key&&!reviewFilter.value));}
 
@@ -1257,6 +1295,97 @@ async function ov69OpenAudit(type,ticket,filters){
   reviewLabel.className='ov70-review-label'+(review?' is-reviewed':'');
 
  }
+ function openBarcodeAudit(){
+  if(!alive()||busy||!ready||!rows.length||d.querySelector('dialog.ov71-scan-dialog'))return;
+  const child=document.createElement('dialog');child.className='ov71-scan-dialog';child.setAttribute('aria-labelledby','ov71ScanTitle');
+  child.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov71ScanTitle">바코드 실사</h2><p>${type==='sample'?'샘플':'소품'} · 현재 실사 범위 ${rows.length.toLocaleString('ko-KR')}개 옵션</p></div><button type="button" class="ov-detail-x" aria-label="닫기">×</button></div>
+  <div class="ov71-scan-body"><section class="ov71-scan-input"><form data-ov71-lookup><label for="ov71ScanCode">바코드 / SKU</label><div><input id="ov71ScanCode" maxlength="128" placeholder="스캔하거나 직접 입력 후 Enter" autocomplete="off" autocapitalize="off" spellcheck="false" required><button type="submit" class="primary">검색</button></div></form><label class="ov71-auto"><input type="checkbox" data-ov71-auto>연속 실사: 정확히 한 옵션일 때 스캔마다 현장 수량 +1</label><p>키보드 입력 방식 스캐너를 지원합니다. 연속 실사는 기존 현장 수량에 이어서 더합니다. 현재 실사 범위만 검색하며 중복 일치는 직접 선택해야 합니다. 시스템 재고는 변경되지 않습니다.</p></section>
+  <p class="ov71-scan-status" data-ov71-status role="status" aria-live="polite">바코드 또는 SKU를 입력해주세요.</p><div data-ov71-matches class="ov71-matches"></div><section class="ov71-selected" data-ov71-selected hidden><div class="ov71-selected-head"><div><strong data-ov71-name></strong><small data-ov71-option></small><small data-ov71-location></small><small data-ov71-codes></small></div><span data-ov71-result class="ov69-badge"></span></div><div class="ov71-stock-grid"><div><span>시스템 총 보유</span><strong data-ov71-baseline>—</strong></div><div class="ov71-current-site"><span>현장 확인</span><strong data-ov71-site>—</strong></div><div><span>현장 외 확인</span><strong data-ov71-offsite>—</strong></div></div><div class="ov71-count-actions"><button type="button" class="editor-secondary" data-ov71-minus>−1</button><button type="button" class="primary" data-ov71-plus>+1</button><form data-ov71-set><label for="ov71ManualCount">현장 수량 직접 입력</label><div><input id="ov71ManualCount" type="number" min="0" max="${OV69_MAX_COUNT}" step="1" inputmode="numeric" required><button type="submit" class="editor-secondary">저장</button></div></form></div><p data-ov71-stale class="ov71-stale" hidden>기준 수량이 변경되었거나 확인할 수 없습니다. 실사표에서 확인 후 재실사해주세요.</p></section>
+  <div class="ov71-session"><span>이번 창에서 기록 <strong data-ov71-count>0</strong>건</span><span data-ov71-undo-label></span><button type="button" data-ov71-undo class="editor-secondary" disabled>직전 기록 되돌리기</button></div></div><div class="ov-detail-footer"><p>현장 외 수량 및 기존 비고는 유지됩니다.</p><div class="ov-detail-actions"><button class="primary" type="button" data-ov71-close>실사표로 돌아가기</button></div></div>`;
+  d.append(child);child.showModal();
+  const f=s=>child.querySelector(s),input=f('#ov71ScanCode'),auto=f('[data-ov71-auto]'),matches=f('[data-ov71-matches]'),status=f('[data-ov71-status]'),selected=f('[data-ov71-selected]'),manual=f('#ov71ManualCount'),minus=f('[data-ov71-minus]'),plus=f('[data-ov71-plus]'),setForm=f('[data-ov71-set]'),undoBtn=f('[data-ov71-undo]');
+  let chosen=null,lastUndo=null,actions=0,displayedRecord=null;
+  const active=()=>alive()&&child.isConnected&&child.open;
+  const showStatus=(message,error=false)=>{status.textContent=message;status.classList.toggle('is-error',error);};
+  const focusScan=()=>{if(active())input.focus()};
+  function syncDraft(){
+   if(!storageOK)return;
+   try{draft=ov69ReadDraft(user,type);}catch(e){storageOK=false;localWarning();}
+  }
+  function manualDirty(){
+   return chosen&&!manual.disabled&&(manual.validity?.badInput||String(manual.value)!==String(displayedRecord?.site??''));
+  }
+  function discardManual(){return !manualDirty()||confirm('직접 입력한 수량을 아직 저장하지 않았습니다. 계속할까요?');}
+  function display(){
+   displayedRecord=chosen?(draft.get(String(chosen.id))??null):null;
+   selected.hidden=!chosen;
+   if(chosen){
+    const row=chosen,rec=draft.get(String(row.id)),baseline=ov69Baseline(row),result=ov69Result(row,rec),site=rec?.site??null,off=rec?.offsite??null;
+    const writable=baseline!==null&&(!rec||rec.baseline===baseline);
+    f('[data-ov71-name]').textContent=row.name||'상품명 미등록';
+    f('[data-ov71-option]').textContent=[row.style_code,row.season,row.color||row.color_code,row.size].filter(Boolean).join(' · ');
+    f('[data-ov71-location]').textContent='보관: '+(row.location||'미등록');
+    f('[data-ov71-codes]').textContent='바코드 '+(row.barcode||'—')+' · SKU '+(row.sku||'—');
+    const label=f('[data-ov71-result]');label.textContent=OV69_LABELS[result.state];label.className='ov69-badge ov69-'+result.state;
+    f('[data-ov71-baseline]').textContent=baseline??'—';f('[data-ov71-site]').textContent=site??'—';f('[data-ov71-offsite]').textContent=off??'—';
+    manual.value=site??'';minus.disabled=!writable||site===null||site===0;plus.disabled=!writable||site===OV69_MAX_COUNT;manual.disabled=!writable;setForm.querySelector('button').disabled=!writable;
+    f('[data-ov71-stale]').hidden=writable;
+   }
+   f('[data-ov71-count]').textContent=actions.toLocaleString('ko-KR');undoBtn.disabled=!lastUndo;
+   f('[data-ov71-undo-label]').textContent=lastUndo?'직전: '+(lastUndo.row.name||'상품')+' · '+(lastUndo.before?.site??'미확인')+' → '+lastUndo.after.site:'';
+  }
+  function mutate(operation,value){
+   if(!active()||!chosen)return;
+   if(operation!=='set'&&!discardManual())return;
+   syncDraft();
+   const row=chosen,before=draft.get(String(row.id))??null;
+   if(operation==='set'&&!ov71SameRecord(before,displayedRecord)){display();showStatus('다른 창에서 실사 기록이 변경되었습니다. 현재 수량을 확인 후 다시 입력해주세요.',true);return;}
+   try{
+    const after=ov71SiteRecord(row,before,operation,value);
+    if(after===before){display();showStatus('현장 수량이 이미 동일합니다.');focusScan();return;}
+    saveRecord(row,after);lastUndo={row,before,after};actions++;
+    display();showStatus((row.name||'상품')+' · 현장 수량 '+after.site+' 기록 완료'+(storageOK?'':' · 임시 저장 불가, 엑셀로 백업 필요'),!storageOK);focusScan();
+   }catch(e){display();showStatus(e.message,true);focusScan();}
+  }
+  function choose(row){
+   syncDraft();chosen=row;matches.replaceChildren();display();showStatus('상품 옵션을 확인했습니다. 현장 수량을 기록해주세요.');focusScan();
+  }
+  f('[data-ov71-lookup]').onsubmit=e=>{
+   e.preventDefault();if(!active())return;
+   if(!discardManual())return;
+   const raw=input.value;input.value='';chosen=null;matches.replaceChildren();display();
+   try{
+    const found=ov71FindCodes(rows,raw);
+    if(!found.length){showStatus('현재 실사 범위에서 일치하는 바코드·SKU가 없습니다: '+String(raw).slice(0,128),true);focusScan();return;}
+    if(found.length===1){choose(found[0].row);if(auto.checked)mutate('plus');else showStatus(found[0].matches.join(' · ')+' 일치 · 상품 확인 후 수량을 기록하세요.');return;}
+    syncDraft();showStatus(found.length.toLocaleString('ko-KR')+'개 옵션 일치 · 정확한 상품을 선택하세요. 자동 수량 기록은 하지 않았습니다.',true);
+    // A very broad/duplicate code should be corrected rather than guessed.
+    if(found.length>100){showStatus('일치하는 옵션이 100개를 초과합니다. 실사 범위를 좁히거나 상품 코드를 확인해주세요.',true);focusScan();return;}
+    for(const match of found){
+     const row=match.row,button=document.createElement('button');button.type='button';button.className='ov71-match';
+     button.innerHTML=`<span><strong>${esc(row.name||'상품명 미등록')}</strong><small>${esc([row.style_code,row.season,row.color||row.color_code,row.size].filter(Boolean).join(' · '))}</small><small>${esc('보관: '+(row.location||'미등록')+' · '+match.matches.join(' / '))}</small><small>바코드 ${esc(row.barcode||'—')} · SKU ${esc(row.sku||'—')}</small></span><span>선택</span>`;
+     button.onclick=()=>choose(row);matches.append(button);
+    }
+    focusScan();
+   }catch(e){showStatus(e.message,true);focusScan();}
+  };
+  minus.onclick=()=>mutate('minus');plus.onclick=()=>mutate('plus');
+  setForm.onsubmit=e=>{e.preventDefault();mutate('set',manual.value)};
+  undoBtn.onclick=()=>{
+   if(!active()||!lastUndo||!discardManual())return;
+   syncDraft();const {row,before,after}=lastUndo;
+   if(!ov71SameRecord(draft.get(String(row.id)),after)){lastUndo=null;display();showStatus('직전 기록이 다른 곳에서 수정되어 되돌릴 수 없습니다.',true);focusScan();return;}
+   saveRecord(row,before);lastUndo=null;actions=Math.max(0,actions-1);display();showStatus((row.name||'상품')+' · 직전 현장 수량 기록을 되돌렸습니다.'+(storageOK?'':' · 임시 저장 불가'),!storageOK);focusScan();
+  };
+  function dismiss(){
+   if(!active())return;
+   // A manual number is only committed by pressing Save.
+   if(!discardManual())return;
+   child.close();child.remove();applyFilters();
+  }
+  f('.ov-detail-x').onclick=f('[data-ov71-close]').onclick=dismiss;child.oncancel=e=>{e.preventDefault();e.stopPropagation();dismiss()};auto.checked=false;focusScan();
+ }
+
  function openReview(row,tr){
   if(!alive()||busy||d.querySelector('dialog.ov70-review-dialog'))return;
   const key=String(row.id),rec=draft.get(key),r=ov69Result(row,rec);
@@ -1347,7 +1476,7 @@ async function ov69OpenAudit(type,ticket,filters){
    exportStatus.textContent=(exceptions?'차이·재실사 ':'전체 ')+out.length.toLocaleString('ko-KR')+'개 옵션의 다운로드를 시작했습니다.';
   }catch(e){exportStatus.textContent='엑셀 다운로드 실패: '+(e.message||String(e));}
  }
- exporter.onclick=()=>exportAudit();exceptionExport.onclick=()=>exportAudit(true);
+ exporter.onclick=()=>exportAudit();exceptionExport.onclick=()=>exportAudit(true);q('[data-ov71-open]').onclick=openBarcodeAudit;
  await load();
 }
 
