@@ -1228,6 +1228,61 @@ function ov71SameRecord(a,b){
  return JSON.stringify(a??null)===JSON.stringify(b??null);
 }
 
+// V72 — portable local stocktake backups, scoped to the same account and inventory type.
+const OV72_SCHEMA='ov-stocktake-draft-v1',OV72_MAX_BYTES=16*1024*1024,OV72_MAX_ROWS=20000;
+function ov72Date(value){return typeof value==='string'&&value.length<=64&&Number.isFinite(Date.parse(value));}
+function ov72CleanRecord(x){
+ if(!x||typeof x!=='object'||Array.isArray(x)||!(x.baseline===null||Number.isSafeInteger(x.baseline)&&x.baseline>=0)||!(x.site===null||ov69Count(x.site)===x.site)||!(x.offsite===null||ov69Count(x.offsite)===x.offsite)||typeof x.note!=='string'||x.note.length>200||!ov72Date(x.updated))throw Error('실사 기록 형식이 올바르지 않습니다.');
+ const result={baseline:x.baseline,site:x.site,offsite:x.offsite,note:x.note,updated:x.updated};
+ if(x.review!==null&&x.review!==undefined){
+  const r=x.review;
+  if(!r||typeof r!=='object'||!Object.hasOwn(OV70_ACTIONS,r.action)||typeof r.note!=='string'||!r.note.trim()||r.note.length>300||!ov72Date(r.updated)||r.baseline!==x.baseline||r.site!==x.site||r.offsite!==x.offsite||x.baseline===null||x.site===null||x.offsite===null||x.site+x.offsite===x.baseline)throw Error('검토 기록 형식이 올바르지 않습니다.');
+  result.review={action:r.action,note:r.note,updated:r.updated,baseline:r.baseline,site:r.site,offsite:r.offsite};
+ }
+ return result;
+}
+function ov72CleanEntries(entries){
+ if(!Array.isArray(entries)||entries.length>OV72_MAX_ROWS)throw Error('실사 기록은 최대 20,000개 옵션까지 복원할 수 있습니다.');
+ const clean=new Map();
+ for(const item of entries){
+  if(!Array.isArray(item)||item.length!==2||typeof item[0]!=='string'||!item[0]||item[0].length>128||/[\u0000-\u001f\u007f]/.test(item[0])||clean.has(item[0]))throw Error('상품 식별 정보가 중복되었거나 올바르지 않습니다.');
+  clean.set(item[0],ov72CleanRecord(item[1]));
+ }
+ return clean;
+}
+function ov72Snapshot(map){
+ return JSON.stringify([...ov72CleanEntries([...map])].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));
+}
+function ov72BuildBackup(user,type,map,now=new Date().toISOString()){
+ if(!user||!['sample','prop'].includes(type)||!ov72Date(now))throw Error('실사 백업 정보를 확인할 수 없습니다.');
+ return {schema:OV72_SCHEMA,account_id:String(user),item_type:type,exported_at:now,records:[...ov72CleanEntries([...map])]};
+}
+function ov72ParseBackup(text,user,type){
+ let b;try{b=JSON.parse(text);}catch(e){throw Error('실사 백업 JSON 파일을 확인해주세요.');}
+ if(!b||b.schema!==OV72_SCHEMA||!ov72Date(b.exported_at))throw Error('지원하는 실사 백업 파일이 아닙니다.');
+ if(b.account_id!==String(user))throw Error('현재 로그인 계정에서 만든 백업만 복원할 수 있습니다.');
+ if(b.item_type!==type)throw Error('샘플·소품 구분이 다릅니다. 해당 관리 화면에서 복원해주세요.');
+ return {exported:b.exported_at,map:ov72CleanEntries(b.records)};
+}
+function ov72Merge(current,imported,replace=false){
+ const next=new Map(current),stats={added:0,same:0,conflicts:0,replaced:0,kept:0};
+ for(const [id,rec] of imported){
+  const old=current.get(id);
+  if(!current.has(id)){next.set(id,rec);stats.added++;}
+  else if(JSON.stringify(ov72CleanRecord(old))===JSON.stringify(ov72CleanRecord(rec)))stats.same++;
+  else{stats.conflicts++;if(replace){next.set(id,rec);stats.replaced++;}else stats.kept++;}
+ }
+ if(next.size>OV72_MAX_ROWS)throw Error('합친 기록이 20,000개 옵션을 초과합니다.');
+ return {next,stats};
+}
+function ov72DownloadBackup(payload,type){
+ const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+ if(blob.size>OV72_MAX_BYTES)throw Error('백업 파일이 16MB를 초과합니다.');
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='OV-'+(type==='sample'?'샘플':'소품')+'-실사기록-'+payload.exported_at.replace(/[^0-9]/g,'').slice(0,14)+'Z.json';
+ document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+}
+
 async function ov69OpenAudit(type,ticket,filters){
  if(!bulkManager()||ticket!==epoch||document.querySelector('dialog[open]'))return;
  const user=profile.id,d=document.createElement('dialog');
@@ -1236,7 +1291,7 @@ async function ov69OpenAudit(type,ticket,filters){
  <div class="ov69-body"><div class="ov69-overview" role="group" aria-label="실사 상태 바로가기"><button type="button" data-ov70-filter="" aria-pressed="true"><span>실사 대상</span><strong data-audit-total>—</strong></button><button type="button" data-ov70-filter="complete" aria-pressed="false"><span>확인 완료</span><strong data-audit-complete>—</strong></button><button type="button" data-ov70-filter="diff" aria-pressed="false"><span>차이 있음</span><strong data-audit-diff>—</strong></button><button type="button" data-ov70-filter="pending_all" aria-pressed="false"><span>미확인·재실사</span><strong data-audit-pending>—</strong></button></div>
  <div class="ov70-review-summary"><span>부족 <strong data-ov70-short>—</strong>건</span><span>초과 <strong data-ov70-over>—</strong>건</span><span>미검토 <strong data-ov70-unreviewed>—</strong>건</span><span>검토 기록 <strong data-ov70-reviewed>—</strong>건</span><span>기준 변경 <strong data-ov70-recheck>—</strong>건</span></div>
  <div class="ov69-instruction">총 보유 수량에는 대여 중인 상품도 포함됩니다. 현장과 대여·촬영 등 현장 외에서 확인한 수량을 각각 입력하세요. 해당 수량이 없으면 0을 입력하고, 아직 모르면 비워두세요. 두 수량이 확인돼야 차이를 계산합니다.</div>
- <div class="ov69-toolbar"><input type="search" data-audit-search aria-label="실사 대상 검색" placeholder="상품명 / 품번 / 위치 / 바코드 검색"><select data-audit-state aria-label="실사 상태"><option value="">전체 상태</option><option value="complete">확인 완료</option><option value="pending_all">미확인·재실사 전체</option><option value="pending">미확인</option><option value="diff">차이 있음</option><option value="match">일치</option><option value="changed">기준 변경·재실사</option><option value="unknown">시스템 수량 확인</option></select><select data-ov70-review-filter aria-label="후속 조치"><option value="">전체 후속 조치</option><option value="unreviewed">미검토</option>${Object.entries(OV70_ACTIONS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select><button type="button" class="ov71-open-scan" data-ov71-open disabled>바코드 실사</button><button type="button" class="editor-secondary" data-audit-apply>필터 갱신</button><button type="button" class="editor-secondary" data-audit-reload>재고 다시 조회</button></div>
+ <div class="ov69-toolbar"><input type="search" data-audit-search aria-label="실사 대상 검색" placeholder="상품명 / 품번 / 위치 / 바코드 검색"><select data-audit-state aria-label="실사 상태"><option value="">전체 상태</option><option value="complete">확인 완료</option><option value="pending_all">미확인·재실사 전체</option><option value="pending">미확인</option><option value="diff">차이 있음</option><option value="match">일치</option><option value="changed">기준 변경·재실사</option><option value="unknown">시스템 수량 확인</option></select><select data-ov70-review-filter aria-label="후속 조치"><option value="">전체 후속 조치</option><option value="unreviewed">미검토</option>${Object.entries(OV70_ACTIONS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select><button type="button" class="ov71-open-scan" data-ov71-open disabled>바코드 실사</button><button type="button" class="editor-secondary" data-ov72-open disabled>실사 백업·복원</button><button type="button" class="editor-secondary" data-audit-apply>필터 갱신</button><button type="button" class="editor-secondary" data-audit-reload>재고 다시 조회</button></div>
  <p data-audit-status class="ov69-status" role="status" aria-live="polite">조회 중…</p>
  <div class="ov69-table-wrap" tabindex="0" role="region" aria-label="실사 상품 목록"><table class="ov69-table"><thead><tr><th scope="col">상품 / 옵션 / 위치</th><th scope="col">시스템<br>총 보유</th><th scope="col">현장 확인</th><th scope="col">현장 외 확인</th><th scope="col">차이 / 상태</th><th scope="col">실사 메모</th><th scope="col">후속 조치</th><th scope="col">관리</th></tr></thead><tbody data-audit-list></tbody></table><p data-audit-empty hidden>해당 상품이 없습니다.</p></div>
  <div class="ov69-pagination"><button type="button" class="editor-secondary" data-audit-prev disabled>이전</button><span data-audit-page>—</span><button type="button" class="editor-secondary" data-audit-next disabled>다음</button></div>
@@ -1278,6 +1333,7 @@ async function ov69OpenAudit(type,ticket,filters){
   for(const key of Object.keys(reviewSummary))q('[data-ov70-'+key+']').textContent=ready?reviewSummary[key].toLocaleString('ko-KR'):'—';
   exporter.disabled=busy||!ready||!rows.length;
   q('[data-ov71-open]').disabled=busy||!ready||!rows.length;
+  q('[data-ov72-open]').disabled=busy;
   exceptionExport.disabled=busy||!ready||!ov70ExceptionRows(rows,draft).length;
   for(const key of ['', 'complete','diff','pending_all']){const b=q('[data-ov70-filter="'+key+'"]');b.disabled=busy||!ready;b.setAttribute('aria-pressed',String(state.value===key&&!reviewFilter.value));}
 
@@ -1295,6 +1351,110 @@ async function ov69OpenAudit(type,ticket,filters){
   reviewLabel.className='ov70-review-label'+(review?' is-reviewed':'');
 
  }
+ function openAuditBackup(){
+  if(!alive()||busy||d.querySelector('dialog.ov72-backup-dialog'))return;
+  const child=document.createElement('dialog');child.className='ov72-backup-dialog';child.setAttribute('aria-labelledby','ov72BackupTitle');
+  const typeLabel=type==='sample'?'샘플':'소품';
+  child.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov72BackupTitle">실사 기록 백업·복원</h2><p>${typeLabel} · 현재 로그인 계정의 전체 임시 기록</p></div><button type="button" class="ov-detail-x" aria-label="닫기">×</button></div><div class="ov72-body">
+  <section class="ov72-section"><div class="ov72-title"><h3>현재 실사 기록</h3><strong data-ov72-total>—</strong><span>개 옵션</span></div><p>검색·보관 위치 필터와 관계없이 현재 계정의 ${typeLabel} 실사 수량, 메모, 검토 기록을 모두 백업합니다. 다른 PC에서도 같은 계정으로 로그인해 복원할 수 있습니다.</p><button type="button" class="primary" data-ov72-download>백업 파일 저장 (.json)</button><p class="ov72-file-note" data-ov72-backup-note>엑셀 재고 업로드와 다른 실사 전용 파일입니다.</p></section>
+  <section class="ov72-section"><h3>기록 복원</h3><p>기존 기록을 기본적으로 유지하며, 백업에서만 있는 옵션을 추가합니다.</p><label class="ov72-file-label">백업 파일 선택<input type="file" data-ov72-file accept=".json,application/json"></label><div class="ov72-preview" data-ov72-preview hidden><p data-ov72-file-info></p><div class="ov72-preview-counts"><div><span>신규 추가</span><strong data-ov72-added>0</strong></div><div><span>동일 기록</span><strong data-ov72-same>0</strong></div><div><span>충돌 기록</span><strong data-ov72-conflicts>0</strong></div></div><p data-ov72-scope></p><label class="ov72-policy">충돌 처리<select data-ov72-policy><option value="keep">기존 기록 유지 (권장)</option><option value="replace">백업 기록으로 교체</option></select></label><p data-ov72-plan></p><button class="primary" type="button" data-ov72-restore disabled>복원 적용</button></div></section>
+  <section class="ov72-section ov72-new-round"><h3>새 실사 시작</h3><p>이 계정의 ${typeLabel} 실사 임시 기록을 전부 비우고 새로 시작합니다. 현재 검색 범위 밖의 기록도 포함되며, 다른 상품 구분과 실제 재고·대여 내역은 유지됩니다.</p><button type="button" class="editor-secondary" data-ov72-reset disabled>전체 실사 기록 초기화</button><p data-ov72-reset-hint>현재 기록을 먼저 백업한 다음 초기화할 수 있습니다.</p></section>
+  <p data-ov72-status class="ov72-status" role="status" aria-live="polite"></p></div><div class="ov-detail-footer"><div class="ov-detail-actions"><button type="button" class="primary" data-ov72-close>실사표로 돌아가기</button></div></div>`;
+  d.append(child);child.showModal();
+  const f=s=>child.querySelector(s),file=f('[data-ov72-file]'),preview=f('[data-ov72-preview]'),policy=f('[data-ov72-policy]'),download=f('[data-ov72-download]'),restore=f('[data-ov72-restore]'),reset=f('[data-ov72-reset]'),status=f('[data-ov72-status]');
+  let incoming=null,previewFingerprint=null,backedUpFingerprint=null,reading=false,readToken=0;
+  const active=()=>alive()&&child.isConnected&&child.open;
+  function result(message,error=false){status.textContent=message;status.classList.toggle('is-error',error);}
+  function refreshStored(){
+   if(!storageOK)return false;
+   try{draft=ov69ReadDraft(user,type);return true;}catch(e){storageOK=false;localWarning();result('현재 임시 기록을 읽을 수 없습니다. 덮어쓰지 않고 중단합니다.',true);return false;}
+  }
+  function currentFingerprint(){return ov72Snapshot(draft);}
+  function hasBackup(){try{return backedUpFingerprint!==null&&backedUpFingerprint===currentFingerprint();}catch(e){return false;}}
+  function display(){
+   f('[data-ov72-total]').textContent=draft.size.toLocaleString('ko-KR');
+   download.disabled=reading||!draft.size;file.disabled=reading||!storageOK;reset.disabled=reading||!draft.size||!storageOK||!hasBackup();
+   f('[data-ov72-reset-hint]').textContent=!storageOK?'브라우저 저장을 사용할 수 없어 초기화하지 않습니다.':!draft.size?'초기화할 기록이 없습니다.':hasBackup()?'다운로드된 파일이 정상 보관된 것을 확인한 다음 초기화하세요.':'현재 기록을 먼저 백업한 다음 초기화할 수 있습니다.';
+   preview.hidden=!incoming;restore.disabled=true;policy.disabled=reading||!storageOK;
+   if(!incoming)return;
+   try{
+    const {stats}=ov72Merge(draft,incoming.map,policy.value==='replace'),scopeMap=new Map(rows.map(row=>[String(row.id),row]));
+    let outOfScope=0,stale=0;
+    for(const [id,rec] of incoming.map){const row=scopeMap.get(id);if(!row)outOfScope++;else if(ov69Result(row,rec).state==='changed')stale++;}
+    for(const k of ['added','same','conflicts'])f('[data-ov72-'+k+']').textContent=stats[k].toLocaleString('ko-KR');
+    f('[data-ov72-file-info]').textContent='백업 시각: '+new Date(incoming.exported).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · '+incoming.map.size.toLocaleString('ko-KR')+'개 옵션';
+    f('[data-ov72-scope]').textContent='현재 조회 범위 밖 '+outOfScope.toLocaleString('ko-KR')+'건 · 수량 기준 변경 '+stale.toLocaleString('ko-KR')+'건. 범위 밖 기록도 복원되며 상품이 조회될 때 확인됩니다.';
+    const needsBackup=stats.replaced>0&&!hasBackup();
+    f('[data-ov72-plan]').textContent=(stats.added+stats.replaced).toLocaleString('ko-KR')+'건 반영 예정 · '+stats.kept.toLocaleString('ko-KR')+'건 기존 유지'+(needsBackup?' · 기존 기록을 교체하기 전 현재 백업을 저장하세요.':'');
+    restore.disabled=reading||!storageOK||(!stats.added&&!stats.replaced)||needsBackup;
+    previewFingerprint=currentFingerprint();
+   }catch(e){previewFingerprint=null;f('[data-ov72-plan]').textContent=e.message;result(e.message,true);}
+  }
+  function write(next){
+   if(!storageOK)return false;
+   try{localStorage.setItem(ov69Key(user,type),JSON.stringify([...next]));draft=next;dirty=true;backedUpFingerprint=null;return true;}
+   catch(e){result('브라우저 저장에 실패했습니다. 기존 기록은 유지됩니다: '+(e.message||String(e)),true);return false;}
+  }
+  download.onclick=()=>{
+   if(!active()||reading)return;
+   if(storageOK)refreshStored();
+   try{
+    const payload=ov72BuildBackup(user,type,draft);
+    if(!payload.records.length){display();return;}
+    ov72DownloadBackup(payload,type);
+    backedUpFingerprint=currentFingerprint();
+    f('[data-ov72-backup-note]').textContent='백업 다운로드를 요청했습니다. 파일이 다운로드되었는지 확인해주세요.';
+    result(payload.records.length.toLocaleString('ko-KR')+'개 옵션 백업 다운로드 요청 완료.');display();
+   }catch(e){result('백업 실패: '+e.message,true);display();}
+  };
+  file.onchange=async()=>{
+   if(!active()||!storageOK)return;
+   const picked=file.files?.[0],token=++readToken;incoming=null;previewFingerprint=null;policy.value='keep';file.value='';
+   if(!picked){display();return;}
+   reading=true;display();result('백업 파일을 검사 중…');
+   try{
+    if(!picked.name.toLowerCase().endsWith('.json')||picked.size>OV72_MAX_BYTES||picked.size<=0)throw Error('16MB 이하의 실사 백업 JSON 파일을 선택해주세요.');
+    const raw=await picked.text();if(!active()||token!==readToken)return;
+    const parsed=ov72ParseBackup(raw,user,type);
+    if(!refreshStored())throw Error('현재 기록을 안전하게 읽을 수 없어 복원하지 않습니다.');
+    incoming=parsed;result('백업 파일 검증 완료. 반영 내용을 확인해주세요.');
+   }catch(e){if(active()&&token===readToken)result('복원 파일 오류: '+e.message,true);}
+   finally{if(active()&&token===readToken){reading=false;display();}}
+  };
+  policy.onchange=()=>{if(active()&&!reading){refreshStored();display();}};
+  restore.onclick=()=>{
+   if(!active()||reading||!incoming||!storageOK)return;
+   const expected=previewFingerprint;
+   if(!refreshStored()){display();return;}
+   try{
+    if(expected===null||expected!==currentFingerprint()){result('다른 창에서 기록이 변경되었습니다. 새 반영 내용을 확인하고 다시 적용해주세요.',true);display();return;}
+    const {next,stats}=ov72Merge(draft,incoming.map,policy.value==='replace');
+    if(!stats.added&&!stats.replaced){display();return;}
+    if(stats.replaced&&!hasBackup()){result('기존 기록을 교체하기 전 현재 기록을 백업해주세요.',true);display();return;}
+    if(!confirm(stats.added+'건 추가, '+stats.replaced+'건 교체할까요? 실제 재고는 변경되지 않습니다.'))return;
+    // Re-check after the confirmation dialog, as another tab may have edited records.
+    if(!refreshStored()||expected!==currentFingerprint()){result('확인 중 기록이 변경되어 복원하지 않았습니다. 다시 확인해주세요.',true);display();return;}
+    if(!write(next))return;
+    incoming=null;previewFingerprint=null;policy.value='keep';result('복원 완료: '+stats.added+'건 추가 · '+stats.replaced+'건 교체 · '+stats.kept+'건 유지.');display();applyFilters();
+   }catch(e){result('복원 실패: '+e.message,true);display();}
+  };
+  reset.onclick=()=>{
+   if(!active()||reading||!storageOK)return;
+   if(!refreshStored()){display();return;}
+   try{
+    if(!draft.size||!hasBackup()){result('현재 기록이 변경되었거나 백업이 없습니다. 새 백업을 저장해주세요.',true);display();return;}
+    const expected=currentFingerprint(),count=draft.size;
+    if(!confirm(typeLabel+' 실사 임시 기록 '+count+'개 옵션 전체를 초기화할까요? 백업 파일 보관 여부를 확인해주세요. 실제 재고와 대여 이력은 유지됩니다.'))return;
+    if(!refreshStored()||expected!==currentFingerprint()||!hasBackup()){result('확인 중 기록이 변경되어 초기화하지 않았습니다.',true);display();return;}
+    if(!write(new Map()))return;
+    incoming=null;previewFingerprint=null;policy.value='keep';result('새 실사 시작 준비 완료. '+count+'개 임시 기록만 초기화했습니다.');display();applyFilters();
+   }catch(e){result('초기화 실패: '+e.message,true);display();}
+  };
+  function dismiss(){if(!active())return;readToken++;child.close();child.remove();applyFilters();}
+  f('.ov-detail-x').onclick=f('[data-ov72-close]').onclick=dismiss;child.oncancel=e=>{e.preventDefault();e.stopPropagation();dismiss()};
+  refreshStored();display();
+ }
+
  function openBarcodeAudit(){
   if(!alive()||busy||!ready||!rows.length||d.querySelector('dialog.ov71-scan-dialog'))return;
   const child=document.createElement('dialog');child.className='ov71-scan-dialog';child.setAttribute('aria-labelledby','ov71ScanTitle');
@@ -1476,7 +1636,7 @@ async function ov69OpenAudit(type,ticket,filters){
    exportStatus.textContent=(exceptions?'차이·재실사 ':'전체 ')+out.length.toLocaleString('ko-KR')+'개 옵션의 다운로드를 시작했습니다.';
   }catch(e){exportStatus.textContent='엑셀 다운로드 실패: '+(e.message||String(e));}
  }
- exporter.onclick=()=>exportAudit();exceptionExport.onclick=()=>exportAudit(true);q('[data-ov71-open]').onclick=openBarcodeAudit;
+ exporter.onclick=()=>exportAudit();exceptionExport.onclick=()=>exportAudit(true);q('[data-ov71-open]').onclick=openBarcodeAudit;q('[data-ov72-open]').onclick=openAuditBackup;
  await load();
 }
 

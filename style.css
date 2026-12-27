@@ -1615,3 +1615,38 @@ dialog.ov71-scan-dialog::backdrop{background:#121a2b80}
  .ov71-stock-grid strong{font-size:19px}
  .ov71-scan-dialog .ov-detail-footer{padding:10px 12px}
 }
+
+/* V72 — portable stocktake backup management */
+dialog.ov72-backup-dialog{width:min(690px,calc(100vw - 24px));max-width:none;max-height:92dvh;margin:auto;padding:0;overflow:hidden;background:white;color:#171717;border:0;border-radius:10px;box-shadow:0 18px 54px #0004}
+dialog.ov72-backup-dialog[open]{display:flex;flex-direction:column}
+dialog.ov72-backup-dialog::backdrop{background:#121a2b80}
+.ov72-backup-dialog .ov-detail-header{padding:17px 20px}
+.ov72-body{display:flex;flex-direction:column;gap:10px;background:#f5f6f8;padding:15px 20px;overflow:auto;min-height:0}
+.ov72-section{background:#fff;border:1px solid #dfe4eb;border-radius:6px;padding:13px 15px;display:grid;gap:8px;min-width:0}
+.ov72-section h3{font-size:15px;font-weight:750;margin:0;color:#171717}
+.ov72-title{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.ov72-title strong{color:#2455db;font-size:20px;font-variant-numeric:tabular-nums;margin-left:auto}
+.ov72-title span,.ov72-section p{font-size:12px;color:#677386;margin:0;line-height:1.5;overflow-wrap:anywhere}
+.ov72-section button{justify-self:start;min-height:36px;font-size:13px}
+.ov72-file-label,.ov72-policy{display:grid;gap:6px;color:#344054;font-weight:650;font-size:12px}
+.ov72-file-label input,.ov72-policy select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;border:1px solid #d7dce5;border-radius:5px;background:white;padding:8px;color:#344054;font-size:13px}
+.ov72-preview{display:grid;gap:8px;background:#f5f7fa;border:1px solid #e1e6ed;border-radius:5px;padding:10px}
+.ov72-preview[hidden]{display:none!important}
+.ov72-preview-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ov72-preview-counts>div{display:grid;gap:5px;background:white;border:1px solid #dfe4eb;border-radius:5px;padding:9px}
+.ov72-preview-counts span{font-size:11px;color:#677386}
+.ov72-preview-counts strong{font-size:19px;color:#2455db;font-variant-numeric:tabular-nums}
+.ov72-preview-counts>div:last-child strong{color:#a4661d}
+.ov72-new-round{border-color:#e8d6ce}
+.ov72-new-round [data-ov72-reset]{color:#a43b2f;border-color:#e6c4be}
+.ov72-status{font-size:12px;font-weight:650;color:#2455db;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.ov72-status:empty{display:none}
+.ov72-status.is-error{color:#b34237}
+.ov72-backup-dialog .ov-detail-footer{padding:12px 20px}
+@media(max-width:760px){
+ .ov72-backup-dialog .ov-detail-header{padding:12px 14px}
+ .ov72-body{padding:10px;gap:8px}
+ .ov72-section{padding:10px;gap:6px}
+ .ov72-preview-counts>div{padding:7px}
+ .ov72-backup-dialog .ov-detail-footer{padding:10px 12px}
+}
