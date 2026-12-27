@@ -1060,3 +1060,53 @@ dialog.ov60-worklist[open]{display:flex;flex-direction:column}
  .ov60-worklist .ov-detail-actions{width:100%}
  .ov60-worklist .ov-detail-actions button{min-width:0;white-space:normal}
 }
+
+/* V61 — exact style/colour bulk photo upload. */
+.ov61-open-button{background:#2455d9;color:#fff;border:1px solid #2455d9;border-radius:5px;font-weight:700;padding:10px 13px;white-space:nowrap}
+.ov61-open-button:hover{background:#1946c6}
+dialog.ov61-bulk-dialog{width:min(1060px,calc(100vw - 36px));max-width:none;max-height:92dvh;margin:auto;padding:0;overflow:hidden;background:white;color:#171717;border:0;border-radius:10px;box-shadow:0 22px 64px #0003}
+dialog.ov61-bulk-dialog[open]{display:flex;flex-direction:column}
+.ov61-bulk-dialog::backdrop{background:#121a2b80}
+.ov61-body{min-height:0;flex:1 1 auto;overflow:auto;display:flex;flex-direction:column;gap:14px;background:#f5f6f8;padding:20px 24px}
+.ov61-panel{border:1px solid #e0e4eb;border-radius:7px;background:white;padding:18px 20px;min-width:0}
+.ov61-panel h3{font-size:16px;margin:0 0 12px;font-weight:700;color:#171717}
+.ov61-type{display:flex;gap:8px;flex-wrap:wrap}
+.ov61-type label{display:flex;align-items:center;gap:8px;border:1px solid #d8dfe9;border-radius:5px;padding:10px 14px;color:#354157;font-weight:650;cursor:pointer}
+.ov61-type label:has(input:checked){background:#eaf0ff;border-color:#2655d9;color:#2455d9}
+.ov61-type input{accent-color:#2455d9;width:16px;height:16px;margin:0}
+.ov61-hint{font-size:13px;line-height:1.55;color:#657084;margin:12px 0;overflow-wrap:anywhere}
+.ov61-hint b{color:#273b5e}
+.ov61-drop{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;border:1.5px dashed #b9c9e8;border-radius:6px;background:#fafbfe;padding:24px 12px;text-align:center;color:#2455d9;cursor:pointer;min-height:105px}
+.ov61-drop:focus-within,.ov61-drop.is-drop,.ov61-drop:hover{background:#edf3ff;border-color:#2455d9}
+.ov61-drop input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.ov61-drop span{font-weight:700;font-size:14px}
+.ov61-drop small{color:#69778c;font-size:12px}
+.ov61-selected,.ov61-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ov61-selected{margin-top:12px;color:#536075;font-size:13px}
+.ov61-section-head h3{margin:0}
+.ov61-section-head [data-summary]{font-size:13px;color:#52627b;font-weight:600}
+.ov61-preview-table{overflow:auto;margin-top:12px;max-height:35vh}
+.ov61-preview-table:empty{display:none}
+.ov61-table{border-collapse:separate;border-spacing:0;width:100%;min-width:580px;font-size:13px}
+.ov61-table th{position:sticky;top:0;z-index:1;text-align:left;background:#eef2f6;color:#526078;padding:11px 12px;font-size:12px;white-space:nowrap;border-bottom:1px solid #dce3ed}
+.ov61-table td{padding:12px;vertical-align:top;border-bottom:1px solid #edf0f4;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.ov61-table td small{display:block;color:#657185;font-size:11px;margin-top:3px}
+.ov61-table td:nth-child(1),.ov61-table td:nth-child(2){width:32%}
+.ov61-note{font-size:12px;color:#526078;background:#f3f6fb;padding:10px 12px;border-radius:4px;margin:0 0 9px}
+.ov61-issues details{margin-top:12px;background:#fff6e8;border:1px solid #f0dcbf;border-radius:5px;padding:10px 12px;color:#86550c;font-size:13px;overflow-wrap:anywhere}
+.ov61-issues summary{cursor:pointer;font-weight:700}
+.ov61-issues ul{max-height:160px;overflow:auto;padding-left:20px;margin:8px 0 0;line-height:1.65}
+.ov61-bulk-dialog [data-status]{font-size:12px;line-height:1.45;color:#526078;margin:0;overflow-wrap:anywhere}
+.ov61-bulk-dialog [data-status].is-error{color:#b42318}
+.ov61-bulk-dialog button:focus-visible,.ov61-bulk-dialog input:focus-visible{outline:2px solid #2655d9;outline-offset:2px}
+.ov58-gallery-row-info small{overflow-wrap:anywhere}
+@media(max-width:720px){
+ dialog.ov61-bulk-dialog{width:calc(100vw - 20px);max-height:94dvh}
+ .ov61-body{padding:12px;gap:10px}
+ .ov61-panel{padding:14px}
+ .ov61-drop{padding:18px 8px}
+ .ov61-preview-table{max-height:40vh}
+ .ov61-bulk-dialog .ov-detail-footer{flex-wrap:wrap;padding:12px}
+ .ov61-bulk-dialog .ov-detail-actions{width:100%}
+ .ov61-bulk-dialog .ov-detail-actions button{min-width:0;white-space:normal}
+}
