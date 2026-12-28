@@ -1,0 +1,65 @@
+name: OV official shop photo sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13,43 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ov-shop-sync.yml'
+      - 'ov_shop_sync.py'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ov-shop-photo-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read last published photo catalogue
+        shell: bash
+        run: |
+          set -euo pipefail
+          rc=0
+          git ls-remote --exit-code --heads origin refs/heads/ov-shop-feed || rc=$?
+          if [ "$rc" = 0 ]; then
+            git fetch origin refs/heads/ov-shop-feed
+            git show FETCH_HEAD:shop-catalog.json > "$RUNNER_TEMP/ov-shop-previous.json"
+            echo "OV_FEED_EXISTS=1" >> "$GITHUB_ENV"
+          elif [ "$rc" = 2 ]; then
+            echo "OV_FEED_EXISTS=0" >> "$GITHUB_ENV"
+          else
+            exit "$rc"
+          fi
+
+      - name: Collect public official-store image links
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check lxml==5.4.0
+          python ov_shop_sync.py --output "$RUNNER_TEMP/shop-catalog.json" --previous "$RUNNER_TEMP/ov-shop-previous.json"
+
+      - name: Publish only the public image index
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$OV_FEED_EXISTS" = 1 ]; then
+            git fetch origin refs/heads/ov-shop-feed
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan ov-shop-feed
+          fi
+          cp "$RUNNER_TEMP/shop-catalog.json" shop-catalog.json
+          git add shop-catalog.json
+          git diff --cached --quiet || git commit -m "Refresh OV public image catalogue"
+          git push origin HEAD:refs/heads/ov-shop-feed
