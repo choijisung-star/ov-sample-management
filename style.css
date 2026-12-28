@@ -2057,3 +2057,18 @@ dialog.product-editor .ov81-image-column .editor-remove{margin-top:8px;font-size
  dialog.product-editor .ov81-image-column .editor-drop{grid-template-columns:minmax(85px,.8fr) minmax(0,1.2fr)}
  dialog.product-editor .ov81-image-column .editor-preview{height:100px;max-width:none}
 }
+
+/* V82 — one sample card per style, with exact option selection. */
+.ov82-card .ov63-card-info{gap:7px}
+.ov82-summary{font-size:11px;color:#647187;margin:0;line-height:1.4;overflow-wrap:anywhere}
+.ov82-options{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:7px;margin:3px 0 1px;min-width:0}
+.ov82-field{display:flex;flex-direction:column;gap:4px;min-width:0;margin:0;color:#677385;font-size:11px;font-weight:550;line-height:1.4}
+#rows .ov82-field .ov82-select{width:100%;min-width:0;max-width:100%;height:34px;margin:0;padding:5px 6px;border:1px solid #dce1e8;border-radius:4px;background:#fff;color:#25354c;font:inherit;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+#rows .ov82-field .ov82-select:focus-visible{outline:2px solid #2455db;outline-offset:1px}
+.ov82-card .ov63-location[hidden],.ov82-picked[hidden]{display:none!important}
+.ov82-picked{flex-basis:100%;margin:0;font-size:11px;font-weight:650;color:#2455db}
+@media(max-width:700px){
+ .ov82-options{grid-template-columns:minmax(0,1fr);gap:5px}
+ #rows .ov82-field .ov82-select{height:31px;font-size:11px}
+ .ov82-summary,.ov82-picked{font-size:10px}
+}

@@ -1235,9 +1235,9 @@ function ovInventoryQuery(type,filters,columns='*'){
  const [field,ascending]=Object.hasOwn(OV_INVENTORY_SORTS,sort)?OV_INVENTORY_SORTS[sort]:OV_INVENTORY_SORTS.name_asc;
  return q.order(field,{ascending,nullsFirst:false}).order('id',{ascending:true});
 }
-async function ovCollectInventory(filters,current,onProgress,type='sample'){
+async function ovCollectInventory(filters,current,onProgress,type='sample',columnsOverride=null){
  const all=[],seen=new Set();let expected=null;
- const columns=['id',...bulkColumns.map(([key])=>key)].join(',');
+ const columns=columnsOverride||['id',...bulkColumns.map(([key])=>key)].join(',');
  while(current()){
   const offset=all.length;
   const {data,error,count}=await ovInventoryQuery(type,filters,columns).range(offset,offset+499);
@@ -1996,6 +1996,154 @@ function ov63Card(row,type,available,{refresh,current,ticket,includeZero,queuePh
  return card;
 }
 
+// V82 — group exact sample style codes before page slicing. Inventory IDs remain the rental units.
+const OV82_PAGE=30;
+function ov82StyleKey(row){return typeof row.style_code==='string'&&row.style_code.trim()?JSON.stringify(['style',row.style_code]):JSON.stringify(['row',String(row.id)]);}
+function ov82GroupRows(rows,sort){
+ const map=new Map();
+ for(const row of rows){
+  const key=ov82StyleKey(row);
+  if(!map.has(key))map.set(key,{key,rows:[],total:0});
+  const g=map.get(key);g.rows.push(row);g.total+=Number(row.quantity)||0;
+ }
+ const groups=[...map.values()];
+ if(sort==='qty_asc'||sort==='qty_desc')groups.sort((a,b)=>(a.total-b.total)*(sort==='qty_asc'?1:-1));
+ return groups;
+}
+async function ov82ReadPage(filters,page,current){
+ // Only fetch the lightweight index for all matching options; hydrate the visible styles.
+ const index=await ovCollectInventory(filters,current,()=>{},'sample','id,style_code,name,quantity');
+ if(index===null||!current())return null;
+ const all=ov82GroupRows(index,filters.sort),count=all.length;
+ page=Math.max(0,Math.min(page,Math.ceil(count/OV82_PAGE)-1));
+ const groups=all.slice(page*OV82_PAGE,(page+1)*OV82_PAGE),selected=groups.flatMap(g=>g.rows),found=new Map();
+ for(let i=0;i<selected.length;i+=100){
+  const subset=selected.slice(i,i+100),ids=subset.map(r=>r.id),expected=new Map(subset.map(r=>[r.id,r]));
+  const {data,error}=await ovInventoryQuery('sample',filters).in('id',ids).range(0,99);
+  if(!current())return null;
+  if(error)throw Error(error.message||'상품 옵션 조회 실패');
+  if(!Array.isArray(data)||data.length!==subset.length)throw Error('조회 중 상품 옵션이 변경되었습니다. 다시 조회해주세요.');
+  for(const row of data){
+   const old=expected.get(row.id);
+   if(!old||found.has(row.id)||ov82StyleKey(row)!==ov82StyleKey(old)||Number(row.quantity)!==Number(old.quantity)||row.name!==old.name)throw Error('조회 중 상품 옵션이 변경되었습니다. 다시 조회해주세요.');
+   found.set(row.id,row);
+  }
+ }
+ for(const group of groups)group.rows=group.rows.map(r=>found.get(r.id));
+ return {groups,data:groups.flatMap(g=>g.rows),count,totalOptions:index.length,page};
+}
+const OV82_SIZES=['XXXS','XXS','XS','S','M','L','XL','XXL','XXXL','OS','FREE'];
+const ov82Compare=new Intl.Collator('ko-KR',{numeric:true,sensitivity:'base'});
+function ov82SizeRank(value){const n=OV82_SIZES.indexOf(String(value??'').trim().toUpperCase());return n<0?OV82_SIZES.length:n;}
+function ov82ColorKey(row){
+ const code=String(row.color_code??'').trim().toUpperCase();
+ const name=String(row.color??'').trim().toUpperCase();
+ // A conflicting color name never borrows another color's photographs.
+ return JSON.stringify([code,name]);
+}
+function ov82ColorOptions(rows){
+ const colors=new Map();
+ for(const row of rows){
+  const key=ov82ColorKey(row);
+  if(!colors.has(key))colors.set(key,{key,label:[row.color||row.color_code||'색상 미등록',row.color&&row.color_code&&row.color!==row.color_code?row.color_code:null].filter(Boolean).join(' · '),rows:[]});
+  colors.get(key).rows.push(row);
+ }
+ for(const color of colors.values())color.rows.sort((a,b)=>ov82SizeRank(a.size)-ov82SizeRank(b.size)||ov82Compare.compare(a.size??'',b.size??'')||ov82Compare.compare(String(a.id),String(b.id)));
+ return [...colors.values()].sort((a,b)=>ov82Compare.compare(a.label,b.label)||ov82Compare.compare(a.key,b.key));
+}
+function ov82Preferred(rows,available,size){
+ const same=size==null?[]:rows.filter(r=>String(r.size??'')===String(size));
+ const pool=same.length?same:rows;
+ return pool.find(r=>(available.get(r.id)||0)>0&&ov63CanPick(r))||pool.find(ov63CanPick)||pool[0];
+}
+function ov82SizeLabel(row,others){
+ const size=row.size||'사이즈 미등록',duplicates=others.filter(r=>String(r.size??'')===String(row.size??''));
+ if(duplicates.length<=1)return size;
+ const detail=[row.location,row.barcode||row.sku].filter(Boolean).join(' · ');
+ return size+' · '+(detail?detail+' · ':'')+(duplicates.findIndex(r=>r.id===row.id)+1)+'번';
+}
+function ov82StyleCard(group,availableMap,{refresh,current,ticket,includeZero,queuePhoto,styleSelection}){
+ const card=document.createElement('article');card.className='ov63-card ov82-card';card.dataset.ov82Style=group.key;
+ const rows=group.rows,colors=ov82ColorOptions(rows);
+ let available=availableMap;
+ let selected=rows.find(r=>r.id===styleSelection.get(group.key))||ov82Preferred(colors.flatMap(c=>c.rows),available);
+ let activeColor=colors.find(c=>c.key===ov82ColorKey(selected));
+ const el=(tag,cls,value)=>{const n=document.createElement(tag);n.className=cls;if(value!==undefined)n.textContent=value;return n;};
+ const media=el('div','ov63-media'),details=el('div','ov63-card-info');card.append(media,details);
+ const codeLine=el('div','ov63-code-line');details.append(codeLine);
+ const editable=admin();
+ function titleNode(cls){
+  const n=el(editable?'button':'span',cls+(editable?' product-name-edit':''));
+  if(editable){
+   n.type='button';n.title='선택한 색상·사이즈 상품 정보 수정';
+   n.onclick=()=>{if(current()&&admin()&&!document.querySelector('dialog[open]'))editItem('sample',selected,refresh);};
+  }
+  return n;
+ }
+ const code=titleNode('ov63-code'),season=el('span','ov63-season'),name=titleNode('ov63-name');codeLine.append(code,season);details.append(name);
+ const summary=el('p','ov82-summary');details.append(summary);
+ const optionFields=el('div','ov82-options');details.append(optionFields);
+ function selectField(label){
+  const wrapper=el('label','ov82-field'),text=el('span','',label),select=el('select','ov82-select');select.setAttribute('aria-label',label);wrapper.append(text,select);optionFields.append(wrapper);return select;
+ }
+ const colorSelect=selectField('색상'),sizeSelect=selectField('사이즈');
+ function opt(value,label){const n=el('option','',label);n.value=value;return n;}
+ for(const color of colors)colorSelect.append(opt(color.key,color.label));
+ const location=el('p','ov63-location');details.append(location);
+ const stock=el('div','ov63-stock'),a=el('div','inventory-available'),total=el('div',''),av=el('strong',''),tv=el('strong','');
+ a.append(el('span','','선택 옵션 대여 가능'),av);total.append(el('span','','선택 옵션 보유'),tv);stock.append(a,total);details.append(stock);
+ const controls=el('div','ov63-card-actions'),label=el('label','ov63-card-select'),pick=el('input','rental-pick'),selectText=el('span','');
+ pick.type='checkbox';label.append(pick,selectText);controls.append(label);card.append(controls);
+ if(typeof selected.style_code==='string'&&selected.style_code.trim()){
+  const options=el('button','ov-style-options-button','옵션 재고');options.type='button';options.setAttribute('aria-label',selected.style_code+' 전체 옵션 재고 보기');
+  options.onclick=()=>{if(current())void ovOpenStyleOptions(selected,ticket,refresh,includeZero());};controls.append(options);
+ }
+ const pickedSummary=el('p','ov82-picked');pickedSummary.setAttribute('aria-live','polite');controls.append(pickedSummary);
+ function sync(nextMap){
+  if(nextMap)available=nextMap;
+  pick.disabled=!ov63CanPick(selected);pick.checked=!pick.disabled&&cart.has(selected.id);
+  const n=rows.filter(r=>cart.has(r.id)&&ov63CanPick(r)).length;
+  card.classList.toggle('rental-selected',n>0);
+  selectText.textContent=pick.disabled?'품절':'대여 선택';
+  pickedSummary.hidden=!n;pickedSummary.textContent=n?'이 상품 '+n+'개 옵션 선택됨':'';
+  const value=ov63StockText(available.get(selected.id));av.textContent=value;
+  av.classList.toggle('ov63-unavailable',value==='0');av.classList.toggle('ov63-unknown',value==='조회 불가');
+  tv.textContent=String(selected.quantity??'—');
+  summary.textContent=colors.length+'색상 · '+rows.length+'옵션 · 보유 '+ovStyleBalance(rows,available).total+'개';
+ }
+ function showRow(initial=false){
+  styleSelection.set(group.key,selected.id);
+  code.textContent=selected.style_code||'품번 미등록';season.textContent=selected.season||'';name.textContent=selected.name||'상품명 미등록';
+  if(editable)for(const title of [code,name])title.setAttribute('aria-label',title.textContent+' '+[selected.color,selected.size].filter(Boolean).join(' ')+' 상품 정보 수정');
+  colorSelect.value=activeColor.key;sizeSelect.replaceChildren(...activeColor.rows.map(r=>opt(String(r.id),ov82SizeLabel(r,activeColor.rows))));sizeSelect.value=String(selected.id);
+  location.textContent=[selected.category,selected.location?'보관 '+selected.location:null].filter(Boolean).join(' · ');location.hidden=!location.textContent;
+  pick.setAttribute('aria-label',[selected.name,selected.color||selected.color_code,selected.size,'대여 선택'].filter(Boolean).join(' '));
+  media.replaceChildren();
+  const shown=selected;
+  if(initial)Promise.resolve().then(()=>{if(card.isConnected&&current()&&selected===shown)renderImageDrop(media,shown,refresh,queuePhoto);});
+  else renderImageDrop(media,shown,refresh);
+  sync();
+ }
+ colorSelect.onchange=()=>{
+  if(!current())return;
+  const next=colors.find(c=>c.key===colorSelect.value);if(!next)return;
+  activeColor=next;selected=ov82Preferred(next.rows,available,selected.size);showRow();
+ };
+ sizeSelect.onchange=()=>{
+  if(!current())return;
+  const next=activeColor.rows.find(r=>String(r.id)===sizeSelect.value);if(!next)return;
+  selected=next;showRow();
+ };
+ pick.onchange=()=>{
+  if(!current()||!ov63CanPick(selected)){sync();return;}
+  if(pick.checked){if(!cart.has(selected.id))cart.set(selected.id,{...selected,wanted:1});}
+  else cart.delete(selected.id);
+  sync();updateCartButton();
+ };
+ card.ov82Sync=sync;
+ showRow(true);return card;
+}
+
 // V67 — exact barcode/SKU/style lookup across inventory types; selection only, no rental mutation.
 const OV67_FIELDS=Object.freeze(['barcode','sku','style_code']);
 const OV67_LIMIT=100;
@@ -2595,6 +2743,7 @@ async function ov75OpenReport(type,ticket,original){
 async function inventoryPage(name,ticket){const type=name==='샘플 관리'?'sample':'prop';const c=$('#content');let photoRevision=-1,photoRefreshBusy=false,page=0,seq=0,lastRows=null,pageRows=null,locationFilter=null,viewMode=ov63ReadView(type,profile.id); c.innerHTML=`<div class="panel inventory-panel"><div class="inventory-controls">${ov65SeasonTabs()}<div class="toolbar inventory-search"><input id="search" placeholder="상품명 / 품번 / SKU / 바코드 / 보관 위치 검색"><button type="button" id="ov67CodeSearch" class="ov67-open">코드 빠른 검색</button><select id="imageFilter" title="직접 저장한 이미지 기준 (자동 연결 사진 제외)" class="ov59-image-filter" aria-label="이미지 상태"><option value="">전체 이미지 상태</option><option value="none">이미지 미등록</option><option value="drawing_only">도식화만 등록</option><option value="drawing">도식화 보유</option><option value="product">제품컷 보유</option><option value="model">모델컷 보유</option><option value="official">공식몰 미분류 컷 보유</option></select>${admin()?'<button class="primary" id="add">+ 신규 등록</button>':''}</div><div class="toolbar filters"><select id="categoryFilter" aria-label="상품 카테고리"><option value="">전체 카테고리</option><option>아우터</option><option>상의</option><option>하의</option><option>잡화</option><option value="__empty">미분류</option></select>${type==='sample'?'<select id="subtypeFilter" class="subtype-filter" aria-label="상세 복종"><option value="">전체 복종</option></select><label class="stock-inclusion"><input id="includeSoldOut" type="checkbox">품절 상품 포함</label>':''}<label>발매일자 <input id="releaseFilter" type="date" aria-label="발매일자 검색"></label>${type==='prop'?'<select id="stockFilter" aria-label="총 보유 수량"><option value="yes" selected>총 보유 있음</option><option value="">전체 보유 수량 (0개 포함)</option><option value="no">총 보유 없음</option></select>':''}<div class="ov68-filter"><button type="button" id="ov68LocationFilter" aria-label="보관 위치 필터">전체 보관 위치 ▾</button><button type="button" id="ov68ClearLocation" aria-label="보관 위치 필터 해제" title="보관 위치 필터 해제" hidden>×</button></div><button id="cartButton" class="primary">대여하기</button><button id="ov64SelectionButton" class="ov64-selection-button" type="button">선택 목록 (0)</button>${admin()&&type==='sample'?'<button id="bulkImageButton" class="primary">도식화 일괄 등록</button><button id="bulkPhotoButton" class="ov61-open-button" type="button">제품·모델컷 일괄 등록</button><button id="shopImageButton" class="inventory-control-button" type="button" title="공식몰 상품 사진 자동 연동 상태">공식몰 자동 연동</button><button id="imageWorklistButton" class="ov60-open-button" type="button">이미지 작업 현황</button>':''}${bulkManager()&&type==='sample'?'<button id="bulkInventoryButton" class="primary">엑셀 재고 관리</button>':''}${bulkManager()?'<button id="ov69AuditButton" class="ov69-open" type="button">재고 실사</button>':''}${admin()?'<button id="ov73QualityButton" class="ov73-open" type="button">상품 정보 점검</button><button id="ov74LabelsButton" class="ov74-open" type="button">바코드 라벨 출력</button>':''}</div><div class="inventory-list-tools"><div class="inventory-list-actions"><div class="ov63-view-toggle" role="group" aria-label="상품 목록 보기 방식"><button type="button" id="ov63Table" aria-pressed="false" title="표 보기">표 보기</button><button type="button" id="ov63Gallery" aria-pressed="false" title="갤러리 보기">갤러리 보기</button></div><label class="ov64-page-select"><input type="checkbox" id="ov64SelectPage" disabled><span id="ov64PageSelection">이 페이지 전체 선택</span></label><button id="clearInventoryFilters" type="button" class="inventory-control-button">필터 초기화</button><label class="inventory-sort-label"><span>정렬</span><select id="inventorySort" aria-label="상품 정렬"><option value="name_asc">상품명 가나다순</option><option value="name_desc">상품명 역순</option><option value="code_asc">품번 오름차순</option><option value="code_desc">품번 내림차순</option><option value="qty_desc">보유 수량 많은순</option><option value="qty_asc">보유 수량 적은순</option></select></label>${bulkManager()&&type==='sample'?'<button id="exportFilteredInventory" type="button" title="현재 검색·필터에 해당하는 모든 페이지의 상품을 엑셀로 저장">검색 결과 엑셀 다운로드</button><span id="exportInventoryStatus" role="status" aria-live="polite"></span>':''}</div><div class="inventory-pager"><span id="page" role="status"></span><button id="prev" type="button" aria-label="이전 페이지">이전</button><button id="next" type="button" aria-label="다음 페이지">다음</button></div></div></div><div id="rows" class="inventory-list" tabindex="0" role="region" aria-label="상품 목록"></div></div>`;const rows=c.querySelector('#rows'),panel=c.querySelector('.inventory-panel'),controls=c.querySelector('.inventory-controls');
 if(type==='sample'){const info=document.createElement('div');info.className='ov79-feed-status';info.setAttribute('data-ov79-status','');controls.append(info);ov79UpdateStatus();void ov79Sync();}
 const tableView=c.querySelector('#ov63Table'),galleryView=c.querySelector('#ov63Gallery');
+const styleSelection=new Map();let lastGroupedRefresh=0;
 const viewCurrent=()=>ticket===epoch&&panel.isConnected&&profile?.is_active===true;
 const locationButton=c.querySelector('#ov68LocationFilter'),locationClear=c.querySelector('#ov68ClearLocation');
 function syncLocation(){
@@ -2610,14 +2759,15 @@ function syncPageSelection(){
  if(!viewCurrent())return;
  const eligible=ov64PageEligible(pageRows),selected=eligible.filter(r=>cart.has(r.id)).length;
  selectPage.disabled=!eligible.length;selectPage.checked=eligible.length>0&&selected===eligible.length;selectPage.indeterminate=selected>0&&selected<eligible.length;
- pageSelection.textContent='이 페이지 전체 선택'+(eligible.length?' ('+selected+'/'+eligible.length+')':'');
+ pageSelection.textContent=(type==='sample'&&viewMode==='gallery'?'이 페이지 옵션 전체 선택':'이 페이지 전체 선택')+(eligible.length?' ('+selected+'/'+eligible.length+')':'');
+ if(pageRows)for(const node of rows.querySelectorAll('[data-ov82-style]'))node.ov82Sync?.();
  const byId=new Map((pageRows||[]).map(r=>[String(r.id),r]));
  for(const node of rows.querySelectorAll('[data-ov63-option]')){const row=byId.get(node.dataset.ov63Option),pick=node.querySelector('.rental-pick');if(row&&pick){pick.disabled=!ov63CanPick(row);pick.checked=!pick.disabled&&cart.has(row.id);node.classList.toggle('rental-selected',pick.checked);}}
 }
 inventoryPageCartSync=syncPageSelection;
 selectPage.onchange=()=>{if(!viewCurrent()||!pageRows)return;ov64SetPageSelection(pageRows,selectPage.checked,cart);updateCartButton();};
 function setViewUI(){tableView.setAttribute('aria-pressed',String(viewMode==='table'));galleryView.setAttribute('aria-pressed',String(viewMode==='gallery'));rows.classList.toggle('ov63-gallery-list',viewMode==='gallery');rows.setAttribute('aria-label',viewMode==='gallery'?'상품 갤러리':'상품 목록');}
-function switchView(mode){if(!viewCurrent()||viewMode===mode)return;viewMode=ov63ViewMode(mode);ov63SaveView(type,profile.id,viewMode);lastRows=null;inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;rows.textContent='조회 중…';setViewUI();rewindList();return refresh();}
+function switchView(mode){if(!viewCurrent()||viewMode===mode)return;viewMode=ov63ViewMode(mode);page=0;ov63SaveView(type,profile.id,viewMode);lastRows=null;inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;rows.textContent='조회 중…';setViewUI();rewindList();return refresh();}
 tableView.onclick=()=>switchView('table');galleryView.onclick=()=>switchView('gallery');setViewUI();
 const sizeControls=()=>{if(panel.isConnected)panel.style.setProperty('--inventory-controls-height',Math.ceil(controls.getBoundingClientRect().height)+'px')};
 sizeControls();if(typeof ResizeObserver!=='undefined'){inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=new ResizeObserver(sizeControls);inventoryLayoutObserver.observe(controls)}
@@ -2640,20 +2790,44 @@ function readFilters(){return {
  cat:categorySelect.value,date:c.querySelector('#releaseFilter').value,subtype:subtypeSelect?.value||'',sort:c.querySelector('#inventorySort').value,location:locationFilter
 }}
 async function refresh(){
- const n=++seq,mode=viewMode;pageRows=null;syncPageSelection();
- const {data,error,count}=await ovInventoryQuery(type,readFilters()).range(page*50,page*50+49);
- if(ticket!==epoch||n!==seq)return;
- if(error){inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;lastRows=null;rows.textContent=error.message;return;}
- if(page>0&&!data.length&&Number.isInteger(count)){page=Math.max(0,Math.ceil(count/50)-1);return refresh();}
- let availability;
- try{availability=data.length?await rpc('get_today_inventory_availability',{p_inventory_ids:data.map(r=>r.id)}):[];}
- catch(e){if(ticket===epoch&&n===seq){inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;lastRows=null;rows.textContent='가용 수량 조회 오류: '+e.message;}return;}
- if(ticket!==epoch||n!==seq)return;
- const availableMap=new Map(availability.map(a=>[a.inventory_id,a.available_quantity]));pageRows=data;
- photoRevision=ov79State.revision;const signature=JSON.stringify([mode,data,type==='sample'?photoRevision:0]),existing=[...rows.querySelectorAll('[data-ov63-option]')];
- const updatePage=()=>{updateCartButton();c.querySelector('#page').textContent=`${page+1} / ${Math.max(1,Math.ceil(count/50))} · ${count}건`;c.querySelector('#prev').disabled=page===0;c.querySelector('#next').disabled=(page+1)*50>=count;};
- if(signature===lastRows&&data.length&&existing.length===data.length&&existing.every((el,i)=>el.dataset.ov63Option===String(data[i].id))){
-  existing.forEach((el,i)=>ov63UpdateOption(el,data[i],availableMap.get(data[i].id)));updatePage();return;
+ const n=++seq,mode=viewMode,grouped=type==='sample'&&mode==='gallery',requestCurrent=()=>viewCurrent()&&n===seq;
+ pageRows=null;syncPageSelection();
+ let data,count,totalOptions,groups,availableMap;
+ try{
+  if(grouped){
+   lastGroupedRefresh=Date.now();
+   const result=await ov82ReadPage(readFilters(),page,requestCurrent);
+   if(!result||!requestCurrent())return;
+   ({data,count,totalOptions,groups,page}=result);
+   const availability=await ovStyleAvailability(data,requestCurrent);
+   if(!availability||!requestCurrent())return;
+   availableMap=availability.result;
+  }else{
+   const result=await ovInventoryQuery(type,readFilters()).range(page*50,page*50+49);
+   if(!requestCurrent())return;
+   if(result.error)throw Error(result.error.message);
+   ({data,count}=result);
+   if(page>0&&!data.length&&Number.isInteger(count)){page=Math.max(0,Math.ceil(count/50)-1);return refresh();}
+   const availability=data.length?await rpc('get_today_inventory_availability',{p_inventory_ids:data.map(r=>r.id)}):[];
+   if(!requestCurrent())return;
+   availableMap=new Map(availability.map(a=>[a.inventory_id,a.available_quantity]));
+  }
+ }catch(e){if(requestCurrent()){inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;lastRows=null;rows.textContent='상품 조회 오류: '+(e.message||String(e));}return;}
+ if(!requestCurrent())return;
+ // Preserve existing zero-stock selection rules at the option level.
+ if(grouped)for(const r of data)if(!ov63CanPick(r))cart.delete(r.id);
+ pageRows=data;
+ photoRevision=ov79State.revision;
+ const signature=JSON.stringify([mode,data,type==='sample'?photoRevision:0]);
+ const existing=[...rows.querySelectorAll(grouped?'[data-ov82-style]':'[data-ov63-option]')],pageSize=grouped?OV82_PAGE:50;
+ const updatePage=()=>{updateCartButton();c.querySelector('#page').textContent=`${page+1} / ${Math.max(1,Math.ceil(count/pageSize))} · ${grouped?count+'개 상품 · '+totalOptions+'개 옵션':count+'건'}`;c.querySelector('#prev').disabled=page===0;c.querySelector('#next').disabled=(page+1)*pageSize>=count;};
+ if(signature===lastRows&&data.length){
+  if(grouped&&existing.length===groups.length&&existing.every((el,i)=>el.dataset.ov82Style===groups[i].key)){
+   existing.forEach(el=>el.ov82Sync(availableMap));updatePage();return;
+  }
+  if(!grouped&&existing.length===data.length&&existing.every((el,i)=>el.dataset.ov63Option===String(data[i].id))){
+   existing.forEach((el,i)=>ov63UpdateOption(el,data[i],availableMap.get(data[i].id)));updatePage();return;
+  }
  }
  inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;lastRows=signature;
  if(!data.length){rows.innerHTML='<p class="inventory-empty">조건에 해당하는 상품이 없습니다.</p>';updatePage();return;}
@@ -2662,7 +2836,9 @@ async function refresh(){
   // The observer is tied to the rendered grid, not the refresh counter: stock-only polling must not cancel pending photos.
   const current=()=>viewCurrent()&&viewMode==='gallery'&&grid.isConnected;
   const loader=ov63PhotoLoader(current);inventoryPhotoObserver=loader;
-  for(const r of data)grid.append(ov63Card(r,type,availableMap.get(r.id),{refresh,current,ticket,includeZero:()=>!!c.querySelector('#includeSoldOut')?.checked,queuePhoto:(el,paint)=>loader.queue(el,paint)}));
+  const options={refresh,current,ticket,includeZero:()=>!!c.querySelector('#includeSoldOut')?.checked,queuePhoto:(el,paint)=>loader.queue(el,paint),styleSelection};
+  if(grouped)for(const group of groups)grid.append(ov82StyleCard(group,availableMap,options));
+  else for(const r of data)grid.append(ov63Card(r,type,availableMap.get(r.id),options));
  }else{
   rows.innerHTML='<table class="inventory-table"><thead><tr><th class="rental-select-cell" scope="col">대여</th><th>이미지</th>'+fields.filter(f=>f[0]!=='notes').map(f=>`<th>${f[1]}</th>`).join('')+'<th>현재 대여 가능</th><th>총 보유 수량</th></tr></thead><tbody></tbody></table>';
   const body=rows.querySelector('tbody');
@@ -2697,7 +2873,7 @@ if(exportButton)exportButton.onclick=async()=>{
  }catch(e){if(current()){exportStatus.dataset.error='true';exportStatus.textContent='다운로드 오류: '+(e.message||String(e));}}
  finally{if(current())exportButton.disabled=false;}
 };
-if(admin())c.querySelector('#add').onclick=()=>editItem(type,null,refresh);for(const id of [type==='sample'?'includeSoldOut':'stockFilter','releaseFilter'])c.querySelector('#'+id).onchange=()=>changePage(0);categorySelect.onchange=()=>{syncSubtype();return changePage(0)};if(subtypeSelect)subtypeSelect.onchange=()=>{const code=subtypeSelect.value;if(Object.hasOwn(OV_STYLE_TYPES,code)&&!categorySelect.value){categorySelect.value=OV_STYLE_TYPES[code][0];syncSubtype()}return changePage(0)};c.querySelector('#cartButton').onclick=()=>openCart(refresh);c.querySelector('#ov64SelectionButton').onclick=()=>ov64OpenPicks(refresh);c.querySelector('#ov67CodeSearch').onclick=()=>ov67OpenCodeSearch(refresh);if(c.querySelector('#bulkImageButton'))c.querySelector('#bulkImageButton').onclick=()=>openBulkImages(refresh);if(c.querySelector('#shopImageButton'))c.querySelector('#shopImageButton').onclick=()=>ov79OpenSync(refresh);if(c.querySelector('#bulkInventoryButton'))c.querySelector('#bulkInventoryButton').onclick=()=>openBulkInventory(refresh,ticket);if(c.querySelector('#ov69AuditButton'))c.querySelector('#ov69AuditButton').onclick=()=>ov69OpenAudit(type,ticket,readFilters());if(c.querySelector('#ov73QualityButton'))c.querySelector('#ov73QualityButton').onclick=()=>void ov73OpenQuality(type,ticket,refresh);if(c.querySelector('#ov74LabelsButton'))c.querySelector('#ov74LabelsButton').onclick=()=>void ov74OpenLabels(type,ticket);if(c.querySelector('#bulkPhotoButton'))c.querySelector('#bulkPhotoButton').onclick=()=>ov61OpenBulkPhoto(refresh);if(c.querySelector('#imageWorklistButton'))c.querySelector('#imageWorklistButton').onclick=()=>ov60OpenWorklist(refresh);updateCartButton();await refresh();if(ticket===epoch){autoRefresh=()=>{if(!imageUploadBusy&&Date.now()>imageDragUntil)return refresh()};
+if(admin())c.querySelector('#add').onclick=()=>editItem(type,null,refresh);for(const id of [type==='sample'?'includeSoldOut':'stockFilter','releaseFilter'])c.querySelector('#'+id).onchange=()=>changePage(0);categorySelect.onchange=()=>{syncSubtype();return changePage(0)};if(subtypeSelect)subtypeSelect.onchange=()=>{const code=subtypeSelect.value;if(Object.hasOwn(OV_STYLE_TYPES,code)&&!categorySelect.value){categorySelect.value=OV_STYLE_TYPES[code][0];syncSubtype()}return changePage(0)};c.querySelector('#cartButton').onclick=()=>openCart(refresh);c.querySelector('#ov64SelectionButton').onclick=()=>ov64OpenPicks(refresh);c.querySelector('#ov67CodeSearch').onclick=()=>ov67OpenCodeSearch(refresh);if(c.querySelector('#bulkImageButton'))c.querySelector('#bulkImageButton').onclick=()=>openBulkImages(refresh);if(c.querySelector('#shopImageButton'))c.querySelector('#shopImageButton').onclick=()=>ov79OpenSync(refresh);if(c.querySelector('#bulkInventoryButton'))c.querySelector('#bulkInventoryButton').onclick=()=>openBulkInventory(refresh,ticket);if(c.querySelector('#ov69AuditButton'))c.querySelector('#ov69AuditButton').onclick=()=>ov69OpenAudit(type,ticket,readFilters());if(c.querySelector('#ov73QualityButton'))c.querySelector('#ov73QualityButton').onclick=()=>void ov73OpenQuality(type,ticket,refresh);if(c.querySelector('#ov74LabelsButton'))c.querySelector('#ov74LabelsButton').onclick=()=>void ov74OpenLabels(type,ticket);if(c.querySelector('#bulkPhotoButton'))c.querySelector('#bulkPhotoButton').onclick=()=>ov61OpenBulkPhoto(refresh);if(c.querySelector('#imageWorklistButton'))c.querySelector('#imageWorklistButton').onclick=()=>ov60OpenWorklist(refresh);updateCartButton();await refresh();if(ticket===epoch){autoRefresh=()=>{if(!imageUploadBusy&&Date.now()>imageDragUntil&&(!(type==='sample'&&viewMode==='gallery')||Date.now()-lastGroupedRefresh>=30000))return refresh()};
  if(type==='sample')ov79RefreshInventory=async()=>{if(!viewCurrent()||photoRevision===ov79State.revision||photoRefreshBusy||imageUploadBusy||Date.now()<imageDragUntil||document.hidden||document.querySelector('dialog[open]')||document.activeElement?.matches('#content input:not([type=checkbox]), #content select, #content textarea'))return;photoRefreshBusy=true;try{await refresh()}finally{photoRefreshBusy=false;}};
 }}
 // V81 — show the current product photographs separately from the editable schematic.
