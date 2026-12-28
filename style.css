@@ -1960,3 +1960,57 @@ body>main[data-ov79-page="dashboard"] .ov56-due-panel table th{background:rgba(2
 @media print{
  body>main[data-ov79-page="dashboard"],body>main[data-ov79-page="dashboard"] #content :is(.panel,.card){background:#fff!important}
 }
+
+/* V80 — read-only official-store matching report. */
+dialog.ov80-sync-dialog{width:min(1180px,calc(100vw - 32px));max-height:92dvh}
+.ov80-sync-body{align-content:start}
+.ov80-overview-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.ov80-overview-head h3{margin:0 0 5px}
+.ov80-overview-head p{margin:4px 0 0}
+.ov80-overview-head .ov58-import-tools{margin:0}
+.ov80-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:16px 0 8px}
+.ov80-metrics>div{min-width:0;border:1px solid #e2e7ef;border-radius:6px;background:#f7f9fc;padding:12px;display:flex;flex-direction:column;gap:6px}
+.ov80-metrics span{font-size:12px;color:#536275;font-weight:650;overflow-wrap:anywhere}
+.ov80-metrics strong{font-size:25px;line-height:1.15;font-variant-numeric:tabular-nums;color:#1c293a}
+.ov80-metrics>div:nth-child(2) strong,.ov80-metrics>div:nth-child(3) strong{color:#2455d9}
+.ov80-metrics>div:nth-child(4) strong{color:#986320}
+.ov80-sync-body .ov80-help{font-size:12px;color:#657386;line-height:1.5;margin:9px 0 0}
+.ov80-report-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ov80-tabs{display:inline-flex;border:1px solid #dce2eb;border-radius:5px;overflow:hidden;background:#f4f6f9}
+.ov80-tabs button{border:0;border-radius:0;background:transparent;color:#536275;padding:9px 14px;font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer}
+.ov80-tabs button[aria-pressed=true]{color:white;background:#2455d9}
+.ov80-report-filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.ov80-report-filter input,.ov80-report-filter select{min-width:0;min-height:36px;border:1px solid #d7dce5;border-radius:5px;background:#fff;color:#202a39;padding:7px 10px;font-size:13px}
+.ov80-report-filter input{flex:1 1 200px}
+.ov80-report-filter select{flex:0 1 150px}
+.ov80-report-filter span{font-size:12px;color:#536275;white-space:nowrap}
+.ov80-table-wrap{border:1px solid #e3e7ee;border-radius:5px;overflow:auto;max-height:42dvh}
+.ov80-table-wrap table{border-collapse:collapse;width:100%;min-width:720px;table-layout:fixed;font-size:12px}
+.ov80-table-wrap th{position:sticky;top:0;z-index:1;text-align:left;padding:10px;background:#f1f4f8;color:#536275;border-bottom:1px solid #dce3ec;white-space:nowrap;font-weight:650}
+.ov80-table-wrap th:nth-child(1){width:34%}.ov80-table-wrap th:nth-child(2){width:18%}.ov80-table-wrap th:nth-child(3),.ov80-table-wrap th:nth-child(4){width:11%;text-align:center}.ov80-table-wrap th:nth-child(5){width:26%}
+.ov80-table-wrap td{padding:10px;vertical-align:middle;border-bottom:1px solid #edf0f4;white-space:normal;overflow-wrap:anywhere}
+.ov80-table-wrap tr:last-child td{border-bottom:0}
+.ov80-product{display:flex;align-items:center;gap:9px;min-width:0}
+.ov80-product img{width:44px;height:55px;flex:none;object-fit:contain;background:#f6f7fa;border:1px solid #e9edf2;border-radius:4px}
+.ov80-product strong,.ov80-product small,.ov80-product a{display:block;overflow-wrap:anywhere}
+.ov80-product strong{font-weight:650;font-size:12px;line-height:1.4;color:#202a39}
+.ov80-product small,.ov80-product a{margin-top:3px;font-size:11px;color:#697586}
+.ov80-product a{color:#2455d9;text-decoration:none}
+.ov80-number{text-align:center;font-variant-numeric:tabular-nums}
+.ov80-status-pill{display:inline-block;border-radius:4px;padding:3px 7px;background:#edf1f6;color:#536275;font-size:11px;font-weight:700;white-space:nowrap}
+.ov80-status-pill[data-status="matched"]{background:#e9f0ff;color:#244fbd}
+.ov80-status-pill[data-status="ambiguous"]{background:#fff1d9;color:#8d5a14}
+.ov80-reason{display:block;margin-top:5px;font-size:11px;color:#657386;line-height:1.4}
+.ov80-table-wrap .ov80-empty{padding:24px;text-align:center;color:#687486}
+.ov80-pagination{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:10px;font-size:12px;color:#536275}
+.ov80-sync-dialog button:disabled{opacity:.5;cursor:not-allowed}
+.ov80-sync-dialog :is(button,input,select,a):focus-visible{outline:2px solid #2455d9;outline-offset:2px}
+@media(max-width:720px){
+ dialog.ov80-sync-dialog{width:calc(100vw - 14px);max-height:94dvh}
+ .ov80-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .ov80-metrics>div{padding:9px}
+ .ov80-metrics strong{font-size:21px}
+ .ov80-report-filter input{flex-basis:100%}
+ .ov80-report-filter select{flex:1 1 110px}
+ .ov80-table-wrap{max-height:38dvh}
+}

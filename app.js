@@ -6,21 +6,47 @@ async function logout(){if(!db)return;const {error}=await db.auth.signOut();if(e
 const OV79_FEED='https://raw.githubusercontent.com/choijisung-star/ov-sample-management/ov-shop-feed/shop-catalog.json';
 const OV79_INTERVAL=300000;
 let ov79RefreshInventory=null;
-let ov79State={user:null,generation:0,checked:0,feedDate:null,map:new Map(),revision:0,busy:null,error:'',count:0,ambiguous:0,unmatched:0};
-function ov79Reset(){ov79RefreshInventory=null;ov79State={user:null,generation:ov79State.generation+1,checked:0,feedDate:null,map:new Map(),revision:ov79State.revision+1,busy:null,error:'',count:0,ambiguous:0,unmatched:0};}
+let ov79State={user:null,generation:0,checked:0,feedDate:null,map:new Map(),revision:0,busy:null,error:'',count:0,ambiguous:0,unmatched:0,report:null};
+function ov79Reset(){ov79RefreshInventory=null;ov79State={user:null,generation:ov79State.generation+1,checked:0,feedDate:null,map:new Map(),revision:ov79State.revision+1,busy:null,error:'',count:0,ambiguous:0,unmatched:0,report:null};}
 function ov79Identity(r){return JSON.stringify([ov58Norm(r.name),ov58Norm(r.color),ov58Norm(r.style_code),ov58Norm(r.color_code)]);}
 function ov79Build(rows,products){
  const byKey=new Map(),catalog=ov58CollectShopCatalog(products),groups=new Map(),map=new Map();
- for(const p of catalog){const i=ov58ShopIdentity(p.title),k=JSON.stringify([i.name,i.color]);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(p);}
- for(const r of rows){if(r.item_type!=='sample'||!r.id)continue;const c=ov58Norm(r.color),p=ov58ShopIdentity(r.name),n=p&&p.color===c?p.name:ov58Norm(r.name),k=JSON.stringify([n,c]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
+ const storeNames=new Set(),inventoryNames=new Set(),report={store:[],inventory:[],sampleTotal:0};
+ for(const p of catalog){const i=ov58ShopIdentity(p.title),k=JSON.stringify([i.name,i.color]);storeNames.add(i.name);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(p);}
+ for(const r of rows){if(r.item_type!=='sample'||!r.id)continue;const c=ov58Norm(r.color),p=ov58ShopIdentity(r.name),n=p&&p.color===c?p.name:ov58Norm(r.name),k=JSON.stringify([n,c]);inventoryNames.add(n);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);report.sampleTotal++;}
+ const decisions=new Map();
  let ambiguous=0,unmatched=0;
  for(const [key,list] of byKey){
-  const rs=groups.get(key)||[], styles=new Set(rs.map(r=>ov58Norm(r.style_code)));
-  if(list.length!==1||styles.size>1||styles.has('')||rs.some(r=>!ov58Norm(r.color))){ambiguous++;continue;}
-  if(!rs.length){unmatched++;continue;}
-  for(const r of rs)map.set(String(r.id),{identity:ov79Identity(r),product:list[0]});
+  const rs=groups.get(key)||[],styles=new Set(rs.map(r=>ov58Norm(r.style_code)));
+  let status='matched',reason='';
+  if(list.length!==1){status='ambiguous';reason='동일 상품명·색상의 공식몰 상품이 여러 개';}
+  else if(styles.size>1){status='ambiguous';reason='동일 상품명·색상이 여러 품번에 존재';}
+  else if(styles.has('')||rs.some(r=>!ov58Norm(r.color))){status='ambiguous';reason='샘플 품번 또는 색상 확인 필요';}
+  else if(!rs.length){status='unmatched';reason=inventoryNames.has(JSON.parse(key)[0])?'상품명 일치 · 색상 불일치':'일치하는 샘플 상품명 없음';}
+  if(status==='ambiguous')ambiguous++;
+  else if(status==='unmatched')unmatched++;
+  else for(const r of rs)map.set(String(r.id),{identity:ov79Identity(r),product:list[0]});
+  decisions.set(key,{status,reason});
+  for(const p of list){const identity=ov58ShopIdentity(p.title);report.store.push({status,reason,name:p.title,color:identity.color,styles:ov80Distinct(rs.map(r=>r.style_code)),options:rs.length,photoCount:p.urls.length,storeIds:[p.id],image:p.urls[0]});}
  }
- return {map,count:catalog.length,ambiguous,unmatched};
+ for(const [key,rs] of groups){
+  const [name,color]=JSON.parse(key),list=byKey.get(key)||[];
+  const outcome=decisions.get(key)||{status:'unmatched',reason:!name||!color?'상품명 또는 색상 확인 필요':storeNames.has(name)?'공식몰 상품명 일치 · 색상 불일치':'현재 공식몰 목록에 일치하는 상품명 없음'};
+  report.inventory.push({...outcome,name:ov80Distinct(rs.map(r=>r.name)).join(' / ')||'상품명 없음',color:ov80Distinct(rs.map(r=>r.color)).join(' / ')||'색상 없음',styles:ov80Distinct(rs.map(r=>r.style_code)),options:rs.length,photoCount:list.length===1?list[0].urls.length:null,storeIds:list.map(p=>p.id),image:outcome.status==='matched'?list[0]?.urls[0]:null});
+ }
+ const sort=(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true})||a.color.localeCompare(b.color,'ko',{numeric:true});
+ report.store.sort(sort);report.inventory.sort(sort);
+ return {map,count:catalog.length,ambiguous,unmatched,report};
+}
+function ov80Distinct(values){return [...new Set(values.map(v=>String(v??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));}
+const OV80_STATUS={matched:'연결 일치',ambiguous:'식별 보류',unmatched:'미연결'};
+function ov80Scope(items,mode,term){
+ const words=ov58Norm(term).split(/\s+/).filter(Boolean);
+ return items.filter(r=>(!mode||r.status===mode)&&words.every(w=>ov58Norm([r.name,r.color,...r.styles,...r.storeIds,r.reason].join(' ')).includes(w)));
+}
+function ov80WorkbookRows(items,side,checkedAt){
+ const title=side==='store'?'공식몰 상품명':'샘플 상품명';
+ return [[title,'색상','샘플 품번','샘플 옵션 수','공식몰 상품 번호','공식몰 사진 수','연결 상태','사유','공식몰 확인 시각'],...items.map(r=>[r.name,r.color,r.styles.join(' / '),r.options,r.storeIds.join(' / '),r.photoCount??'',OV80_STATUS[r.status],r.reason,checkedAt])];
 }
 function ov79AutoEntries(row){
  if(!profile?.is_active||ov79State.user!==profile.id||row?.item_type!=='sample')return [];
@@ -75,16 +101,53 @@ async function ov79Sync(force=false){
  ov79UpdateStatus();return s.busy;
 }
 function ov79OpenSync(refresh){
- if(!profile?.is_active||document.querySelector('dialog[open]'))return;
- const d=document.createElement('dialog');d.className='ov58-import-dialog';
- d.innerHTML='<div class="ov-detail-header"><div><h2>공식몰 이미지 자동 연동</h2><p>공식몰의 상품 사진만 연결합니다.</p></div><button class="ov-detail-x" type="button" aria-label="닫기">×</button></div><div class="ov58-import-body"><section><h3 data-ov79-status></h3><div class="ov79-sync-stats"></div><p class="ov78-import-note">공식몰 상품명과 색상 정확히 일치 · 같은 품번의 모든 사이즈 적용 · 애매한 상품은 제외</p><p>GitHub 자동 작업은 30분 간격으로 실행되며, 시스템은 5분 간격으로 최신 목록을 확인합니다. 기존 도식화와 직접 등록한 사진은 유지됩니다.</p><div class="ov58-import-tools"><button type="button" class="editor-secondary" data-check>최신 목록 확인</button><a target="_blank" rel="noopener noreferrer" href="https://github.com/choijisung-star/ov-sample-management/actions">자동 작업 실행 상태 ↗</a></div></section><section><h3>수동 연결 (예외 상품)</h3><p>자동으로 찾지 못한 상품은 기존 이미지 관리 기능으로 직접 등록할 수 있습니다.</p><button type="button" class="editor-secondary" data-manual>수동 사진 연결</button></section></div><div class="ov-detail-footer"><div class="ov-detail-actions"><button type="button" class="editor-secondary" data-close>닫기</button></div></div>';
+ if(!profile?.is_active||!admin()||document.querySelector('dialog[open]'))return;
+ const user=profile.id,d=document.createElement('dialog');d.className='ov58-import-dialog ov80-sync-dialog';d.setAttribute('aria-labelledby','ov80-sync-title');
+ d.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov80-sync-title">공식몰 이미지 자동 연동</h2><p>공식몰 상품과 샘플 옵션 연결 현황</p></div><button class="ov-detail-x" type="button" aria-label="닫기">×</button></div>
+ <div class="ov58-import-body ov80-sync-body"><section class="ov80-overview">
+ <div class="ov80-overview-head"><div><h3 data-ov79-status></h3><p data-sync-time role="status"></p></div><div class="ov58-import-tools"><button type="button" class="editor-secondary" data-check>최신 목록 확인</button><a target="_blank" rel="noopener noreferrer" href="https://github.com/choijisung-star/ov-sample-management/actions">자동 작업 실행 상태 ↗</a></div></div>
+ <div class="ov80-metrics"><div><span>공식몰 상품</span><strong data-metric="store">—</strong></div><div><span>연결된 공식몰 상품</span><strong data-metric="matched">—</strong></div><div><span>연결된 샘플 옵션</span><strong data-metric="options">—</strong></div><div><span>식별 보류 (공식몰)</span><strong data-metric="ambiguous">—</strong></div><div><span>미연결 (공식몰)</span><strong data-metric="unmatched">—</strong></div></div>
+ <p class="ov80-help" data-summary></p></section>
+ <section class="ov80-report"><div class="ov80-report-head"><div class="ov80-tabs" role="group" aria-label="조회 기준"><button type="button" data-side="store" aria-pressed="true">공식몰 기준</button><button type="button" data-side="inventory" aria-pressed="false">샘플 기준</button></div>
+ <button type="button" class="editor-secondary" data-export disabled>엑셀 다운로드</button></div>
+ <div class="ov80-report-filter"><input type="search" data-search aria-label="상품 검색" placeholder="상품명 / 품번 / 색상 검색"><select data-filter aria-label="연결 상태"><option value="">전체 상태</option><option value="matched">연결 일치</option><option value="ambiguous">식별 보류</option><option value="unmatched">미연결</option></select><span data-result role="status"></span></div>
+ <div class="ov80-table-wrap" tabindex="0" role="region" aria-label="공식몰 연결 목록"><table><thead><tr><th>상품</th><th>샘플 품번</th><th>샘플 옵션</th><th>공식몰 사진</th><th>상태 / 사유</th></tr></thead><tbody data-rows></tbody></table></div>
+ <div class="ov80-pagination"><button type="button" class="editor-secondary" data-prev disabled>이전</button><span data-page></span><button type="button" class="editor-secondary" data-next disabled>다음</button></div>
+ <p class="ov80-help">상품명·색상이 정확히 일치하는 경우만 연결합니다. 샘플 기준 목록은 상품명·색상 기준으로 묶으며, 미연결은 미발매 또는 미입점 상품일 수도 있습니다.</p></section>
+ <section><div class="ov80-overview-head"><div><h3>수동 연결</h3><p>자동으로 연결할 수 없는 상품은 직접 등록할 수 있습니다.</p></div><button type="button" class="editor-secondary" data-manual>수동 사진 연결</button></div></section></div>
+ <div class="ov-detail-footer"><div class="ov-detail-actions"><button type="button" class="editor-secondary" data-close>닫기</button></div></div>`;
  document.body.append(d);d.showModal();
- const render=()=>{if(!d.isConnected)return;ov79UpdateStatus();const s=ov79State;d.querySelector('.ov79-sync-stats').textContent=(s.feedDate?'마지막 공식몰 확인: '+new Date(s.feedDate).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · 상품 '+s.count+'개 · 식별 보류 '+s.ambiguous+'개':'첫 번째 자동 실행이 완료되면 표시됩니다.')+(s.error?' · '+s.error:'');};
- const close=()=>d.remove();d.querySelector('.ov-detail-x').onclick=d.querySelector('[data-close]').onclick=close;d.oncancel=e=>{e.preventDefault();close()};
- d.querySelector('[data-manual]').onclick=()=>{close();ov58OpenShopImport(refresh)};
- d.querySelector('[data-manual]').hidden=!admin();
- d.querySelector('[data-check]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;await ov79Sync(true);if(d.isConnected){render();b.disabled=false;}};
- render();void ov79Sync().then(render);
+ const $d=selector=>d.querySelector(selector),alive=()=>d.isConnected&&profile?.id===user&&profile.is_active===true&&admin();
+ let side='store',page=0,filtered=[],lastReport=null,lastStatus='';
+ const pageSize=20,fmt=n=>n.toLocaleString('ko-KR');
+ function render(force=false){
+  if(!alive())return;
+  const s=ov79State,report=s.user===user?s.report:null,stamp=ov79Status()+'|'+s.feedDate+'|'+s.error;
+  if(!force&&report===lastReport&&stamp===lastStatus)return;lastReport=report;lastStatus=stamp;
+  ov79UpdateStatus();
+  $d('[data-sync-time]').textContent=(s.feedDate?'공식몰 목록 확인: '+new Date(s.feedDate).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'첫 번째 목록을 불러오는 중입니다.')+(s.error?' · '+s.error:'');
+  const matched=report?.store.filter(r=>r.status==='matched').length;
+  const metrics=report?{store:report.store.length,matched,options:s.map.size,ambiguous:report.store.filter(r=>r.status==='ambiguous').length,unmatched:report.store.filter(r=>r.status==='unmatched').length}:{};
+  for(const el of d.querySelectorAll('[data-metric]'))el.textContent=report?fmt(metrics[el.dataset.metric]):'—';
+  $d('[data-summary]').textContent=report?'전체 샘플 '+fmt(report.sampleTotal)+'개 옵션 중 '+fmt(s.map.size)+'개 연결 일치. 보유 수량 0인 옵션 포함. '+(s.error?'마지막으로 확인된 목록을 표시합니다.':'사진 URL 기준 연결 결과이며, 실제 이미지 로딩 여부와는 별개입니다.'):'공식몰 목록과 샘플 정보를 확인한 뒤 결과를 표시합니다.';
+  const items=report?.[side]||[];filtered=ov80Scope(items,$d('[data-filter]').value,$d('[data-search]').value);
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));page=Math.max(0,Math.min(page,pages-1));
+  $d('[data-result]').textContent=report?fmt(filtered.length)+'개 / '+fmt(items.length)+'개':'조회 대기';
+  $d('[data-rows]').innerHTML=report&&filtered.length?filtered.slice(page*pageSize,(page+1)*pageSize).map(r=>`<tr><td><div class="ov80-product">${r.image?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(r.image)+'" alt="">':''}<div><strong>${esc(r.name)}</strong><small>${esc(r.color)}</small>${r.storeIds.length===1?'<a target="_blank" rel="noopener noreferrer" href="https://outdoorvoices.co.kr/product/detail.html?product_no='+esc(r.storeIds[0])+'">공식몰 보기 ↗</a>':''}</div></div></td><td>${esc(r.styles.join(' / ')||'—')}</td><td class="ov80-number">${fmt(r.options)}</td><td class="ov80-number">${r.photoCount==null?'—':fmt(r.photoCount)}</td><td><span class="ov80-status-pill" data-status="${r.status}">${OV80_STATUS[r.status]}</span>${r.reason?'<small class="ov80-reason">'+esc(r.reason)+'</small>':''}</td></tr>`).join(''):'<tr><td colspan="5" class="ov80-empty">'+(report?'조건에 맞는 상품이 없습니다.':s.error?'연결 목록 조회 실패. 최신 목록 확인을 눌러 주세요.':'연결 정보를 확인하는 중입니다.')+'</td></tr>';
+  for(const img of d.querySelectorAll('[data-rows] img'))img.addEventListener('error',()=>img.remove(),{once:true});
+  $d('[data-page]').textContent=(page+1)+' / '+pages;$d('[data-prev]').disabled=page===0;$d('[data-next]').disabled=page+1>=pages;
+  $d('[data-export]').disabled=!report||!filtered.length;
+  $d('[data-check]').disabled=!!s.busy;
+ }
+ const close=()=>{clearInterval(timer);d.remove();};d.querySelector('.ov-detail-x').onclick=$d('[data-close]').onclick=close;d.oncancel=e=>{e.preventDefault();close()};
+ $d('[data-manual]').onclick=()=>{if(alive()){close();ov58OpenShopImport(refresh)}};
+ $d('[data-check]').onclick=async()=>{if(!alive())return;const pending=ov79Sync(true);render(true);await pending;render(true);};
+ for(const b of d.querySelectorAll('[data-side]'))b.onclick=()=>{side=b.dataset.side;page=0;for(const t of d.querySelectorAll('[data-side]'))t.setAttribute('aria-pressed',String(t===b));render(true);};
+ $d('[data-search]').oninput=$d('[data-filter]').onchange=()=>{page=0;render(true);};
+ $d('[data-prev]').onclick=()=>{page--;render(true);};$d('[data-next]').onclick=()=>{page++;render(true);};
+ $d('[data-export]').onclick=()=>{if(!alive()||!filtered.length)return;const stamp=ov79State.feedDate?new Date(ov79State.feedDate).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';downloadWorkbook(xWorkbook(ov80WorkbookRows(filtered,side,stamp),'공식몰 이미지 연동',{freezeHeader:true,filter:true,columnWidths:[44,18,25,14,22,14,16,45,25]}),'OV-공식몰-이미지연동-'+(side==='store'?'공식몰':'샘플')+'.xlsx');};
+ const timer=setInterval(()=>{if(!alive()){clearInterval(timer);return;}render();},1000);
+ render(true);void ov79Sync().then(()=>render(true));render(true);
 }
 setInterval(()=>{if(!document.hidden&&profile)void ov79Sync();},OV79_INTERVAL);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&profile)void ov79Sync();});
