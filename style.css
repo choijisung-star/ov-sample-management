@@ -2103,3 +2103,15 @@ dialog.product-editor .ov81-image-column .editor-remove{margin-top:8px;font-size
  .ov83-size-check{min-width:25px;padding:2px}
  .ov83-preview-option{font-size:10px}
 }
+
+/* V84 — show one size for duplicate inventory rows, retain separate audit details. */
+.ov84-duplicate-note{margin:0;color:#986614;font-size:10px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}
+.ov84-size-note{font-size:10px;font-weight:600;color:#986614}
+.ov84-card .ov83-size-grid{max-height:190px}
+.ov84-detail-duplicates{margin:0;padding:10px 16px;background:#fff8ed;border-top:1px solid #f0e1c8;color:#8b5d18;font-size:12px;line-height:1.5}
+.ov84-detail-duplicates[hidden]{display:none}
+.ov-style-table-scroll .ov84-detail-flag{color:#986614;font-size:10px;white-space:normal}
+.ov-style-table-scroll .ov84-detail-qty{width:64px;min-width:52px;max-width:100%;padding:6px;margin:0;text-align:right;font-size:12px}
+.ov-style-table-scroll .ov84-detail-qty[aria-invalid=true]{border-color:#b42318;background:#fff1f0}
+.ov-style-table-scroll .ov84-detail-qty:disabled{background:#f5f6f8;color:#8d97a5}
+.ov-style-table-scroll th:last-child,.ov-style-table-scroll td:last-child{text-align:center;white-space:nowrap}
