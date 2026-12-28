@@ -882,14 +882,9 @@ main .ov57-schedule-head h2{margin:0;font-size:17px}
 }
 @media(max-width:390px){.ov57-workspace-label{display:none}.ov57-account{margin-left:auto}.ov57-schedule-tools button{flex:1}.ov57-month-tools{gap:4px}.ov57-month-tools button{padding:6px 8px!important}}
 
-/* V57.1 — OV campaign sidebar. Reuse the existing campaign files.
-   The blue gradient covers the photograph, not the menu text. */
+/* V78 — Solid OV blue navigation. Campaign photo belongs only behind the dashboard calendar. */
 body>aside{
-  background-color:#2455db;
-  background-image:linear-gradient(180deg,rgba(36,85,219,.92) 0%,rgba(26,72,203,.83) 52%,rgba(20,60,183,.76) 100%),url("hero-mobile.webp");
-  background-size:cover,cover;
-  background-position:center,50% 50%;
-  background-repeat:no-repeat;
+  background:#2455db;
   border-right-color:#2455db;
   color:#fff;
 }
@@ -900,16 +895,33 @@ body>aside nav button:hover{background:rgba(255,255,255,.15);color:#fff}
 body>aside nav button.active{background:rgba(255,255,255,.22);color:#fff}
 body>aside nav button.active::before{background:#fff}
 body>aside nav button:focus-visible{outline-color:#fff}
-body>aside nav button[aria-current="page"]{text-shadow:0 1px 2px #143cb780}
 @media(min-width:701px){
   body>aside{scrollbar-color:rgba(255,255,255,.45) transparent}
 }
 @media(max-width:700px){
-  body>aside{
-    background-image:linear-gradient(90deg,rgba(26,72,203,.94),rgba(26,72,203,.80)),url("hero-pc.webp");
-    background-position:center,50% 42%;
-    box-shadow:0 2px 6px #1749b433;
-  }
+  body>aside{box-shadow:0 2px 6px #1749b433}
+}
+
+/* Keep calendar content and status colors opaque. Only the campaign background is faded. */
+main #teamCalendar .team-cal-grid{
+  background-color:#fff;
+  background-image:linear-gradient(rgba(255,255,255,.82),rgba(255,255,255,.82)),url("hero-pc.webp");
+  background-size:cover,cover;
+  background-position:center,50% 18%;
+  background-repeat:no-repeat;
+  border-color:#dce2ea;
+  gap:0;
+}
+main #teamCalendar .team-cal-grid>:is(.cal-day,.cal-empty,.cal-weekday){
+  border-right:1px solid rgba(146,161,181,.36);
+  border-bottom:1px solid rgba(146,161,181,.36);
+}
+main #teamCalendar .team-cal-grid>:nth-child(7n){border-right:none}
+main #teamCalendar .cal-day{background:transparent;color:#171a21}
+main #teamCalendar .cal-empty{background:rgba(244,246,249,.38)}
+main #teamCalendar .cal-weekday{background:rgba(246,248,251,.75);color:#303844}
+@media print{
+  main #teamCalendar .team-cal-grid{background:#fff}
 }
 
 /* V58 — lifecycle-aware image gallery */
@@ -1903,3 +1915,14 @@ dialog.ov76-checklist::backdrop{background:#121a2b80}
  .ov77-scan-controls input{flex-basis:100%}
  .ov77-scan-controls button{flex:1}
 }
+
+/* V78 — Manual shop photo attachment, with the fallback tucked away. */
+.ov58-import-body .ov78-import-note{margin:0 0 14px;line-height:1.6;color:#465365}
+.ov78-import-fallback{margin-top:12px;border:1px solid #e1e5ec;border-radius:6px;background:#f8fafc;overflow:hidden}
+.ov78-import-fallback summary{cursor:pointer;padding:12px;font-size:12px;font-weight:650;color:#536075}
+.ov78-import-fallback[open] summary{border-bottom:1px solid #e1e5ec}
+.ov78-import-fallback summary:focus-visible{outline:2px solid #2455db;outline-offset:-3px}
+.ov78-fallback-content{padding:0 12px 12px}
+.ov78-fallback-content .ov58-file-input{margin-top:10px}
+.ov78-fallback-content .ov58-file-input input{margin:0}
+.ov58-import-tools a[aria-disabled=true]{color:#8b96a5;cursor:default}
