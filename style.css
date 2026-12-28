@@ -1883,3 +1883,23 @@ dialog.ov76-checklist::backdrop{background:#121a2b80}
  .ov76-checklist .ov-detail-footer{padding:10px 12px;flex-wrap:wrap}
  .ov76-checklist .ov-detail-actions{flex-wrap:wrap;margin-left:auto}
 }
+
+/* V77 — scan a selected option while preparing samples. */
+.ov77-scan{background:#fff;border:1px solid #c9d6f5;border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;flex:none}
+.ov77-scan form{margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ov77-scan label{font-size:13px;font-weight:700;color:#1945a5;white-space:nowrap}
+.ov77-scan-controls{display:flex;align-items:center;gap:6px;flex:1;min-width:0;flex-wrap:wrap}
+.ov77-scan-controls input{flex:1 1 180px;min-width:0;height:36px;padding:7px 10px;border:1px solid #d2dbea;border-radius:5px;background:#fff;color:#222;font-size:13px}
+.ov77-scan-controls button{height:36px;font-size:12px;white-space:nowrap;padding:7px 11px}
+.ov77-scan-status,.ov77-scan-note{margin:0;line-height:1.4;overflow-wrap:anywhere;font-size:12px}
+.ov77-scan-status{color:#44536d;font-weight:650}
+.ov77-scan-status[data-tone=success]{color:#21774a}
+.ov77-scan-status[data-tone=error]{color:#b34237}
+.ov77-scan-status[data-tone=warning]{color:#94631d}
+.ov77-scan-note{font-size:11px;color:#677386}
+@media(max-width:760px){
+ .ov77-scan{padding:8px}
+ .ov77-scan form{gap:5px;align-items:stretch;flex-direction:column}
+ .ov77-scan-controls input{flex-basis:100%}
+ .ov77-scan-controls button{flex:1}
+}

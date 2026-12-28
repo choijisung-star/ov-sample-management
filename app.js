@@ -2733,6 +2733,26 @@ function ov76PrintDocument(groups,draft,available,snapshot,printedAt){
  '@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{margin:0;background:#edeff3;color:#171717;font-family:Arial,"Malgun Gothic",sans-serif;font-size:10pt}.actions{position:sticky;top:0;display:flex;align-items:center;gap:8px;background:#fff;padding:12px 20px;border-bottom:1px solid #ddd;z-index:2}.actions button{background:#2455db;color:#fff;font-weight:700;border:0;padding:10px 16px;border-radius:5px;cursor:pointer}.actions button+button{background:#fff;color:#344054;border:1px solid #ccc}.report{width:min(1140px,100%);margin:12px auto;background:#fff;padding:18px;box-shadow:0 2px 8px #0001}h1{margin:0 0 6px;font-size:18pt}p{margin:4px 0;font-size:9pt;line-height:1.4;color:#455065}.summary{display:flex;gap:20px;flex-wrap:wrap;font-weight:700;margin:12px 0}table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:9pt}thead{display:table-header-group}th,td{border:1px solid #cdd2da;padding:6px 7px;text-align:left;overflow-wrap:anywhere;vertical-align:middle}th{background:#e9edf3;font-weight:700}th:nth-child(1){width:15%}th:nth-child(2){width:28%}th:nth-child(3){width:12%}th:nth-child(4){width:19%}th:nth-child(5),th:nth-child(6),th:nth-child(7){width:7%}th:nth-child(8){width:5%}td small,td strong{display:block}td small{font-size:8pt;color:#455065}.num,.check{text-align:center}.box{display:inline-flex;align-items:center;justify-content:center;width:4mm;height:4mm;border:1px solid #666;font-size:10pt}.box.done{color:#2455db;font-weight:700}.location td{background:#edf3ff;color:#1945a5;font-size:9pt;font-weight:600}.location{break-after:avoid;page-break-after:avoid}tr{break-inside:avoid;page-break-inside:avoid}@media print{body{background:white}.actions{display:none!important}.report{width:auto;margin:0;padding:0;box-shadow:none}th,.location td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>'+
  '<div class="actions"><button id="ov76Print">인쇄 / PDF 저장</button><button id="ov76Close">닫기</button><span>A4 가로</span></div><main class="report"><h1>촬영·대여 준비 피킹 체크리스트</h1><p>재고 조회 완료: '+esc(snapshot||'—')+' KST · 출력: '+esc(printedAt)+' KST</p><div class="summary"><span>선택 '+n(t.options)+'개 옵션</span><span>준비 수량 '+n(t.prepared)+' / '+n(t.wanted)+'개</span><span>남은 '+n(t.remaining)+'개</span><span>완료 '+n(t.done)+'개 옵션</span></div><p>준비 수량은 작업 체크용이며 실제 대여 신청 또는 재고 차감이 아닙니다. 오늘 가용은 조회 시점 기준으로, 대여 기간의 재고를 보장하지 않습니다.</p><table><thead><tr><th>구분 / 품번</th><th>상품명</th><th>색상 / 사이즈</th><th>SKU / 바코드</th><th>선택</th><th>준비</th><th>오늘 가용</th><th>체크</th></tr></thead><tbody>'+body+'</tbody></table></main></body></html>';
 }
+// V77 — keyboard-wedge barcode/SKU picking, scoped to the selected options.
+// No scan submits a rental or changes actual inventory.
+function ov77PickScan(items,draft,input){
+ const matches=ov71FindCodes(items,input);
+ if(!matches.length)return {state:'missing'};
+ if(matches.length>1)return {state:'duplicate',matches};
+ const row=matches[0].row,before=ov76Prepared(row,draft);
+ if(before===row.wanted)return {state:'full',row,before};
+ const after=ov76SetPrepared(row,draft,before+1);
+ return {state:'added',row,before,after,signature:ov76Signature(row)};
+}
+function ov77UndoPick(items,draft,record){
+ if(record?.state!=='added')return null;
+ const row=items.find(r=>String(r.id)===String(record.row.id));
+ if(!row||ov76Signature(row)!==record.signature||ov76Prepared(row,draft)!==record.after)return null;
+ ov76SetPrepared(row,draft,record.before);return row;
+}
+function ov77PickLabel(row){
+ return [row.style_code,row.name,[row.color||row.color_code,row.size].filter(Boolean).join(' / '),row.location?'보관 '+row.location:'위치 미등록'].filter(Boolean).join(' · ')||'상품';
+}
 function ov76OpenChecklist(parent,parentAlive,rows,latest,available,draft,snapshot,onClose){
  if(!parentAlive()||!parent.open||parent.querySelector('dialog.ov76-checklist[open]'))return;
  const items=ov76Rows(rows,latest,draft),groups=ov75Group(items);
@@ -2740,6 +2760,7 @@ function ov76OpenChecklist(parent,parentAlive,rows,latest,available,draft,snapsh
  d.innerHTML=`<div class="ov-detail-header"><div><h2 id="ov76Title">피킹 체크리스트</h2><p>선택 상품 · 보관 위치 순서로 준비 수량 체크</p></div><button class="ov-detail-x" type="button" aria-label="닫기">×</button></div>
  <div class="ov76-body"><div class="ov76-summary"><div><span>완료 옵션</span><strong data-ov76-done>—</strong></div><div><span>준비 수량</span><strong data-ov76-prepared>—</strong></div><div><span>남은 준비 수량</span><strong data-ov76-remaining>—</strong></div><div><span>오늘 가용 부족 옵션</span><strong data-ov76-short>—</strong></div></div>
  <div class="ov76-progress" data-ov76-progress role="progressbar" aria-label="준비 완료 수량" aria-valuemin="0"><i data-ov76-fill></i></div>
+ <section class="ov77-scan" aria-label="바코드 피킹"><form data-ov77-form><label for="ov77PickCode">바코드 / SKU 스캔</label><div class="ov77-scan-controls"><input id="ov77PickCode" type="text" placeholder="스캔 또는 직접 입력 후 Enter" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit" class="primary">1개 준비</button><button type="button" class="editor-secondary" data-ov77-undo disabled>직전 스캔 취소</button></div></form><p class="ov77-scan-status" role="status" aria-live="polite" data-ov77-status>선택 목록에서 정확히 일치하는 바코드 또는 SKU만 체크합니다.</p><p class="ov77-scan-note">검색·필터·페이지와 관계없이 선택 목록 전체에서 조회합니다. 중복 코드는 수동으로 확인해주세요.</p></section>
  <div class="ov76-toolbar"><input data-ov76-search type="search" aria-label="피킹 상품 검색" placeholder="상품명 / 품번 / 바코드 / 보관 위치"><select data-ov76-type aria-label="상품 구분"><option value="">샘플·소품 전체</option><option value="sample">샘플</option><option value="prop">소품</option></select><select data-ov76-state aria-label="준비 상태"><option value="">전체 준비 상태</option><option value="todo">남은 준비 상품</option><option value="done">준비 완료</option><option value="short">오늘 가용 부족</option><option value="missing">위치 미등록·공백</option></select><button type="button" class="editor-secondary" data-ov76-reset>전체 체크 초기화</button></div>
  <p class="ov76-status" data-ov76-status role="status" aria-live="polite"></p><div class="ov76-table-wrap" tabindex="0" role="region" aria-label="피킹 상품 목록"><table><thead><tr><th>상품 / 옵션</th><th>오늘 가용</th><th>선택 수량</th><th>준비 수량</th><th>상태</th></tr></thead><tbody data-ov76-list></tbody></table><p data-ov76-empty hidden>조건에 해당하는 상품이 없습니다.</p></div>
  <div class="ov76-pages"><button type="button" class="editor-secondary" data-ov76-prev disabled>이전</button><span data-ov76-page>—</span><button type="button" class="editor-secondary" data-ov76-next disabled>다음</button></div><p class="ov76-hint">체크 기록은 현재 대여 준비 목록 창에서만 유지됩니다. 수량·상품 정보가 변경되면 해당 체크를 초기화합니다. 실제 재고나 대여 신청은 변경하지 않습니다.</p></div>
@@ -2747,7 +2768,19 @@ function ov76OpenChecklist(parent,parentAlive,rows,latest,available,draft,snapsh
  parent.append(d);d.showModal();
  const q=s=>d.querySelector(s),list=q('[data-ov76-list]'),search=q('[data-ov76-search]'),type=q('[data-ov76-type]'),state=q('[data-ov76-state]'),reset=q('[data-ov76-reset]'),status=q('[data-ov76-status]'),prev=q('[data-ov76-prev]'),next=q('[data-ov76-next]');
  const alive=()=>parentAlive()&&d.isConnected&&d.open;
- let visible=[],page=0,loader=null,rowViews=new Map(),groupViews=new Map();
+ let visible=[],page=0,loader=null,rowViews=new Map(),groupViews=new Map(),lastScan=null;
+ const scanForm=q('[data-ov77-form]'),scanInput=q('#ov77PickCode'),undoScan=q('[data-ov77-undo]'),scanStatus=q('[data-ov77-status]');
+ function scanSay(message,tone='normal'){scanStatus.textContent=message;scanStatus.dataset.tone=tone;}
+ function invalidateScan(row=null){
+  if(lastScan&&(!row||String(lastScan.row.id)===String(row.id))){
+   lastScan=null;undoScan.disabled=true;scanSay('준비 수량을 직접 변경했습니다. 다음 상품을 스캔할 수 있습니다.');
+  }
+ }
+ function updateAfterScan(row){
+  // Preserve the user's filters; a finished item can disappear from the remaining-only list.
+  if(state.value==='todo'||state.value==='done')apply(false);
+  else{syncRow(row);const g=groups.find(g=>g.key===ov75GroupKey(row));if(g)syncGroup(g);summary();}
+ }
  const fmt=n=>n.toLocaleString('ko-KR');
  function say(message,error=false){status.textContent=message;status.classList.toggle('is-error',error);}
  function summary(){
@@ -2775,9 +2808,9 @@ function ov76OpenChecklist(parent,parentAlive,rows,latest,available,draft,snapsh
  function change(row,value){
   if(!alive())return;
   try{
-   ov76SetPrepared(row,draft,value);
-   if(state.value==='todo'||state.value==='done')apply(false);
-   else{syncRow(row);const g=groups.find(g=>g.key===ov75GroupKey(row));if(g)syncGroup(g);summary();}
+   const before=ov76Prepared(row,draft),after=ov76SetPrepared(row,draft,value);
+   if(before!==after)invalidateScan(row);
+   updateAfterScan(row);
    say((row.name||'상품')+' · 준비 '+ov76Prepared(row,draft)+' / '+row.wanted+'개');
   }catch(e){syncRow(row);say(e.message,true);}
  }
@@ -2808,7 +2841,29 @@ function ov76OpenChecklist(parent,parentAlive,rows,latest,available,draft,snapsh
   say(fmt(visible.length)+'개 옵션 표시 / 전체 '+fmt(items.length)+'개');
  }
  search.oninput=type.onchange=state.onchange=()=>apply();
- reset.onclick=()=>{if(!alive()||!draft.size||!confirm('전체 선택 상품의 준비 체크를 초기화할까요? 실제 재고와 대여 선택은 유지됩니다.'))return;draft.clear();apply();say('준비 체크를 초기화했습니다.');};
+ reset.onclick=()=>{if(!alive()||!draft.size||!confirm('전체 선택 상품의 준비 체크를 초기화할까요? 실제 재고와 대여 선택은 유지됩니다.'))return;draft.clear();invalidateScan();apply();say('준비 체크를 초기화했습니다.');};
+ scanForm.onsubmit=e=>{
+  e.preventDefault();if(!alive())return;
+  if(!scanInput.value.trim()){scanInput.focus({preventScroll:true});return;}
+  try{
+   const result=ov77PickScan(items,draft,scanInput.value);
+   if(result.state==='missing')scanSay('선택 목록에 일치하는 바코드/SKU가 없습니다. 준비 수량은 변경되지 않았습니다.','error');
+   else if(result.state==='duplicate')scanSay('선택 목록에 동일 코드가 '+result.matches.length+'개 옵션 있습니다. 색상·사이즈를 확인하고 수동 체크해주세요.','error');
+   else if(result.state==='full')scanSay(ov77PickLabel(result.row)+' · 이미 준비 완료 ('+result.before+'/'+result.row.wanted+'개).','warning');
+   else{
+    lastScan=result;undoScan.disabled=false;updateAfterScan(result.row);
+    scanSay(ov77PickLabel(result.row)+' · 준비 '+result.after+' / '+result.row.wanted+'개'+(result.after===result.row.wanted?' · 준비 완료':' · 1개 추가'),'success');
+   }
+  }catch(e){scanSay(e.message||String(e),'error');}
+  finally{scanInput.value='';if(alive())scanInput.focus({preventScroll:true});}
+ };
+ undoScan.onclick=()=>{
+  if(!alive()||!lastScan)return;
+  const record=lastScan,row=ov77UndoPick(items,draft,record);lastScan=null;undoScan.disabled=true;
+  if(row){updateAfterScan(row);scanSay(ov77PickLabel(row)+' · 직전 스캔 취소 · 준비 '+record.before+' / '+row.wanted+'개','success');}
+  else scanSay('준비 수량이 변경되어 직전 스캔을 취소할 수 없습니다. 수동으로 확인해주세요.','warning');
+  scanInput.focus({preventScroll:true});
+ };
  prev.onclick=()=>{if(alive()&&page>0){page--;render();q('.ov76-table-wrap').scrollTop=0;}};
  next.onclick=()=>{if(alive()&&(page+1)*OV76_PAGE<visible.length){page++;render();q('.ov76-table-wrap').scrollTop=0;}};
  q('[data-ov76-export]').onclick=()=>{
