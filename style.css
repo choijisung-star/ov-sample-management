@@ -2072,3 +2072,34 @@ dialog.product-editor .ov81-image-column .editor-remove{margin-top:8px;font-size
  #rows .ov82-field .ov82-select{height:31px;font-size:11px}
  .ov82-summary,.ov82-picked{font-size:10px}
 }
+
+/* V83 — quick multi-size selection on a single style card. */
+.ov83-size-section{min-width:0;display:flex;flex-direction:column;gap:5px;margin:1px 0}
+.ov83-size-head{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:11px;font-weight:600;color:#596579}
+.ov83-all-label{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:550;white-space:nowrap;cursor:pointer}
+#rows .ov83-all-pick{width:13px;height:13px;margin:0;padding:0;accent-color:#2455db;cursor:pointer}
+.ov83-size-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));gap:5px;max-height:172px;overflow:auto;scrollbar-width:thin;min-width:0;padding:2px}
+.ov83-size-tile{display:flex;align-items:stretch;border:1px solid #dfe4ec;border-radius:5px;background:#fff;min-width:0;overflow:hidden}
+.ov83-size-tile.is-active{border-color:#2455db;background:#f0f4ff;box-shadow:0 0 0 1px #2455db}
+.ov83-size-tile.is-picked{background:#e9f1ff;border-color:#98b4f6}
+.ov83-size-tile.is-active.is-picked{border-color:#2455db}
+#rows .ov83-size-preview{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;border:0;border-radius:0;background:transparent;min-width:0;flex:1;padding:6px 4px 6px 7px;gap:2px;text-align:left;line-height:1.3;cursor:pointer}
+#rows .ov83-size-preview:hover{background:#dce8ff}
+#rows .ov83-size-preview:focus-visible{outline:2px solid #2455db;outline-offset:-2px}
+.ov83-size-preview strong,.ov83-size-preview small{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov83-size-preview strong{font-size:12px;color:#26344b;font-weight:700}
+.ov83-size-stock{font-size:10px;font-weight:600;color:#2455db;font-variant-numeric:tabular-nums}
+.ov83-size-stock.is-muted{color:#7b8696}
+.ov83-size-check{display:grid;place-items:center;flex:none;min-width:28px;padding:3px;cursor:pointer}
+#rows .ov83-size-check .rental-pick{width:17px;height:17px}
+#rows .ov83-size-check .rental-pick:checked::after{width:5px;height:8px}
+.ov83-preview-option{font-size:11px;font-weight:600;color:#52637c;margin:2px 0 0;overflow-wrap:anywhere}
+.ov83-picked{font-size:11px;color:#687586;font-weight:600;line-height:1.4}
+.ov83-picked.is-picked{color:#2455db;font-weight:750}
+.ov83-card .ov63-stock{padding-top:4px}
+@media(max-width:700px){
+ .ov83-size-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,82px),1fr));max-height:166px}
+ .ov83-size-preview strong{font-size:11px}
+ .ov83-size-check{min-width:25px;padding:2px}
+ .ov83-preview-option{font-size:10px}
+}

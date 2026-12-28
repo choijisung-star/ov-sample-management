@@ -2062,8 +2062,14 @@ function ov82SizeLabel(row,others){
  const detail=[row.location,row.barcode||row.sku].filter(Boolean).join(' · ');
  return size+' · '+(detail?detail+' · ':'')+(duplicates.findIndex(r=>r.id===row.id)+1)+'번';
 }
+// V83 — select several sizes directly on the grouped product card while retaining exact inventory IDs.
+function ov83PickText(row,available){
+ if(!ov63CanPick(row))return '품절';
+ const value=available.get(row.id);
+ return value==null?'조회 불가':'오늘 '+value+'개';
+}
 function ov82StyleCard(group,availableMap,{refresh,current,ticket,includeZero,queuePhoto,styleSelection}){
- const card=document.createElement('article');card.className='ov63-card ov82-card';card.dataset.ov82Style=group.key;
+ const card=document.createElement('article');card.className='ov63-card ov82-card ov83-card';card.dataset.ov82Style=group.key;
  const rows=group.rows,colors=ov82ColorOptions(rows);
  let available=availableMap;
  let selected=rows.find(r=>r.id===styleSelection.get(group.key))||ov82Preferred(colors.flatMap(c=>c.rows),available);
@@ -2075,49 +2081,81 @@ function ov82StyleCard(group,availableMap,{refresh,current,ticket,includeZero,qu
  function titleNode(cls){
   const n=el(editable?'button':'span',cls+(editable?' product-name-edit':''));
   if(editable){
-   n.type='button';n.title='선택한 색상·사이즈 상품 정보 수정';
+   n.type='button';n.title='미리보기 중인 색상·사이즈 상품 정보 수정';
    n.onclick=()=>{if(current()&&admin()&&!document.querySelector('dialog[open]'))editItem('sample',selected,refresh);};
   }
   return n;
  }
  const code=titleNode('ov63-code'),season=el('span','ov63-season'),name=titleNode('ov63-name');codeLine.append(code,season);details.append(name);
  const summary=el('p','ov82-summary');details.append(summary);
- const optionFields=el('div','ov82-options');details.append(optionFields);
- function selectField(label){
-  const wrapper=el('label','ov82-field'),text=el('span','',label),select=el('select','ov82-select');select.setAttribute('aria-label',label);wrapper.append(text,select);optionFields.append(wrapper);return select;
- }
- const colorSelect=selectField('색상'),sizeSelect=selectField('사이즈');
- function opt(value,label){const n=el('option','',label);n.value=value;return n;}
- for(const color of colors)colorSelect.append(opt(color.key,color.label));
+ const colorField=el('label','ov82-field'),colorSelect=el('select','ov82-select');
+ colorSelect.setAttribute('aria-label','색상');colorField.append(el('span','','색상'),colorSelect);details.append(colorField);
+ const colorNodes=new Map();
+ for(const color of colors){const option=el('option','',color.label);option.value=color.key;colorSelect.append(option);colorNodes.set(color.key,option);}
+ const sizeSection=el('section','ov83-size-section'),sizeHead=el('div','ov83-size-head'),sizeTitle=el('span','','사이즈별 대여 선택');
+ const allLabel=el('label','ov83-all-label'),allPick=el('input','ov83-all-pick');allPick.type='checkbox';allPick.setAttribute('aria-label','현재 색상의 표시된 옵션 전체 선택');
+ allLabel.append(allPick,el('span','','색상 전체'));sizeHead.append(sizeTitle,allLabel);
+ const sizeGrid=el('div','ov83-size-grid');sizeGrid.setAttribute('role','group');sizeGrid.setAttribute('aria-label','사이즈별 대여 선택과 재고');
+ sizeSection.append(sizeHead,sizeGrid);details.append(sizeSection);
  const location=el('p','ov63-location');details.append(location);
+ const currentOption=el('p','ov83-preview-option');details.append(currentOption);
  const stock=el('div','ov63-stock'),a=el('div','inventory-available'),total=el('div',''),av=el('strong',''),tv=el('strong','');
- a.append(el('span','','선택 옵션 대여 가능'),av);total.append(el('span','','선택 옵션 보유'),tv);stock.append(a,total);details.append(stock);
- const controls=el('div','ov63-card-actions'),label=el('label','ov63-card-select'),pick=el('input','rental-pick'),selectText=el('span','');
- pick.type='checkbox';label.append(pick,selectText);controls.append(label);card.append(controls);
+ a.append(el('span','','오늘 대여 가능'),av);total.append(el('span','','선택 옵션 보유'),tv);stock.append(a,total);details.append(stock);
+ const controls=el('div','ov63-card-actions'),pickedSummary=el('span','ov83-picked');pickedSummary.setAttribute('aria-live','polite');controls.append(pickedSummary);card.append(controls);
  if(typeof selected.style_code==='string'&&selected.style_code.trim()){
-  const options=el('button','ov-style-options-button','옵션 재고');options.type='button';options.setAttribute('aria-label',selected.style_code+' 전체 옵션 재고 보기');
+  const options=el('button','ov-style-options-button','전체 옵션 재고');options.type='button';options.setAttribute('aria-label',selected.style_code+' 전체 옵션 재고 보기');
   options.onclick=()=>{if(current())void ovOpenStyleOptions(selected,ticket,refresh,includeZero());};controls.append(options);
  }
- const pickedSummary=el('p','ov82-picked');pickedSummary.setAttribute('aria-live','polite');controls.append(pickedSummary);
+ let tiles=new Map();
  function sync(nextMap){
   if(nextMap)available=nextMap;
-  pick.disabled=!ov63CanPick(selected);pick.checked=!pick.disabled&&cart.has(selected.id);
-  const n=rows.filter(r=>cart.has(r.id)&&ov63CanPick(r)).length;
-  card.classList.toggle('rental-selected',n>0);
-  selectText.textContent=pick.disabled?'품절':'대여 선택';
-  pickedSummary.hidden=!n;pickedSummary.textContent=n?'이 상품 '+n+'개 옵션 선택됨':'';
+  const picked=rows.filter(r=>cart.has(r.id)&&ov63CanPick(r));
+  const count=picked.length;
+  card.classList.toggle('rental-selected',count>0);
+  pickedSummary.textContent=count?'선택 '+count+'개 옵션':'선택 없음';
+  pickedSummary.classList.toggle('is-picked',count>0);
+  for(const color of colors){
+   const n=color.rows.filter(r=>cart.has(r.id)&&ov63CanPick(r)).length;
+   const label=color.label+(n?' (선택 '+n+')':'');
+   const option=colorNodes.get(color.key);if(option.textContent!==label)option.textContent=label;
+  }
+  const eligible=activeColor.rows.filter(ov63CanPick),selectedCount=eligible.filter(r=>cart.has(r.id)).length;
+  allPick.disabled=!eligible.length;allPick.checked=!!eligible.length&&selectedCount===eligible.length;allPick.indeterminate=selectedCount>0&&selectedCount<eligible.length;
+  for(const {row,tile,preview,pick,status} of tiles.values()){
+   const allowed=ov63CanPick(row),chosen=allowed&&cart.has(row.id),active=row.id===selected.id;
+   pick.disabled=!allowed;pick.checked=chosen;tile.classList.toggle('is-picked',chosen);tile.classList.toggle('is-active',active);
+   preview.setAttribute('aria-pressed',String(active));status.textContent=ov83PickText(row,available);
+   status.classList.toggle('is-muted',!allowed||!available.has(row.id)||available.get(row.id)===0);
+  }
   const value=ov63StockText(available.get(selected.id));av.textContent=value;
   av.classList.toggle('ov63-unavailable',value==='0');av.classList.toggle('ov63-unknown',value==='조회 불가');
   tv.textContent=String(selected.quantity??'—');
   summary.textContent=colors.length+'색상 · '+rows.length+'옵션 · 보유 '+ovStyleBalance(rows,available).total+'개';
  }
+ function renderSizes(){
+  tiles=new Map();sizeGrid.replaceChildren();
+  for(const row of activeColor.rows){
+   const tile=el('div','ov83-size-tile'),preview=el('button','ov83-size-preview'),size=el('strong','',ov82SizeLabel(row,activeColor.rows)),status=el('small','ov83-size-stock');
+   preview.type='button';preview.title=ov82SizeLabel(row,activeColor.rows)+' 옵션 미리보기';preview.setAttribute('aria-label',activeColor.label+' '+ov82SizeLabel(row,activeColor.rows)+' 옵션 미리보기 및 재고');preview.append(size,status);
+   const pickLabel=el('label','ov83-size-check'),pick=el('input','rental-pick ov83-size-pick');pick.type='checkbox';
+   pick.setAttribute('aria-label',activeColor.label+' '+ov82SizeLabel(row,activeColor.rows)+' 대여 목록 선택');pickLabel.title='대여 목록 선택';pickLabel.append(pick);tile.append(preview,pickLabel);sizeGrid.append(tile);
+   tiles.set(row.id,{row,tile,preview,pick,status});
+   preview.onclick=()=>{if(current()&&selected.id!==row.id){selected=row;showRow();}};
+   pick.onchange=()=>{
+    if(!current()||!ov63CanPick(row)){sync();return;}
+    if(pick.checked){if(!cart.has(row.id))cart.set(row.id,{...row,wanted:1});}
+    else cart.delete(row.id);
+    sync();updateCartButton();
+   };
+  }
+ }
  function showRow(initial=false){
   styleSelection.set(group.key,selected.id);
   code.textContent=selected.style_code||'품번 미등록';season.textContent=selected.season||'';name.textContent=selected.name||'상품명 미등록';
   if(editable)for(const title of [code,name])title.setAttribute('aria-label',title.textContent+' '+[selected.color,selected.size].filter(Boolean).join(' ')+' 상품 정보 수정');
-  colorSelect.value=activeColor.key;sizeSelect.replaceChildren(...activeColor.rows.map(r=>opt(String(r.id),ov82SizeLabel(r,activeColor.rows))));sizeSelect.value=String(selected.id);
+  colorSelect.value=activeColor.key;
   location.textContent=[selected.category,selected.location?'보관 '+selected.location:null].filter(Boolean).join(' · ');location.hidden=!location.textContent;
-  pick.setAttribute('aria-label',[selected.name,selected.color||selected.color_code,selected.size,'대여 선택'].filter(Boolean).join(' '));
+  currentOption.textContent='현재 보기 · '+activeColor.label+' / '+ov82SizeLabel(selected,activeColor.rows);
   media.replaceChildren();
   const shown=selected;
   if(initial)Promise.resolve().then(()=>{if(card.isConnected&&current()&&selected===shown)renderImageDrop(media,shown,refresh,queuePhoto);});
@@ -2127,21 +2165,15 @@ function ov82StyleCard(group,availableMap,{refresh,current,ticket,includeZero,qu
  colorSelect.onchange=()=>{
   if(!current())return;
   const next=colors.find(c=>c.key===colorSelect.value);if(!next)return;
-  activeColor=next;selected=ov82Preferred(next.rows,available,selected.size);showRow();
+  activeColor=next;selected=ov82Preferred(next.rows,available,selected.size);renderSizes();showRow();
  };
- sizeSelect.onchange=()=>{
-  if(!current())return;
-  const next=activeColor.rows.find(r=>String(r.id)===sizeSelect.value);if(!next)return;
-  selected=next;showRow();
- };
- pick.onchange=()=>{
-  if(!current()||!ov63CanPick(selected)){sync();return;}
-  if(pick.checked){if(!cart.has(selected.id))cart.set(selected.id,{...selected,wanted:1});}
-  else cart.delete(selected.id);
-  sync();updateCartButton();
+ allPick.onchange=()=>{
+  if(!current()){sync();return;}
+  // Applies only to visible options of the selected color; other colors and filters remain untouched.
+  ov64SetPageSelection(activeColor.rows,allPick.checked,cart);sync();updateCartButton();
  };
  card.ov82Sync=sync;
- showRow(true);return card;
+ renderSizes();showRow(true);return card;
 }
 
 // V67 — exact barcode/SKU/style lookup across inventory types; selection only, no rental mutation.
