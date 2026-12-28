@@ -2014,3 +2014,46 @@ dialog.ov80-sync-dialog{width:min(1180px,calc(100vw - 32px));max-height:92dvh}
  .ov80-report-filter select{flex:1 1 110px}
  .ov80-table-wrap{max-height:38dvh}
 }
+
+/* V81 — product photographs and schematic are separate cards in the fixed editor column. */
+dialog.product-editor .editor-body{grid-template-columns:minmax(250px,.89fr) minmax(0,1.72fr);gap:18px}
+dialog.product-editor .ov81-image-column{align-self:start;max-height:100%;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+dialog.product-editor .ov81-image-column>section{background:white;border:1px solid #e1e5ec;border-radius:7px;padding:14px;min-width:0;flex:none}
+dialog.product-editor .ov81-image-column .editor-image-panel{max-height:none;overflow:visible;align-self:stretch}
+dialog.product-editor .ov81-image-column h3{font-size:14px;line-height:1.4;margin:0 0 10px;font-weight:700}
+.ov81-photo-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 9px}
+dialog.product-editor .ov81-photo-head h3{margin:0}
+.ov81-photo-head button{font-size:11px;padding:5px 7px;white-space:nowrap}
+.ov81-photo-stage{width:100%;height:clamp(105px,23dvh,245px);border-radius:4px;overflow:hidden;background:#f4f6f9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0}
+.ov81-photo-stage img{display:block;width:100%;height:100%;object-fit:contain}
+.ov81-photo-stage span{font-size:12px;color:#738195;text-align:center;padding:6px}
+.ov81-photo-stage button{font-size:11px;padding:5px 9px}
+.ov81-photo-controls{display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:8px}
+.ov81-photo-controls button{width:30px;height:30px;padding:0;font-size:20px;line-height:1;flex:none}
+.ov81-photo-meta{text-align:center;display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;line-height:1.35}
+.ov81-photo-meta strong{font-size:11px;color:#26364c;overflow-wrap:anywhere}
+.ov81-photo-meta small{font-size:11px;color:#667085;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov81-photo-strip{display:flex;gap:5px;margin-top:8px;overflow:hidden}
+.ov81-photo-strip[hidden]{display:none!important}
+.ov81-thumb{height:43px;flex:1 1 0;min-width:0;border:1px solid #dfe4ec;border-radius:4px;padding:2px;background:#f7f8fa;display:grid;place-items:center;overflow:hidden;color:#6b7587;font-size:10px;cursor:pointer}
+.ov81-thumb[aria-pressed=true]{border:2px solid #2455d9;padding:1px;background:#eff4ff}
+.ov81-thumb img{width:100%;height:100%;object-fit:contain;min-height:0;min-width:0;display:block}
+.ov81-photo-panel button:disabled{opacity:.45;cursor:not-allowed}
+.ov81-photo-panel button:focus-visible{outline:2px solid #2455d9;outline-offset:2px}
+dialog.product-editor .ov81-image-column .editor-drop{padding:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-rows:auto auto auto;gap:6px 8px;align-items:center}
+dialog.product-editor .ov81-image-column .editor-preview{grid-row:1/4;min-height:0;width:100%;height:clamp(75px,13dvh,135px);max-height:none;aspect-ratio:auto}
+dialog.product-editor .ov81-image-column .editor-preview span{font-size:11px}
+dialog.product-editor .ov81-image-column .editor-drop p{font-size:11px;line-height:1.35;margin:0}
+dialog.product-editor .ov81-image-column .editor-drop .editor-secondary{padding:6px 7px;font-size:11px;line-height:1.4}
+dialog.product-editor .ov81-image-column .editor-drop small{font-size:10px;line-height:1.4;margin:0}
+dialog.product-editor .ov81-image-column .editor-remove{margin-top:8px;font-size:11px}
+@media(max-width:760px){
+ dialog.product-editor .editor-body{grid-template-columns:1fr;grid-template-rows:auto auto;align-items:start;gap:12px;overflow-y:auto;overflow-x:hidden}
+ dialog.product-editor .ov81-image-column{max-height:none;overflow:visible;scrollbar-gutter:auto;padding:0;gap:9px}
+ dialog.product-editor .ov81-image-column>section{padding:12px}
+ dialog.product-editor .editor-fields{height:auto;overflow:visible;padding-right:0;scrollbar-gutter:auto}
+ .ov81-photo-stage{height:clamp(150px,28dvh,230px)}
+ .ov81-photo-strip{max-width:300px;margin-inline:auto}
+ dialog.product-editor .ov81-image-column .editor-drop{grid-template-columns:minmax(85px,.8fr) minmax(0,1.2fr)}
+ dialog.product-editor .ov81-image-column .editor-preview{height:100px;max-width:none}
+}
