@@ -1926,3 +1926,37 @@ dialog.ov76-checklist::backdrop{background:#121a2b80}
 .ov78-fallback-content .ov58-file-input{margin-top:10px}
 .ov78-fallback-content .ov58-file-input input{margin:0}
 .ov58-import-tools a[aria-disabled=true]{color:#8b96a5;cursor:default}
+
+/* V79 official photo sync */
+.ov79-feed-status{font-size:12px;color:#53637d;padding:2px 0 4px;line-height:1.5}
+.ov79-sync-stats{border:1px solid #dce5f6;background:#f2f6ff;color:#234a9e;border-radius:8px;padding:12px 14px;margin:12px 0;font-size:13px;line-height:1.6}
+.ov79-use-auto{width:100%;color:#224fce;margin-bottom:3px}
+
+/* V79 — One campaign background behind the entire dashboard; only surface fills are translucent. */
+body>main[data-ov79-page="dashboard"]{
+ background-color:#dce3e9;
+ background-image:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14)),url("hero-pc.webp");
+ background-size:cover,cover;
+ background-repeat:no-repeat;
+ background-position:center,50% 42%;
+ background-attachment:fixed,fixed;
+ min-height:100vh;
+}
+body>main[data-ov79-page="dashboard"]>header{background:rgba(255,255,255,.88)}
+body>main[data-ov79-page="dashboard"] .ov57-page-head{color:#161d28}
+body>main[data-ov79-page="dashboard"] .ov57-page-title h1{color:#141d2a;text-shadow:0 1px 8px #ffffffe0}
+body>main[data-ov79-page="dashboard"] .ov57-page-title #subtitle{color:#263849;text-shadow:0 1px 8px #fff}
+body>main[data-ov79-page="dashboard"] #content :is(.panel,.card){background:rgba(255,255,255,.79);border-color:rgba(255,255,255,.66)}
+body>main[data-ov79-page="dashboard"] #content .ov57-stat-link:hover{background:rgba(255,255,255,.91)}
+body>main[data-ov79-page="dashboard"] #teamCalendar .team-cal-grid{background:transparent}
+body>main[data-ov79-page="dashboard"] #teamCalendar .cal-day{background:transparent}
+body>main[data-ov79-page="dashboard"] #teamCalendar .cal-empty{background:rgba(238,242,248,.22)}
+body>main[data-ov79-page="dashboard"] #teamCalendar .cal-weekday{background:rgba(244,246,249,.56)}
+body>main[data-ov79-page="dashboard"] .ov56-due-panel .ov-due-filters button:not([aria-pressed=true]){background:rgba(247,248,250,.78)}
+body>main[data-ov79-page="dashboard"] .ov56-due-panel table th{background:rgba(240,243,247,.78)}
+@media(max-width:700px){
+ body>main[data-ov79-page="dashboard"]{background-image:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16)),url("hero-mobile.webp");background-position:center,center top;background-attachment:scroll,scroll}
+}
+@media print{
+ body>main[data-ov79-page="dashboard"],body>main[data-ov79-page="dashboard"] #content :is(.panel,.card){background:#fff!important}
+}
