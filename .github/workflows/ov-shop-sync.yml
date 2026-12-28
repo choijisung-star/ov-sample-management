@@ -24,6 +24,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
       - name: Read last published photo catalogue
         shell: bash
         run: |
@@ -44,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check lxml==5.4.0
+          python -m pip install --disable-pip-version-check --only-binary=:all: lxml==5.4.0
           python ov_shop_sync.py --output "$RUNNER_TEMP/shop-catalog.json" --previous "$RUNNER_TEMP/ov-shop-previous.json"
 
       - name: Publish only the public image index
