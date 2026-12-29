@@ -3013,15 +3013,97 @@ function ov81BindEditorPhotos(d,row,refresh,isBusy){
  if(row?.item_type==='sample')void ov79Sync().then(update);
  return update;
 }
+// V86 — select the exact saved inventory option from its product details; no reservation or stock write.
+function ov86SameOption(original,latest){
+ return !!latest&&latest.id===original.id&&latest.deleted_at==null&&['item_type','style_code','name','color','color_code','size','sku','barcode'].every(k=>String(latest[k]??'')===String(original[k]??''));
+}
+function ov86PickQuantity(value,total){
+ const text=String(value??'').trim(),qty=Number(text),limit=Number(total);
+ return /^\d+$/.test(text)&&Number.isSafeInteger(qty)&&qty>=1&&Number.isSafeInteger(limit)&&limit>=qty?qty:null;
+}
+function ov86PutPick(target,row,quantity){
+ const qty=ov86PickQuantity(quantity,row?.quantity);
+ if(!row?.id||qty===null)return false;
+ const old=target.get(row.id);
+ target.set(row.id,{...old,...row,wanted:qty,due34:old?.due34,open34:old?.open34});
+ return true;
+}
+function ov86BindDetailPick(d,row,alive,isBlocked){
+ const panel=d.querySelector('[data-ov86-pick]');if(!panel||!row?.id)return ()=>{};
+ const q=s=>panel.querySelector(s),qty=q('[data-ov86-qty]'),add=q('[data-ov86-add]'),remove=q('[data-ov86-remove]'),reload=q('[data-ov86-reload]'),selected=q('[data-ov86-selected]'),available=q('[data-ov86-available]'),total=q('[data-ov86-total]'),status=q('[data-ov86-status]'),note=q('[data-ov86-note]');
+ let latest=null,stock=null,loading=false;
+ const current=()=>alive()&&ov62CanOpen(d,[...document.querySelectorAll('dialog[open]')]);
+ qty.value=String(cart.get(row.id)?.wanted??1);
+ const say=(message,error=false)=>{status.textContent=message;status.classList.toggle('ov86-error',error);};
+ function sync(){
+  if(!alive())return;
+  const old=cart.get(row.id),limit=latest?Number(latest.quantity):null;
+  const enabled=!isBlocked()&&!loading;
+  const valid=latest&&ov86PickQuantity(qty.value,limit)!==null;
+  const text=loading?'확인 중':stock===null?'조회 불가':String(stock)+'개';
+  available.textContent=text;available.classList.toggle('ov86-zero',!loading&&stock===0);
+  total.textContent=loading?'확인 중':latest?String(limit)+'개':'—';
+  selected.textContent=old?old.wanted+'개':'미선택';
+  selected.classList.toggle('ov86-selected',!!old);
+  qty.disabled=!enabled||!latest||limit<1;
+  qty.setAttribute('aria-invalid',String(!!latest&&limit>0&&ov86PickQuantity(qty.value,limit)===null));
+  add.disabled=!enabled||!valid;
+  add.textContent=old?'선택 수량 변경':'대여 목록에 추가';
+  remove.disabled=!enabled||!old;
+  reload.disabled=!enabled;
+  note.textContent=latest&&limit<1?'보유 수량이 없는 상품입니다.':latest&&stock!==null&&stock<limit?'오늘 수량은 참고용이며 다른 대여 기간은 신청 화면에서 확인합니다.':'실제 대여 확정은 신청 화면에서 진행합니다.';
+ }
+ async function readLatest(){
+  const fresh=await ov64ReadPicks([row.id],alive);
+  if(!alive()||fresh===null)return null;
+  const record=fresh.get(row.id);
+  if(!record)throw Error('상품을 찾을 수 없습니다. 목록에서 다시 확인해주세요.');
+  if(!ov86SameOption(row,record))throw Error('상품 정보가 변경되었습니다. 창을 닫고 다시 열어주세요.');
+  const n=Number(record.quantity);
+  if(record.quantity==null||record.quantity===''||!Number.isSafeInteger(n)||n<0)throw Error('총 보유 수량을 확인할 수 없습니다.');
+  return record;
+ }
+ async function load(put=false){
+  if(!current()||isBlocked()||loading)return;
+  const requested=qty.value;
+  loading=true;latest=null;stock=null;say(put?'최신 재고를 확인하고 있습니다…':'현재 재고 조회 중…');sync();
+  try{
+   const record=await readLatest();if(!record||!alive())return;
+   const availability=await ovStyleAvailability([record],alive);
+   if(!alive()||availability===null)return;
+   latest=record;stock=availability.result.get(row.id)??null;
+   if(put){
+    if(!current()||isBlocked()){say('상품 정보 창으로 돌아와 다시 선택해주세요.');return;}
+    const n=ov86PickQuantity(requested,record.quantity);
+    if(n===null){say('대여 수량은 최신 총 보유 수량 이내로 입력해주세요.',true);return;}
+    ov86PutPick(cart,record,n);
+    qty.value=String(n);
+    updateCartButton();
+    say('대여 목록에 '+n+'개 담았습니다. 아직 대여 신청 전입니다.');
+   }else if(stock===null)say('오늘 대여 가능 수량을 조회하지 못했습니다. 신청 단계에서 다시 확인합니다.',true);
+   else say('');
+  }catch(e){if(alive()){latest=null;stock=null;say(e.message||'재고 조회 실패. 다시 조회해주세요.',true);}}
+  finally{if(alive()){loading=false;sync();}}
+ }
+ reload.onclick=()=>void load();
+ add.onclick=()=>{if(!add.disabled)void load(true);};
+ remove.onclick=()=>{
+  if(!current()||isBlocked()||loading||!cart.has(row.id))return;
+  cart.delete(row.id);qty.value='1';updateCartButton();say('선택 목록에서 제거했습니다.');sync();
+ };
+ qty.oninput=()=>{if(!loading&&latest)say('');sync();};
+ qty.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!add.disabled)add.click();}};
+ void load();return sync;
+}
 // V85 — one product detail / editor entry point. The same layout is read-only for members.
 function editItem(type,r,refresh,{parent=null,trigger=null}={}){
  const canEdit=admin();
  if(!profile?.is_active||(!r&&!canEdit)||!['sample','prop'].includes(type)||!ov62CanOpen(parent,[...document.querySelectorAll('dialog[open]')])||document.querySelector('#editor'))return;
  if(r)r={...r};
- const user=profile.id,ticket=epoch,qtyEditable=canEdit&&(!r||canDirectQuantity());
+ const user=profile.id,ticket=epoch,qtyEditable=canEdit&&(!r||canDirectQuantity()),quickPick=!!r?.id&&!parent;
  const d=document.createElement('dialog');d.id='editor';d.className='product-editor'+(canEdit?'':' ov85-readonly');d.setAttribute('aria-labelledby','editorTitle');
 const field=(key,wide=false)=>{const label=fields.find(f=>f[0]===key)[1],value=r?.[key]??'';if(!canEdit)return `<div class="editor-field${wide?' editor-wide':''}"><span>${esc(label)}</span><div class="ov85-read-value">${esc(value||'—')}</div></div>`;let control;if(key==='category'&&type==='sample'){control=`<select name="category"><option value="">미분류</option>${[...new Set(['아우터','상의','하의','잡화',...(r?.category?[r.category]:[])])].map(v=>`<option value="${esc(v)}" ${r?.category===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`}else if(key==='notes'){control=`<textarea name="notes" rows="3" placeholder="기타 참고 사항">${esc(value)}</textarea>`}else{control=`<input name="${key}" ${key==='release_date'?'type="date"':'type="text"'} value="${esc(value)}" ${key==='name'?'required placeholder="한글 또는 영문 상품명"':''}>`}return `<label class="editor-field${wide?' editor-wide':''}"><span>${esc(label)}${key==='name'?'<span class="editor-required"> *</span>':''}</span>${control}</label>`};
-d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="editorTitle">${r?(canEdit?'상품 정보 수정':'상품 정보'):'신규 상품 등록'}</h2>${r?`<p>${esc(r.style_code||r.name)}${r.size?' · '+esc(r.size):''}</p>`:''}</div><button type="button" id="editorX" class="editor-x" title="닫기" aria-label="닫기">×</button></div>
+d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="editorTitle">${r?(canEdit?'상품 정보 수정':'상품 정보'):'신규 상품 등록'}</h2>${r?`<p>${esc([r.style_code||r.name,r.color||r.color_code,r.size].filter(Boolean).join(' · '))}</p>`:''}</div><button type="button" id="editorX" class="editor-x" title="닫기" aria-label="닫기">×</button></div>
 <div class="editor-body">
  <div class="ov81-image-column">
   <section class="ov81-photo-panel" data-ov81-photos>
@@ -3033,6 +3115,12 @@ d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="e
   <section class="editor-image-panel"><div class="ov81-photo-head"><h3>도식화 원본</h3>${r?'<button type="button" class="editor-secondary" data-ov85-drawing disabled>크게 보기 ↗</button>':''}</div><div class="${canEdit?'drop editor-drop':'ov85-drawing-read'}" ${canEdit?'tabindex="0" aria-label="도식화 이미지 드래그 앤 드롭"':''}><div class="editor-preview"><img id="preview" alt="상품 도식화" hidden><span id="editorImageEmpty">이미지 미등록</span></div>${canEdit?'<p>이미지를 이곳에 드래그하거나 선택하세요.</p><input type="file" accept="image/jpeg,image/png,image/webp" id="photo" hidden><button type="button" class="editor-secondary" id="choosePhoto">이미지 선택</button><small>JPG, PNG, WEBP · 최대 5MB</small>':''}</div>${canEdit&&r?`<label class="editor-remove" data-ov85-remove ${r.image_url?'':'hidden'}><input type="checkbox" id="removePhoto"> 기존 도식화 연결 해제</label>`:''}</section>
  </div>
  <div class="editor-fields">
+  ${quickPick?`<section class="editor-section ov86-pick" data-ov86-pick aria-label="선택 상품 대여">
+   <div class="ov86-pick-head"><h3>대여 선택 <small>저장된 옵션</small></h3><button type="button" class="editor-secondary" data-ov86-reload>재고 새로고침</button></div>
+   <div class="ov86-stock-grid"><div><span>오늘 대여 가능</span><strong data-ov86-available>확인 중</strong></div><div><span>총 보유</span><strong data-ov86-total>—</strong></div><div><span>선택 목록</span><strong data-ov86-selected>미선택</strong></div></div>
+   <div class="ov86-pick-actions"><label class="ov86-qty-label"><span>대여 수량</span><input type="text" inputmode="numeric" autocomplete="off" aria-label="대여 선택 수량" data-ov86-qty value="1" disabled></label><button type="button" class="ov86-pick-add" data-ov86-add disabled>대여 목록에 추가</button><button type="button" class="editor-secondary" data-ov86-remove disabled>선택 해제</button></div>
+   <p class="ov86-pick-note" data-ov86-note>실제 대여 확정은 신청 화면에서 진행합니다.</p><p class="ov86-pick-status" data-ov86-status role="status" aria-live="polite"></p>
+  </section>`:''}
   <section class="editor-section"><h3>기본 정보</h3><div class="editor-grid">${field('name',true)}${field('season')}${field('category')}${field('release_date')}${field('style_code')}</div></section>
   <section class="editor-section"><h3>상품 식별 및 옵션</h3><div class="editor-grid">${field('sku')}${field('barcode')}${field('color')}${field('color_code')}${field('size')}${field('location')}${canEdit?`<label class="editor-field editor-wide"><span>총 보유 수량</span><input name="quantity" type="number" min="0" step="1" value="${r?.quantity??0}" max="1000000" ${qtyEditable?'':'disabled'} required>${r?(qtyEditable?'<small>총 보유 수량을 직접 수정할 수 있습니다. 대여 중인 재고의 감소는 제한됩니다.</small>':'<small>직접 수정은 최고 관리자·부관리자만 가능합니다. 재고 관리자는 엑셀 재고 관리를 이용하세요.</small>'):''}</label>`:`<div class="editor-field editor-wide"><span>총 보유 수량</span><div class="ov85-read-value">${esc(r?.quantity??0)}</div></div>`}</div></section>
   <section class="editor-section"><h3>비고</h3><div class="editor-grid">${field('notes',true)}</div></section>
@@ -3043,10 +3131,11 @@ d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="e
  const q=sel=>d.querySelector(sel),f=q('form'),status=q('#editStatus'),preview=q('#preview'),empty=q('#editorImageEmpty'),removePhoto=q('#removePhoto'),drawingButton=q('[data-ov85-drawing]'),manage=q('[data-ov85-manage]');
  const alive=()=>d.isConnected&&d.open&&epoch===ticket&&profile?.id===user&&profile?.is_active===true;
  const updatePhotos=ov81BindEditorPhotos(d,r,refresh,()=>busy||managing);
+ const syncPick=quickPick?ov86BindDetailPick(d,r,alive,()=>busy||managing):()=>{};
  function close(){drawingRevision++;if(objectUrl)URL.revokeObjectURL(objectUrl);if(d.open)d.close();d.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true});}
  q('#closeEdit').onclick=q('#editorX').onclick=()=>{if(!busy&&!managing)close();};
  d.oncancel=e=>{e.preventDefault();if(!busy&&!managing)close();};
- function syncDrawingButton(){if(drawingButton)drawingButton.disabled=busy||managing||!r?.image_url||!!file||!!removePhoto?.checked;}
+ function syncDrawingButton(){if(drawingButton)drawingButton.disabled=busy||managing||!r?.image_url||!!file||!!removePhoto?.checked;syncPick();}
  async function syncDrawing(){
   const revision=++drawingRevision;syncDrawingButton();
   if(removePhoto){q('[data-ov85-remove]').hidden=!r?.image_url;}

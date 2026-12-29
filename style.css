@@ -2121,3 +2121,30 @@ dialog.product-editor .ov81-image-column .editor-remove{margin-top:8px;font-size
 .ov85-read-value{min-height:41px;padding:11px 12px;border:1px solid #e3e7ed;border-radius:6px;background:#f7f8fa;color:#192332;font-size:14px;font-weight:400;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 .ov85-readonly .ov85-drawing-read .editor-preview{width:100%;max-width:none;height:clamp(100px,20dvh,200px);min-height:0}
 dialog.product-editor .ov81-image-column .editor-remove[hidden]{display:none}
+
+/* V86 — exact-option rental selection within the product detail. */
+dialog.product-editor .ov86-pick{padding:14px 16px}
+.ov86-pick-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+dialog.product-editor .ov86-pick-head h3{margin:0;padding:0;border:0;display:flex;align-items:center;gap:6px}
+.ov86-pick-head h3 small{font-size:10px;color:#667085;font-weight:500}
+.ov86-pick-head button{padding:5px 8px;font-size:11px;white-space:nowrap}
+.ov86-stock-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.ov86-stock-grid>div{background:#f5f7fa;border-radius:5px;padding:9px 10px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.ov86-stock-grid span{color:#667085;font-size:11px;font-weight:500;overflow-wrap:anywhere}
+.ov86-stock-grid strong{font-size:18px;font-weight:750;color:#172335;line-height:1.25;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ov86-stock-grid strong[data-ov86-available],.ov86-stock-grid strong.ov86-selected{color:#2455db}
+.ov86-stock-grid strong.ov86-zero{color:#b42318}
+.ov86-pick-actions{display:flex;align-items:flex-end;gap:7px;flex-wrap:wrap}
+.ov86-qty-label{display:flex;flex-direction:column;gap:4px;color:#465369;font-size:11px;font-weight:600;width:76px}
+.ov86-qty-label input{font:inherit;font-size:14px;text-align:center;color:#172335;min-height:35px;padding:7px 8px;margin:0;width:100%;background:#fff;border:1px solid #d6dce6;border-radius:5px}
+.ov86-qty-label input[aria-invalid=true]{border-color:#b42318;background:#fff1f0}
+.ov86-pick-actions button{font-size:12px;min-height:35px;padding:7px 10px;white-space:nowrap}
+.ov86-pick-add{background:#2455db;color:white;border:1px solid #2455db;border-radius:5px;font-weight:650;cursor:pointer}
+.ov86-pick-add:not(:disabled):hover{background:#1948c6}
+.ov86-pick button:disabled,.ov86-qty-label input:disabled{opacity:.5;cursor:not-allowed}
+.ov86-pick button:focus-visible,.ov86-qty-label input:focus-visible{outline:2px solid #2455db;outline-offset:2px}
+.ov86-pick-note,.ov86-pick-status{font-size:11px;color:#667085;line-height:1.5;margin:8px 0 0;overflow-wrap:anywhere}
+.ov86-pick-status{color:#2455db;font-weight:600}
+.ov86-pick-status:empty{display:none}
+.ov86-pick-status.ov86-error{color:#b42318}
+@media(max-width:480px){dialog.product-editor .ov86-pick{padding:12px}.ov86-stock-grid>div{padding:7px}.ov86-stock-grid strong{font-size:16px}.ov86-qty-label{width:65px}.ov86-pick-actions button{padding:7px 8px;font-size:11px}}
