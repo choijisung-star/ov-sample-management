@@ -2148,3 +2148,7 @@ dialog.product-editor .ov86-pick-head h3{margin:0;padding:0;border:0;display:fle
 .ov86-pick-status:empty{display:none}
 .ov86-pick-status.ov86-error{color:#b42318}
 @media(max-width:480px){dialog.product-editor .ov86-pick{padding:12px}.ov86-stock-grid>div{padding:7px}.ov86-stock-grid strong{font-size:16px}.ov86-qty-label{width:65px}.ov86-pick-actions button{padding:7px 8px;font-size:11px}}
+
+/* V87 — preserve one inventory row per registered option; mark only the group boundaries. */
+.inventory-table tbody tr.ov87-style-start>td{border-top:2px solid #cbd5e1}
+.inventory-table tbody tr.ov87-color-start>td{border-top:1px solid #dce2e9}
