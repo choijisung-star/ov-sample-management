@@ -2115,3 +2115,9 @@ dialog.product-editor .ov81-image-column .editor-remove{margin-top:8px;font-size
 .ov-style-table-scroll .ov84-detail-qty[aria-invalid=true]{border-color:#b42318;background:#fff1f0}
 .ov-style-table-scroll .ov84-detail-qty:disabled{background:#f5f6f8;color:#8d97a5}
 .ov-style-table-scroll th:last-child,.ov-style-table-scroll td:last-child{text-align:center;white-space:nowrap}
+
+/* V85 — unified product details/ editor, read-only for members. */
+.ov85-photo-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.ov85-read-value{min-height:41px;padding:11px 12px;border:1px solid #e3e7ed;border-radius:6px;background:#f7f8fa;color:#192332;font-size:14px;font-weight:400;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.ov85-readonly .ov85-drawing-read .editor-preview{width:100%;max-width:none;height:clamp(100px,20dvh,200px);min-height:0}
+dialog.product-editor .ov81-image-column .editor-remove[hidden]{display:none}
