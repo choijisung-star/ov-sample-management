@@ -2152,3 +2152,33 @@ dialog.product-editor .ov86-pick-head h3{margin:0;padding:0;border:0;display:fle
 /* V87 — preserve one inventory row per registered option; mark only the group boundaries. */
 .inventory-table tbody tr.ov87-style-start>td{border-top:2px solid #cbd5e1}
 .inventory-table tbody tr.ov87-color-start>td{border-top:1px solid #dce2e9}
+
+/* V88 — compact color/size inventory inside the product detail */
+dialog.product-editor .ov88-options{padding:14px 16px}
+.ov88-options-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+dialog.product-editor .ov88-options-head h3{margin:0;padding:0;border:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ov88-options-head h3 small{color:#667085;font-size:11px;font-weight:500}
+.ov88-options-head button,.ov88-controls button{font-size:11px;white-space:nowrap;padding:6px 9px}
+.ov88-options [hidden]{display:none!important}
+.ov88-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:12px 0}
+.ov88-color-label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;max-width:100%;font-size:11px;font-weight:600;color:#465369}
+.ov88-color-label select{width:100%;min-width:0;min-height:35px;margin:0;padding:7px 8px;border:1px solid #d6dce6;border-radius:5px;background:#fff;color:#172335;font-size:12px}
+.ov88-zero-label{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:11px;color:#465369;min-height:35px}
+.ov88-zero-label input{width:14px;height:14px;accent-color:#2455db;margin:0}
+.ov88-stock-wrap{overflow:auto;border:1px solid #e1e6ed;border-radius:5px;max-height:290px}
+.ov88-stock{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+.ov88-stock thead th{position:sticky;top:0;background:#f5f7fa;color:#526075;font-weight:600;white-space:nowrap}
+.ov88-stock th,.ov88-stock td{padding:8px 10px;border-bottom:1px solid #e8ecf1;vertical-align:middle}
+.ov88-stock tbody th{font-weight:650}
+.ov88-stock tbody tr:last-child th,.ov88-stock tbody tr:last-child td{border-bottom:0}
+.ov88-stock .ov88-current-row{background:#f0f5ff}
+.ov88-stock small{display:block;font-size:10px;font-weight:400;color:#667085;margin-top:3px;overflow-wrap:anywhere}
+.ov88-available{color:#2455db;font-weight:650}
+.ov88-record+.ov88-record{margin-top:6px}
+.ov88-record button{padding:5px 8px;font-size:11px;white-space:nowrap}
+.ov88-current{font-size:11px;font-weight:650;color:#2455db;white-space:nowrap}
+.ov88-status{font-size:11px;line-height:1.5;color:#667085;margin:8px 0 0}
+.ov88-status:empty{display:none}
+.ov88-status.ov88-error{color:#b42318}
+.ov88-options button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:480px){dialog.product-editor .ov88-options{padding:12px}.ov88-stock th,.ov88-stock td{padding:7px 6px}.ov88-stock{font-size:11px}.ov88-controls{gap:6px}}

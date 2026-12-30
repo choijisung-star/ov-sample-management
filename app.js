@@ -3140,12 +3140,95 @@ function ov86BindDetailPick(d,row,alive,isBlocked){
  qty.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!add.disabled)add.click();}};
  void load();return sync;
 }
+// V88 — inspect sibling color/size stock within the existing product detail.
+function ov88OptionView(rows,available,activeId,includeZero){
+ const visible=rows.filter(r=>includeZero||r.id===activeId||ov73Quantity(r)!==0);
+ return ov82ColorOptions(visible).map(color=>({...color,groups:ov84OptionGroups(color.rows).map(group=>{
+  const balance=ovStyleBalance(group.rows,available);
+  return {...group,total:group.rows.some(r=>ov73Quantity(r)===null)?null:balance.total,available:balance.available};
+ })}));
+}
+function ov88BindSiblingOptions(d,row,alive,isBlocked,switchOption,expanded=false){
+ const panel=d.querySelector('[data-ov88-options]');if(!panel)return ()=>{};
+ const q=s=>panel.querySelector(s),toggle=q('[data-ov88-toggle]'),body=q('[data-ov88-body]'),color=q('[data-ov88-color]'),include=q('[data-ov88-zero]'),reload=q('[data-ov88-reload]'),list=q('[data-ov88-list]'),summary=q('[data-ov88-summary]'),status=q('[data-ov88-status]');
+ let rows=null,available=new Map(),view=[],loading=false,switching=false,activeColor=ov82ColorKey(row),hasError=false;
+ const current=()=>alive()&&ov62CanOpen(d,[...document.querySelectorAll('dialog[open]')]);
+ function say(message,error=false){status.textContent=message;status.classList.toggle('ov88-error',error);}
+ const count=n=>n===null?'조회 불가':n+'개';
+ function sync(){
+  if(!alive())return;
+  const blocked=isBlocked()||loading||switching;
+  toggle.disabled=isBlocked()||switching;reload.disabled=blocked;
+  color.disabled=blocked||!view.length;include.disabled=blocked||!rows;
+  for(const b of list.querySelectorAll('button[data-ov88-open]'))b.disabled=blocked;
+ }
+ function render(){
+  if(!alive())return;
+  view=ov88OptionView(rows||[],available,row.id,include.checked);
+  if(!view.some(v=>v.key===activeColor))activeColor=view.find(v=>v.rows.some(r=>r.id===row.id))?.key??view[0]?.key??'';
+  color.innerHTML=view.map(v=>'<option value="'+esc(v.key)+'">'+esc(v.label)+'</option>').join('');
+  color.value=activeColor;
+  const selected=view.find(v=>v.key===activeColor);
+  summary.textContent=rows?view.length+'색상 · '+view.reduce((n,v)=>n+v.groups.length,0)+'옵션':'';
+  list.innerHTML=selected?'<div class="ov88-stock-wrap"><table class="ov88-stock"><thead><tr><th scope="col">사이즈</th><th scope="col">보유</th><th scope="col">오늘 가능</th><th scope="col">상품 상세</th></tr></thead><tbody>'+selected.groups.map(group=>{
+   const isCurrent=group.rows.some(r=>r.id===row.id),duplicate=group.rows.length>1;
+   const links=group.rows.map((r,i)=>{
+    const label=duplicate?'재고 '+(i+1):'상세 보기';
+    const detail=duplicate?'<small>'+esc([r.location,r.barcode||r.sku,'보유 '+count(ov73Quantity(r)),'오늘 '+count(available.get(r.id)??null)].filter(Boolean).join(' · '))+'</small>':'';
+    return '<div class="ov88-record">'+(r.id===row.id?'<span class="ov88-current">현재 상품</span>':'<button type="button" class="editor-secondary" data-ov88-open="'+esc(r.id)+'">'+esc(label)+'</button>')+detail+'</div>';
+   }).join('');
+   return '<tr'+(isCurrent?' class="ov88-current-row"':'')+'><th scope="row">'+esc(group.size)+(duplicate?'<small>'+group.rows.length+'개 재고 기록</small>':'')+'</th><td>'+esc(count(group.total))+'</td><td class="ov88-available">'+esc(count(group.available))+'</td><td>'+links+'</td></tr>';
+  }).join('')+'</tbody></table></div>':rows?'조회된 옵션이 없습니다.':'';
+  sync();
+ }
+ async function load(){
+  if(!current()||isBlocked()||loading||switching)return;
+  loading=true;rows=null;available=new Map();view=[];hasError=false;render();say('옵션 재고 조회 중…');
+  try{
+   const found=await ovCollectStyleOptions(row.style_code,alive);
+   if(!alive()||found===null)return;
+   const latest=found.find(r=>r.id===row.id);
+   if(!ov86SameOption(row,latest))throw Error('현재 상품 정보가 변경되었습니다. 창을 닫고 다시 열어주세요.');
+   const stock=await ovStyleAvailability(found,alive);
+   if(!alive()||stock===null)return;
+   rows=found;available=stock.result;hasError=stock.failed;
+   say(hasError?'일부 오늘 대여 가능 수량을 조회하지 못했습니다. 옵션별 보유 수량은 확인할 수 있습니다.':'',hasError);
+  }catch(e){if(alive()){rows=null;hasError=true;say(e.message||'옵션 조회 실패. 다시 조회해주세요.',true);}}
+  finally{if(alive()){loading=false;render();}}
+ }
+ function show(open){
+  body.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'옵션 접기':'전체 옵션 재고';
+  if(open&&!rows&&!loading)void load();
+ }
+ toggle.onclick=()=>{if(current()&&!toggle.disabled)show(body.hidden);};
+ reload.onclick=()=>void load();
+ color.onchange=()=>{activeColor=color.value;render();};
+ include.onchange=()=>render();
+ list.onclick=async e=>{
+  const b=e.target.closest('button[data-ov88-open]');
+  if(!b||b.disabled||!current()||isBlocked()||loading||switching)return;
+  const candidate=rows?.find(r=>String(r.id)===b.dataset.ov88Open);
+  if(!candidate||candidate.id===row.id)return;
+  switching=true;sync();
+  try{
+   const fresh=await ov64ReadPicks([candidate.id],alive);
+   if(!current()||isBlocked()||fresh===null)return;
+   const latest=fresh.get(candidate.id);
+   if(!ov86SameOption(candidate,latest))throw Error('선택한 옵션 정보가 변경되었습니다. 재고를 새로고침해주세요.');
+   switchOption(latest);
+  }catch(e){if(alive())say(e.message||'상품 정보 조회 실패',true);}
+  finally{if(alive()){switching=false;sync();}}
+ };
+ if(expanded)show(true);else sync();
+ return sync;
+}
 // V85 — one product detail / editor entry point. The same layout is read-only for members.
-function editItem(type,r,refresh,{parent=null,trigger=null}={}){
+function editItem(type,r,refresh,{parent=null,trigger=null,openOptions=false}={}){
  const canEdit=admin();
  if(!profile?.is_active||(!r&&!canEdit)||!['sample','prop'].includes(type)||!ov62CanOpen(parent,[...document.querySelectorAll('dialog[open]')])||document.querySelector('#editor'))return;
  if(r)r={...r};
  const user=profile.id,ticket=epoch,qtyEditable=canEdit&&(!r||canDirectQuantity()),quickPick=!!r?.id&&!parent;
+ const siblingOptions=quickPick&&type==='sample'&&!!String(r.style_code??'').trim();
  const d=document.createElement('dialog');d.id='editor';d.className='product-editor'+(canEdit?'':' ov85-readonly');d.setAttribute('aria-labelledby','editorTitle');
 const field=(key,wide=false)=>{const label=fields.find(f=>f[0]===key)[1],value=r?.[key]??'';if(!canEdit)return `<div class="editor-field${wide?' editor-wide':''}"><span>${esc(label)}</span><div class="ov85-read-value">${esc(value||'—')}</div></div>`;let control;if(key==='category'&&type==='sample'){control=`<select name="category"><option value="">미분류</option>${[...new Set(['아우터','상의','하의','잡화',...(r?.category?[r.category]:[])])].map(v=>`<option value="${esc(v)}" ${r?.category===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`}else if(key==='notes'){control=`<textarea name="notes" rows="3" placeholder="기타 참고 사항">${esc(value)}</textarea>`}else{control=`<input name="${key}" ${key==='release_date'?'type="date"':'type="text"'} value="${esc(value)}" ${key==='name'?'required placeholder="한글 또는 영문 상품명"':''}>`}return `<label class="editor-field${wide?' editor-wide':''}"><span>${esc(label)}${key==='name'?'<span class="editor-required"> *</span>':''}</span>${control}</label>`};
 d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="editorTitle">${r?(canEdit?'상품 정보 수정':'상품 정보'):'신규 상품 등록'}</h2>${r?`<p>${esc([r.style_code||r.name,r.color||r.color_code,r.size].filter(Boolean).join(' · '))}</p>`:''}</div><button type="button" id="editorX" class="editor-x" title="닫기" aria-label="닫기">×</button></div>
@@ -3166,6 +3249,10 @@ d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="e
    <div class="ov86-pick-actions"><label class="ov86-qty-label"><span>대여 수량</span><input type="text" inputmode="numeric" autocomplete="off" aria-label="대여 선택 수량" data-ov86-qty value="1" disabled></label><button type="button" class="ov86-pick-add" data-ov86-add disabled>대여 목록에 추가</button><button type="button" class="editor-secondary" data-ov86-remove disabled>선택 해제</button></div>
    <p class="ov86-pick-note" data-ov86-note>실제 대여 확정은 신청 화면에서 진행합니다.</p><p class="ov86-pick-status" data-ov86-status role="status" aria-live="polite"></p>
   </section>`:''}
+  ${siblingOptions?`<section class="editor-section ov88-options" data-ov88-options aria-label="같은 품번 옵션 재고">
+   <div class="ov88-options-head"><h3>같은 품번 옵션 <small data-ov88-summary></small></h3><button type="button" class="editor-secondary" data-ov88-toggle aria-expanded="false">전체 옵션 재고</button></div>
+   <div data-ov88-body hidden><div class="ov88-controls"><label class="ov88-color-label"><span>색상</span><select data-ov88-color aria-label="옵션 색상 선택" disabled></select></label><label class="ov88-zero-label"><input type="checkbox" data-ov88-zero> 품절 상품 포함</label><button type="button" class="editor-secondary" data-ov88-reload>새로고침</button></div><div data-ov88-list></div><p data-ov88-status class="ov88-status" role="status" aria-live="polite"></p></div>
+  </section>`:''}
   <section class="editor-section"><h3>기본 정보</h3><div class="editor-grid">${field('name',true)}${field('season')}${field('category')}${field('release_date')}${field('style_code')}</div></section>
   <section class="editor-section"><h3>상품 식별 및 옵션</h3><div class="editor-grid">${field('sku')}${field('barcode')}${field('color')}${field('color_code')}${field('size')}${field('location')}${canEdit?`<label class="editor-field editor-wide"><span>총 보유 수량</span><input name="quantity" type="number" min="0" step="1" value="${r?.quantity??0}" max="1000000" ${qtyEditable?'':'disabled'} required>${r?(qtyEditable?'<small>총 보유 수량을 직접 수정할 수 있습니다. 대여 중인 재고의 감소는 제한됩니다.</small>':'<small>직접 수정은 최고 관리자·부관리자만 가능합니다. 재고 관리자는 엑셀 재고 관리를 이용하세요.</small>'):''}</label>`:`<div class="editor-field editor-wide"><span>총 보유 수량</span><div class="ov85-read-value">${esc(r?.quantity??0)}</div></div>`}</div></section>
   <section class="editor-section"><h3>비고</h3><div class="editor-grid">${field('notes',true)}</div></section>
@@ -3177,10 +3264,17 @@ d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="e
  const alive=()=>d.isConnected&&d.open&&epoch===ticket&&profile?.id===user&&profile?.is_active===true;
  const updatePhotos=ov81BindEditorPhotos(d,r,refresh,()=>busy||managing);
  const syncPick=quickPick?ov86BindDetailPick(d,r,alive,()=>busy||managing):()=>{};
+ const initialValues=canEdit?new Map([...fields.map(([key])=>key),'quantity'].map(key=>[key,f.elements[key]?.value])):null;
+ const dirty=()=>!!(file||removePhoto?.checked||(initialValues&&[...initialValues].some(([key,value])=>f.elements[key]?.value!==value)));
+ const syncSiblings=siblingOptions?ov88BindSiblingOptions(d,r,alive,()=>busy||managing,latest=>{
+  if(!alive()||busy||managing)return;
+  if(dirty()&&!confirm('저장하지 않은 상품 정보 변경이 있습니다. 변경을 취소하고 다른 옵션을 확인할까요?'))return;
+  close();editItem(type,latest,refresh,{parent,trigger,openOptions:true});
+ },openOptions):()=>{};
  function close(){drawingRevision++;if(objectUrl)URL.revokeObjectURL(objectUrl);if(d.open)d.close();d.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true});}
  q('#closeEdit').onclick=q('#editorX').onclick=()=>{if(!busy&&!managing)close();};
  d.oncancel=e=>{e.preventDefault();if(!busy&&!managing)close();};
- function syncDrawingButton(){if(drawingButton)drawingButton.disabled=busy||managing||!r?.image_url||!!file||!!removePhoto?.checked;syncPick();}
+ function syncDrawingButton(){if(drawingButton)drawingButton.disabled=busy||managing||!r?.image_url||!!file||!!removePhoto?.checked;syncPick();syncSiblings();}
  async function syncDrawing(){
   const revision=++drawingRevision;syncDrawingButton();
   if(removePhoto){q('[data-ov85-remove]').hidden=!r?.image_url;}
