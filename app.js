@@ -6170,23 +6170,31 @@ async function ov92Page(ticket,design=false){
   try{await loadMembers()}catch(e){if(alive())el('[data-msg]').textContent='조회 실패: '+e.message}
  }
  async function openDetail(product){
-  const {d,q:el,setBusy}=ov89Dialog(stage,'<div class="ov89-detail"><strong>'+esc(product.name||product.style_code)+'</strong><small>'+esc([product.style_code,product.color_code,product.color].filter(Boolean).join(' · '))+' / '+esc(product.season)+' '+esc(product.wave)+'차 발매</small></div><div class="ov92-detail-head"><div data-current></div><button data-detail-refresh>새로고침</button></div><p data-msg role="status" aria-live="polite"></p><div data-marketing-summary></div><div data-photos></div><div data-review-form></div><div data-events></div>');
-  d.classList.add('ov91-dialog','ov92-dialog');
+  const {d,q:el,setBusy,close}=ov89Dialog(stage,'<div class="ov89-detail"><strong>'+esc(product.name||product.style_code)+'</strong><small>'+esc([product.style_code,product.color_code,product.color].filter(Boolean).join(' · '))+' / '+esc(product.season)+' '+esc(product.wave)+'차 발매</small></div><div class="ov92-detail-head"><div data-current></div><button data-detail-refresh>새로고침</button></div><p data-msg role="status" aria-live="polite"></p><div data-marketing-summary></div><div data-photos></div><div data-review-form></div><div data-events></div>');
+  d.classList.add('ov91-dialog','ov92-dialog');if(design)d.classList.add('ov97-dialog');
   const alive=()=>current()&&d.isConnected;
-  let working=false,drawSeq=0,snapshot=null,request=null,detailValid=false;
-  function message(t,error=false){if(alive()){el('[data-msg]').textContent=t;el('[data-msg]').classList.toggle('ov89-error',error)}}
+  let working=false,drawSeq=0,snapshot=null,request=null,detailValid=false,editor=null,feedback=new Map(),feedbackReady=false,requestAttempted=false;
+  function hasDraft(){return !!editor?.items().length||!!el('[data-notes]')?.value.trim()||!!el('[name="ov92-decision"]:checked')}
+  function allowDiscard(){return !hasDraft()&&!requestAttempted||confirm('작성 중인 요청을 닫을까요? 저장하지 않은 내용은 사라집니다.')}
+  function disposeEditor(){editor?.dispose();editor=null;}
+  d.querySelector('[data-close]').onclick=()=>{if(!working&&!editor?.busy()&&allowDiscard()){disposeEditor();close()}};
+  d.oncancel=e=>{e.preventDefault();if(!working&&!editor?.busy()&&allowDiscard()){disposeEditor();close()}};
+  d.addEventListener('paste',e=>{if(!working)editor?.paste(e)});
+  function message(t,error=false){if(alive()){el('[data-msg]').textContent=t;el('[data-msg]').classList.toggle('ov89-error',error);const bottom=el('[data-ov97-bottom]');if(bottom){bottom.textContent=t;bottom.classList.toggle('ov89-error',error)}}}
   function setWorking(v){
    working=v;setBusy(v);if(!alive())return;
    d.querySelectorAll('button,textarea,select,input').forEach(b=>b.disabled=v);
    if(!v&&!detailValid)d.querySelectorAll('[data-save]').forEach(b=>b.disabled=true);
+   editor?.lock(v||requestAttempted);
+   if(!v&&requestAttempted){d.querySelectorAll('[name="ov92-decision"],[data-notes],[data-ov97-source]').forEach(b=>b.disabled=true);const save=el('[data-save]');if(save)save.textContent='동일 요청 재시도';}
   }
-  function photoPanel(result,label,i){
+  function photoPanel(result,label,i,writable){
    if(!result)return '';
-   return '<section class="ov91-revision"><div class="ov91-revision-head"><strong>'+esc(label)+' · '+esc(ov91Round(result.revision))+'</strong><small>'+esc(ov91Date(result.created_at))+'</small></div>'+(result.notes?'<p class="ov91-notes">'+esc(result.notes)+'</p>':'')+'<div class="ov91-photos">'+ov91OrderImages(result.images).map((im,j)=>'<figure><div class="ov91-img"><a data-img="'+i+'-'+j+'" target="_blank" rel="noopener noreferrer" aria-label="촬영 이미지 크게 보기"><img alt="'+esc(OV91_VIEWS[im.view]||'촬영 이미지')+'" loading="lazy"><span>이미지 불러오는 중…</span></a></div><figcaption>'+esc(OV91_VIEWS[im.view]||'기타')+'<span>크게 보기</span></figcaption></figure>').join('')+'</div></section>';
+   return '<section class="ov91-revision"><div class="ov91-revision-head"><strong>'+esc(label)+' · '+esc(ov91Round(result.revision))+'</strong><small>'+esc(ov91Date(result.created_at))+'</small></div>'+(result.notes?'<p class="ov91-notes">'+esc(result.notes)+'</p>':'')+'<div class="ov91-photos">'+ov91OrderImages(result.images).map((im,j)=>'<figure><div class="ov91-img"><a data-img="'+i+'-'+j+'" target="_blank" rel="noopener noreferrer" aria-label="촬영 이미지 크게 보기"><img alt="'+esc(OV91_VIEWS[im.view]||'촬영 이미지')+'" loading="lazy"><span>이미지 불러오는 중…</span></a></div><figcaption>'+esc(OV91_VIEWS[im.view]||'기타')+'<span>크게 보기</span></figcaption>'+(design&&writable&&feedbackReady?'<button type="button" class="ov97-source" data-ov97-source="'+i+'-'+j+'">+ 수정 표시</button>':'')+'</figure>').join('')+'</div></section>';
   }
   function render(){
    if(!alive()||!snapshot)return;
-   const n=++drawSeq,{results}=snapshot,marketing=snapshot.marketing_current;
+   disposeEditor();const n=++drawSeq,{results}=snapshot,marketing=snapshot.marketing_current;
    const marketingReviews=snapshot.marketing_reviews,designReviews=snapshot.reviews;
    const current=design?ov93CurrentReview(results,designReviews,marketing):ov92CurrentReview(results,marketingReviews);
    const {latest,event,state:status}=current;
@@ -6196,7 +6204,7 @@ async function ov92Page(ticket,design=false){
    const previous=[...results].sort((a,b)=>b.revision-a.revision)[1];
    el('[data-current]').innerHTML='<strong>'+esc(latest.revision)+'차 촬영본</strong> '+tag(status);
    el('[data-marketing-summary]').innerHTML='<div class="ov93-flow"><div><strong>마케팅 1차</strong>'+ov92Tag(marketing?.decision||'pending')+(marketing?'<small>'+esc(marketing.reviewer_name)+' · '+esc(ov91Date(marketing.created_at))+'</small>':'')+'</div><span aria-hidden="true">→</span><div><strong>디자인 2차</strong>'+ov93Tag(designCurrent.state)+(designCurrent.event?'<small>'+esc(designCurrent.event.reviewer_name)+' · '+esc(ov91Date(designCurrent.event.created_at))+'</small>':'')+'</div></div>';
-   el('[data-photos]').innerHTML='<div class="ov91-compare '+(!previous?'single':'')+'">'+photoPanel(previous,'이전 촬영본',0)+photoPanel(latest,'현재 검수 대상',1)+'</div>';
+   el('[data-photos]').innerHTML='<div class="ov91-compare '+(!previous?'single':'')+'">'+photoPanel(previous,'이전 촬영본',0,writable)+photoPanel(latest,'현재 검수 대상',1,writable)+'</div>';
    [previous,latest].forEach((result,i)=>ov91OrderImages(result?.images).forEach(async(im,j)=>{
     const a=el('[data-img="'+i+'-'+j+'"]');if(!a)return;
     try{
@@ -6208,44 +6216,96 @@ async function ov92Page(ticket,design=false){
      a.href=data.signedUrl;image.src=data.signedUrl;
     }catch{if(alive()&&n===drawSeq&&a.isConnected)a.querySelector('span').textContent='이미지 조회 실패'}
    }));
-   el('[data-review-form]').innerHTML=writable?'<section class="ov92-form"><h3>'+(event?team+' 판정 변경':team+' 검수 결과')+'</h3>'+(event?'<p class="ov92-help">이전 판정은 삭제되지 않습니다. 변경 사유를 남겨주세요.'+(!design?' 마케팅 판정을 다시 저장하면 디자인 재검수가 필요합니다.':'')+'</p>':'')+'<fieldset><legend>검수 판정</legend><label><input type="radio" name="ov92-decision" value="approved"> '+team+' 확인 완료</label><label><input type="radio" name="ov92-decision" value="changes"> 추가 보정 요청</label></fieldset><label class="ov89-field">보정 요청 사항 / 확인 메모<textarea rows="5" maxlength="4000" data-notes placeholder="예: 로고 수평 정렬, 실제 원단 컬러와 톤 일치, 디테일컷 재촬영"></textarea></label><div class="ov92-form-foot"><small data-form-hint>추가 보정 요청은 메모가 필수입니다.</small><button class="primary" data-save>컨펌 저장</button></div></section>':'<p class="ov92-help ov92-readonly">'+(design&&!current.eligible?'최신 촬영본의 마케팅 확인이 완료되지 않아 디자인 컨펌을 등록할 수 없습니다.':'조회 전용 · 지정된 '+team+' 담당자 또는 최고 관리자가 컨펌할 수 있습니다.')+'</p>';
+   el('[data-review-form]').innerHTML=writable?'<section class="ov92-form"><h3>'+(event?team+' 판정 변경':team+' 검수 결과')+'</h3>'+(event?'<p class="ov92-help">이전 판정은 삭제되지 않습니다. 변경 사유를 남겨주세요.'+(!design?' 마케팅 판정을 다시 저장하면 디자인 재검수가 필요합니다.':'')+'</p>':'')+'<fieldset><legend>검수 판정</legend><label><input type="radio" name="ov92-decision" value="approved"> '+team+' 확인 완료</label><label><input type="radio" name="ov92-decision" value="changes"> 추가 보정 요청</label></fieldset><label class="ov89-field">보정 요청 사항 / 확인 메모<textarea rows="5" maxlength="4000" data-notes placeholder="예: 로고 수평 정렬, 실제 원단 컬러와 톤 일치, 디테일컷 재촬영"></textarea></label></section>'+(design?(feedbackReady?'<div data-ov97-editor></div>':'<p class="ov89-error">이미지 피드백을 불러오지 못했습니다. V97 SQL 적용 후 새로고침하면 이미지 요청을 등록할 수 있습니다.</p>'):'')+'<section class="ov92-form ov97-save-section"><div class="ov92-form-foot"><small data-form-hint>이미지별 요청 및 일반 메모 합계 4,000자 이내</small><button class="primary" data-save>컨펌 저장</button><p class="ov97-bottom-message" data-ov97-bottom role="status"></p></div></section>':'<p class="ov92-help ov92-readonly">'+(design&&!current.eligible?'최신 촬영본의 마케팅 확인이 완료되지 않아 디자인 컨펌을 등록할 수 없습니다.':'조회 전용 · 지정된 '+team+' 담당자 또는 최고 관리자가 컨펌할 수 있습니다.')+'</p>';
    const history=(title,items,isDesign)=>'<section class="ov92-history"><h3>'+title+'</h3>'+(items.length?items.slice(0,200).map(r=>{
     const active=isDesign?r.id===designCurrent.event?.id:r.id===marketing?.id;
-    return '<article><div class="ov92-event-top"><strong>'+esc(r.revision)+'차 촬영본</strong>'+(isDesign?ov93Tag(r.decision):ov92Tag(r.decision))+'<span class="ov93-history-mark">'+(active?'현재 판정':'이전 이력')+'</span><small>'+esc(r.reviewer_name)+' · '+esc(ov91Date(r.created_at))+'</small></div>'+(r.notes?'<p>'+esc(r.notes)+'</p>':'')+'</article>';
+    const notes=isDesign?ov97GeneralNote(r.notes,feedback.get(String(r.id))||[]):r.notes;
+    return '<article><div class="ov92-event-top"><strong>'+esc(r.revision)+'차 촬영본</strong>'+(isDesign?ov93Tag(r.decision):ov92Tag(r.decision))+'<span class="ov93-history-mark">'+(active?'현재 판정':'이전 이력')+'</span><small>'+esc(r.reviewer_name)+' · '+esc(ov91Date(r.created_at))+'</small></div>'+(notes?'<p>'+esc(notes)+'</p>':'')+(isDesign?ov97HistoryHTML(feedback,r.id):'')+'</article>';
    }).join('')+(items.length>200?'<p class="ov92-help">최근 컨펌 기록 200건을 표시합니다.</p>':''):'<div class="ov89-empty">아직 컨펌 기록이 없습니다.</div>')+'</section>';
    el('[data-events]').innerHTML=design?history('디자인 2차 컨펌 이력',designReviews,true)+history('마케팅 1차 컨펌 이력',marketingReviews,false):history('마케팅 1차 컨펌 이력',marketingReviews,false)+history('디자인 2차 컨펌 이력',designReviews,true);
+   if(design&&writable&&feedbackReady&&el('[data-ov97-editor]')){
+    editor=ov97FeedbackEditor(el('[data-ov97-editor]'),{alive,changed:()=>{const save=el('[data-save]');if(save&&!working&&!requestAttempted){save.disabled=editor?.busy()===true;if(editor?.items().length&&!el('[name="ov92-decision"]:checked'))el('[name="ov92-decision"][value="changes"]').checked=true;}}});
+    d.querySelectorAll('[data-ov97-source]').forEach(btn=>btn.onclick=()=>{
+     if(working||requestAttempted||!editor)return;
+     const [i,j]=btn.dataset.ov97Source.split('-').map(Number),r=[previous,latest][i],im=ov91OrderImages(r?.images)[j];
+     if(im)editor.addSource(im,r.revision+'차 촬영본 · '+(OV91_VIEWS[im.view]||'기타')+' '+(j+1));
+    });
+   }
+   void ov97HistoryImages(el('[data-events]'),feedback,()=>alive()&&n===drawSeq);
+   d.querySelectorAll('[data-ov97-pdf]').forEach(btn=>btn.onclick=async()=>{
+    if(working||editor?.busy()||requestAttempted)return;
+    const review=designReviews.find(r=>String(r.id)===btn.dataset.ov97Pdf),items=feedback.get(btn.dataset.ov97Pdf);
+    if(!review||!items?.length)return;
+    setWorking(true);message('수정 요청서 PDF 생성 중…');
+    try{const pdf=await ov97BuildFeedbackPDF(product,review,items,alive);if(alive()){ov89Download(pdf,'OV_'+product.style_code+'_'+product.color_code+'_디자인수정요청_'+review.revision+'차_'+today()+'.pdf');message('PDF 다운로드 완료')}}
+    catch(e){message('PDF 생성 실패: '+e.message,true)}
+    finally{if(alive())setWorking(false)}
+   });
    const save=el('[data-save]');
    if(save)save.onclick=async()=>{
-    if(working||!detailValid||!alive()||!writable)return;
-    const decision=el('[name="ov92-decision"]:checked')?.value||'',notes=el('[data-notes]').value.trim(),invalid=ov92Validate(decision,notes,event);
-    if(invalid){message(invalid,true);return}
-    const payload={p_result:latest.id,p_previous:event?.id||null,p_decision:decision,p_notes:notes};
-    if(design)payload.p_marketing=marketing.id;
-    if(!request||Object.keys(payload).some(k=>request[k]!==payload[k]))request={p_id:crypto.randomUUID(),...payload};
+    if(working||!detailValid||!alive()||!writable||editor?.busy())return;
+    const items=editor?.items()||[];
+    const decision=el('[name="ov92-decision"]:checked')?.value||'',notes=ov97FeedbackNotes(el('[data-notes]').value,items);
+    if(!requestAttempted&&items.some(x=>!x.note.trim())){message('각 이미지의 수정 요청 사항을 입력해주세요.',true);return}
+    const invalid=ov92Validate(decision,notes,event);
+    if(!requestAttempted&&invalid){message(invalid,true);return}
     setWorking(true);message('컨펌 저장 중…');
-    let saved=false;
+    let saved=false,uploaded=[];
     try{
-     const result=await rpc(prefix+'_record',request);
+     if(!requestAttempted){
+      const payload={p_id:crypto.randomUUID(),p_result:latest.id,p_previous:event?.id||null,p_decision:decision,p_notes:notes};
+      if(design)payload.p_marketing=marketing.id;
+      if(design&&items.length){
+       payload.p_release=product.release_id;payload.p_items=[];
+       for(const [i,item] of items.entries()){
+        if(!alive())throw Error('등록이 취소되었습니다.');
+        let path=item.path;
+        if(item.kind==='capture'){
+         message('캡처 업로드 중 '+(i+1)+'/'+items.length);
+         path=user+'/'+product.release_id+'/'+payload.p_id+'/'+item.token+'.jpg';
+         const {error}=await db.storage.from(OV97_BUCKET).upload(path,item.blob,{contentType:'image/jpeg',upsert:false});
+         if(error)throw Error(error.message);uploaded.push(path);
+        }
+        payload.p_items.push({kind:item.kind,path,label:item.label,note:item.note.trim(),rect:item.rect||null});
+       }
+      }
+      request=payload;
+     }
+     if(!alive())throw Error('등록이 취소되었습니다.');
+     requestAttempted=true;message('컨펌 및 이미지 요청 저장 중…');
+     const result=await rpc(request.p_items?'ov97_record':prefix+'_record',request);
      if(result!==request.p_id)throw Error('저장 결과를 확인할 수 없습니다.');
      saved=true;
-     if(alive()){request=null;setWorking(false);await loadDetail();if(alive()&&detailValid)message('컨펌 등록 완료');void refresh();}
-    }catch(e){if(alive())message('저장 확인 필요: '+e.message+' · 새로고침 또는 동일 내용 재시도',true)}
-    finally{if(alive()&&!saved)setWorking(false)}
+     if(alive()){request=null;requestAttempted=false;disposeEditor();setWorking(false);await loadDetail(true);if(alive()&&detailValid)message('컨펌 등록 완료');void refresh();}
+    }catch(e){
+     if(!requestAttempted&&uploaded.length){try{await db.storage.from(OV97_BUCKET).remove(uploaded)}catch{}}
+     if(!requestAttempted)request=null;
+     if(alive())message((requestAttempted?'저장 확인 필요: ':'첨부 실패: ')+e.message+(requestAttempted?' · 동일 요청 재시도 또는 새로고침':'') ,true);
+    }finally{if(alive()&&!saved)setWorking(false)}
    };
   }
-  async function loadDetail(){
-   if(working||!alive())return;
+  async function loadDetail(force=false){
+   if(working||editor?.busy()||!alive()||(!force&&!allowDiscard()))return;
+   disposeEditor();request=null;requestAttempted=false;
    detailValid=false;setWorking(true);message('검수 이력 조회 중…');
    try{
     const result=await rpc('ov93_detail',{p_release:product.release_id});
     if(!alive())return;
     if(!result||!Array.isArray(result.results)||!Array.isArray(result.reviews)||!Array.isArray(result.marketing_reviews))throw Error('검수 이력 응답 오류');
-    snapshot=result;request=null;detailValid=true;render();message('');
+    snapshot=result;request=null;feedback=new Map();feedbackReady=false;
+    let feedbackError='';
+    try{
+     const records=await rpc('ov97_feedback_list',{p_release:product.release_id});
+     if(!Array.isArray(records))throw Error('이미지 요청 응답 오류');
+     feedback=new Map(records.filter(r=>Array.isArray(r.items)).map(r=>[String(r.review_id),r.items]));feedbackReady=true;
+    }catch(e){feedbackError='이미지 요청 조회 실패: '+e.message}
+    if(!alive())return;
+    detailValid=true;render();message(feedbackError,!!feedbackError);
    }catch(e){if(alive()){detailValid=false;message('조회 실패: '+e.message,true);el('[data-review-form]').replaceChildren()}}
    finally{if(alive())setWorking(false)}
   }
   el('[data-detail-refresh]').onclick=()=>void loadDetail();
-  await loadDetail();
+  await loadDetail(true);
  }
  q('[data-refresh]').onclick=()=>void refresh(true);q('[data-find]').onclick=()=>void refresh(true);
  q('[data-season]').onchange=()=>void refresh(true);q('[data-wave]').onchange=()=>void refresh(true);
@@ -6257,4 +6317,156 @@ async function ov92Page(ticket,design=false){
  q('[data-manage]').onclick=()=>void manageReviewers();
  const jump=ov96TakeJump(stage);if(jump){q('[data-season]').value=jump.season;q('[data-wave]').value=String(jump.wave<=4?jump.wave:0);q('[data-search]').value=jump.search;}
  await refresh(true);
+}
+
+// V97 — Image-specific design feedback, with immutable review-event attachments.
+const OV97_BUCKET='ov97-design-feedback';
+const OV97_MAX=8;
+const ov97Clamp=n=>Math.max(0,Math.min(1,n));
+const ov97Rect=(a,b)=>{
+ const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(a.x-b.x),h=Math.abs(a.y-b.y);
+ return w>=.008&&h>=.008?{x,y,w,h}:null;
+};
+const ov97RectStyle=r=>r&&['x','y','w','h'].every(k=>Number.isFinite(r[k]))?
+ 'left:'+ov97Clamp(r.x)*100+'%;top:'+ov97Clamp(r.y)*100+'%;width:'+Math.min(ov97Clamp(r.w),1-ov97Clamp(r.x))*100+'%;height:'+Math.min(ov97Clamp(r.h),1-ov97Clamp(r.y))*100+'%;':'';
+function ov97FitImage(img,maxHeight){if(img.naturalHeight&&img.naturalWidth)img.parentElement.style.width=Math.min(img.naturalWidth,img.naturalWidth/img.naturalHeight*maxHeight)+'px'}
+const ov97Bucket=item=>item.kind==='capture'?OV97_BUCKET:OV91_BUCKET;
+function ov97FeedbackNotes(notes,items){
+ return [notes.trim(),...items.map((item,i)=>'['+(i+1)+'] '+item.label+' — '+item.note.trim())].filter(Boolean).join('\n\n');
+}
+function ov97GeneralNote(notes,items){
+ const value=String(notes||'');if(!items.length)return value;
+ const suffix=ov97FeedbackNotes('',items);
+ return value===suffix?'':value.endsWith('\n\n'+suffix)?value.slice(0,-suffix.length-2):value;
+}
+async function ov97Compress(file){
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type)||!file.size||file.size>20*1024*1024)throw Error('JPG, PNG, WEBP 이미지(20MB 이하)만 첨부할 수 있습니다.');
+ const url=URL.createObjectURL(file),img=new Image();
+ try{
+  img.src=url;await img.decode();
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('이미지를 읽을 수 없습니다.');
+  const ratio=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+  const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  let blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.89));
+  if(blob?.size>2097152)blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.7));
+  if(!blob||blob.size>2097152)throw Error('캡처 이미지를 압축할 수 없습니다.');
+  return blob;
+ }finally{URL.revokeObjectURL(url)}
+}
+function ov97FeedbackEditor(host,{alive,report,changed}){
+ let items=[],busy=false,locked=false,seq=0;
+ const q=s=>host.querySelector(s);
+ host.innerHTML='<section class="ov97-editor"><div class="ov97-editor-head"><div><h3>이미지별 추가 수정 요청 <span data-ov97-count>0 / 8</span></h3><p>촬영 사진의 <strong>수정 표시</strong> 버튼을 누르거나 캡처를 붙여넣고, 수정할 위치를 드래그하세요.</p></div><button type="button" data-ov97-add>+ 캡처 첨부</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" multiple data-ov97-files></div><div class="ov97-drop" tabindex="0" data-ov97-drop>Ctrl + V로 캡처 붙여넣기 또는 여기로 이미지 드래그</div><p data-ov97-msg role="status"></p><div class="ov97-cards" data-ov97-cards></div></section>';
+ const finish=()=>{changed?.();};
+ function message(t,bad=false){if(alive()&&host.isConnected){q('[data-ov97-msg]').textContent=t;q('[data-ov97-msg]').classList.toggle('ov89-error',bad)}}
+ function release(item){if(item.kind==='capture'&&item.url)URL.revokeObjectURL(item.url)}
+ function render(){
+  if(!alive()||!host.isConnected)return;
+  q('[data-ov97-count]').textContent=items.length+' / '+OV97_MAX;
+  q('[data-ov97-cards]').innerHTML=items.map((item,i)=>'<article class="ov97-card"><div class="ov97-card-head"><strong>요청 '+(i+1)+' · '+esc(item.label)+'</strong><button type="button" data-remove="'+i+'">삭제</button></div><div class="ov97-preview"><div class="ov97-mark-area" data-area="'+i+'"><img alt="'+esc(item.label)+'" draggable="false"><span class="ov97-mark" '+(!item.rect?'hidden':'')+' style="'+ov97RectStyle(item.rect)+'"></span></div></div><div class="ov97-card-tools"><small>이미지 위에 드래그하여 수정 부위 표시</small><button type="button" data-clear="'+i+'">표시 지우기</button></div><label>수정 요청 사항<textarea data-feedback-note="'+i+'" rows="3" maxlength="1000" placeholder="예: 로고 기울기 수정, 원단 컬러 톤 일치">'+esc(item.note)+'</textarea></label></article>').join('');
+  items.forEach((item,i)=>{
+   const area=q('[data-area="'+i+'"]'),img=area.querySelector('img'),mark=area.querySelector('.ov97-mark');
+   img.onload=()=>ov97FitImage(img,440);if(item.url)img.src=item.url;
+   if(!item.url&&item.kind==='source')void (async()=>{
+    try{const {data,error}=await db.storage.from(OV91_BUCKET).createSignedUrl(item.path,600);if(error||!data?.signedUrl)throw Error('조회 실패');if(!alive()||!area.isConnected)return;item.url=data.signedUrl;img.src=item.url;}
+    catch{if(area.isConnected)message('원본 이미지 조회 실패. 새로 첨부하거나 다시 선택해주세요.',true)}
+   })();
+   let start=null,old=null;
+   const point=e=>{const r=img.getBoundingClientRect();return {x:ov97Clamp((e.clientX-r.left)/r.width),y:ov97Clamp((e.clientY-r.top)/r.height)}};
+   const display=r=>{mark.hidden=!r;mark.style.cssText=ov97RectStyle(r)};
+   area.onpointerdown=e=>{if(locked||busy||!img.complete||!img.naturalWidth||e.button!==0)return;e.preventDefault();start=point(e);old=item.rect;area.setPointerCapture(e.pointerId);display(null)};
+   area.onpointermove=e=>{if(start)display(ov97Rect(start,point(e)))};
+   area.onpointerup=e=>{if(!start)return;const r=ov97Rect(start,point(e));start=null;item.rect=r||old;display(item.rect);finish()};
+   area.onpointercancel=()=>{start=null;display(item.rect)};
+   q('[data-feedback-note="'+i+'"]').oninput=e=>{item.note=e.target.value;finish()};
+   q('[data-clear="'+i+'"]').onclick=()=>{item.rect=null;display(null);finish()};
+   q('[data-remove="'+i+'"]').onclick=()=>{if(locked||busy)return;release(item);items.splice(i,1);render();finish()};
+  });
+  setLocked(locked);
+ }
+ function setLocked(v){
+  locked=v;host.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=v||busy);
+  host.classList.toggle('ov97-locked',v||busy);q('[data-ov97-add]').disabled=v||busy||items.length>=OV97_MAX;
+ }
+ async function addFiles(files){
+  if(locked||busy||!files.length||!alive())return;
+  if(items.length+files.length>OV97_MAX){message('한 번에 최대 8개까지 요청할 수 있습니다.',true);return}
+  busy=true;const n=++seq;setLocked(locked);message('캡처 준비 중…');const staged=[];
+  try{
+   for(const file of files){
+    const blob=await ov97Compress(file);
+    if(!alive()||n!==seq)throw Error('첨부 취소');
+    staged.push({kind:'capture',label:'첨부 캡처',blob,url:URL.createObjectURL(blob),note:'',rect:null,token:crypto.randomUUID()});
+   }
+   items.push(...staged);message('');render();finish();
+  }catch(e){staged.forEach(release);message(e.message,true)}
+  finally{busy=false;if(alive()&&host.isConnected)setLocked(locked);finish()}
+ }
+ function addSource(image,label){
+  if(locked||busy||!alive())return;
+  if(items.length>=OV97_MAX){message('한 번에 최대 8개까지 요청할 수 있습니다.',true);return}
+  items.push({kind:'source',path:image.path,label,note:'',rect:null,url:''});render();finish();
+  const card=q('[data-area="'+(items.length-1)+'"]')?.closest('article');card?.scrollIntoView({block:'nearest',behavior:'smooth'});card?.querySelector('textarea')?.focus({preventScroll:true});
+ }
+ function paste(e){
+  if(locked||busy||!alive())return;
+  const files=Array.from(e.clipboardData?.items||[]).filter(x=>x.kind==='file'&&x.type.startsWith('image/')).map(x=>x.getAsFile()).filter(Boolean);
+  if(files.length){e.preventDefault();void addFiles(files)}
+ }
+ const drop=q('[data-ov97-drop]');
+ drop.ondragover=e=>{e.preventDefault();if(!locked)drop.classList.add('drag')};
+ drop.ondragleave=()=>drop.classList.remove('drag');
+ drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');void addFiles(Array.from(e.dataTransfer?.files||[]))};
+ q('[data-ov97-add]').onclick=()=>q('[data-ov97-files]').click();
+ q('[data-ov97-files]').onchange=e=>{const f=Array.from(e.target.files);e.target.value='';void addFiles(f)};
+ render();
+ return {items:()=>items,addSource,paste,lock:setLocked,busy:()=>busy,dispose:()=>{seq++;items.forEach(release);items=[];host.replaceChildren()}};
+}
+function ov97HistoryHTML(map,id){
+ const items=map.get(String(id))||[];
+ if(!items.length)return '';
+ return '<div class="ov97-history-items">'+items.map((item,i)=>'<figure><div class="ov97-history-img"><div class="ov97-mark-area" data-ov97-himg="'+esc(id)+'|'+i+'"><img alt="'+esc(item.label)+'" loading="lazy"><span class="ov97-mark" '+(!item.rect?'hidden':'')+' style="'+ov97RectStyle(item.rect)+'"></span><small>이미지 불러오는 중…</small></div></div><figcaption><strong>'+(i+1)+'. '+esc(item.label)+'</strong><p>'+esc(item.note)+'</p></figcaption></figure>').join('')+'</div><button type="button" data-ov97-pdf="'+esc(id)+'">수정 요청서 PDF 다운로드</button>';
+}
+async function ov97HistoryImages(root,map,alive){
+ await Promise.all([...root.querySelectorAll('[data-ov97-himg]')].map(async area=>{
+  const [id,index]=area.dataset.ov97Himg.split('|'),item=map.get(id)?.[Number(index)];if(!item)return;
+  const img=area.querySelector('img'),msg=area.querySelector('small');
+  try{
+   const {data,error}=await db.storage.from(ov97Bucket(item)).createSignedUrl(item.path,600);
+   if(error||!data?.signedUrl)throw Error('이미지 조회 실패');
+   if(!alive()||!area.isConnected)return;
+   img.onload=()=>{ov97FitImage(img,250);msg.hidden=true};img.onerror=()=>{msg.textContent='이미지 조회 실패'};img.src=data.signedUrl;
+  }catch{if(area.isConnected)msg.textContent='이미지 조회 실패'}
+ }));
+}
+async function ov97BuildFeedbackPDF(product,event,items,alive){
+ const pages=[];await document.fonts?.ready;
+ for(const [index,item] of items.entries()){
+  if(!alive())throw Error('작업이 취소되었습니다.');
+  const img=await ov89Image(ov97Bucket(item),item.path);
+  try{
+   const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=1131;
+   const ctx=canvas.getContext('2d',{alpha:false}),font=(size,weight=400)=>ctx.font=weight+' '+size+'px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+   const fill=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+   const line=(s,x,y,color='#162239')=>{ctx.fillStyle=color;ctx.fillText(s,x,y)};
+   font(31,700);const title=ov89Wrap(ctx,product.name||product.style_code,1480).slice(0,3);
+   const top=164+title.length*39;
+   font(26);const general=index===0?ov97GeneralNote(event.notes,items):'';const notes=ov89Wrap(ctx,[item.note,general?'공통 메모: '+general:''].filter(Boolean).join('\n\n'),645),limit=Math.floor((1050-top-80)/35);
+   for(let offset=0;offset<notes.length;offset+=limit){
+    fill('#fff',0,0,1600,1131);fill('#2455cf',0,0,1600,78);font(30,700);line('Outdoor Voices  |  디자인 수정 요청서',55,49,'#fff');
+    font(31,700);title.forEach((t,i)=>line(t,55,125+i*39));font(22);
+    line([product.style_code,product.color_code,product.color,product.season+' '+product.wave+'차 발매',event.revision+'차 촬영본'].filter(Boolean).join('  ·  '),55,top-23);
+    fill('#e1e7ef',55,top,1490,2);font(24,700);line((index+1)+'. '+item.label,55,top+42);line('수정 요청 사항',860,top+42);
+    const iw=img.width||img.naturalWidth,ih=img.height||img.naturalHeight,ratio=Math.min(750/iw,(1020-top-70)/ih),w=iw*ratio,h=ih*ratio,x=55+(750-w)/2,y=top+65;
+    ctx.drawImage(img,x,y,w,h);
+    if(item.rect){const r=item.rect;ctx.strokeStyle='#e11d20';ctx.lineWidth=5;ctx.strokeRect(x+r.x*w,y+r.y*h,r.w*w,r.h*h)}
+    font(26);notes.slice(offset,offset+limit).forEach((t,i)=>line(t,860,top+85+i*35));
+    fill('#e1e7ef',55,1068,1490,2);font(18);line('작성: '+(event.reviewer_name||'')+'  ·  '+ov91Date(event.created_at),55,1100,'#52647a');line('요청 '+(index+1)+' / '+items.length,1390,1100,'#52647a');
+    const jpeg=canvas.toDataURL('image/jpeg',.88).split(',')[1];pages.push({width:1600,height:1131,bytes:Uint8Array.from(atob(jpeg),c=>c.charCodeAt(0))});
+    if(pages.length>50)throw Error('요청서가 너무 깁니다.');
+   }
+  }finally{img.close?.()}
+ }
+ return new Blob([ov89PDFBytes(pages)],{type:'application/pdf'});
 }
