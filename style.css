@@ -2657,3 +2657,19 @@ dialog.ov92-dialog.ov97-dialog{width:min(1320px,calc(100% - 28px))}
 .ov104-buttons .primary{background:#2455d8;border-color:#2455d8;color:#fff}
 .ov104-buttons .primary:disabled{opacity:.55}
 @media(max-width:760px){.ov105-overview{padding:15px;gap:12px}.ov105-tabs{padding:0 15px;gap:15px}.ov105-detail-filters{padding:0 15px}.ov105-overview-progress{max-width:none}.ov105-export{margin-left:0}}
+
+/* V107 — compact approval workflow and optional revision comparison */
+.ov107-approve{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border:1px solid #dce1e8;background:#fff;border-radius:5px;padding:13px 15px;margin:14px 0 8px}
+.ov107-approve>div:first-child strong{display:block;font-size:14px;color:#202938}
+.ov107-approve small{display:block;color:#667085;font-size:12px;margin-top:4px}
+.ov92-page [data-approve-bar][hidden],.ov92-page [data-pdf-bar][hidden],.ov89-page [data-quick-next][hidden],.ov89-page [data-review-list][hidden]{display:none!important}
+.ov107-verify>summary{cursor:pointer;font-size:13px;font-weight:600;color:#526075;padding:2px 0}
+.ov107-verify:not([open]){padding:10px 13px}
+.ov107-verify[open]>summary{margin-bottom:12px}
+.ov92-page .ov92-stats{display:flex;gap:22px;border-bottom:1px solid #e4e6e9;margin:12px 0 16px;overflow-x:auto}
+.ov92-page .ov92-stat{background:transparent;border:0;border-radius:0;border-bottom:2px solid transparent;display:flex;align-items:center;gap:7px;padding:11px 1px;min-height:0;white-space:nowrap;flex:0 0 auto}
+.ov92-page .ov92-stat span{font-size:13px;color:#586475}
+.ov92-page .ov92-stat strong{font-size:12px;color:#68768a}
+.ov92-page .ov92-stat[aria-pressed=true]{background:transparent;border-bottom-color:#2455d8}
+.ov92-page .ov92-stat[aria-pressed=true] :is(span,strong){color:#2455d8}
+.ov96-table td .ov96-tag{white-space:normal}
