@@ -2182,3 +2182,49 @@ dialog.product-editor .ov88-options-head h3{margin:0;padding:0;border:0;display:
 .ov88-status.ov88-error{color:#b42318}
 .ov88-options button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:480px){dialog.product-editor .ov88-options{padding:12px}.ov88-stock th,.ov88-stock td{padding:7px 6px}.ov88-stock{font-size:11px}.ov88-controls{gap:6px}}
+
+/* V89 — season release plan and studio shooting guide */
+.ov89-page{padding:22px}
+.ov89-toolbar,.ov89-search{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ov89-toolbar>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ov89-toolbar label{display:flex;align-items:center;gap:8px;font-weight:600;color:#455369;font-size:13px}
+.ov89-toolbar select{min-width:104px}
+.ov89-search input{flex:1;min-width:190px;max-width:620px}
+.ov89-search span{font-size:13px;font-weight:600;color:#526075}
+.ov89-page [data-status]{font-size:13px;color:#526075;margin:8px 0}
+.ov89-page [data-status]:empty{display:none}
+.ov89-page [data-status].ov89-error{color:#b42318}
+.ov89-table-wrap{overflow:auto}
+.ov89-table{min-width:720px;width:100%;border-collapse:collapse}
+.ov89-table th{background:#f3f5f8;white-space:nowrap;text-align:left}
+.ov89-table td,.ov89-table th{padding:13px 12px;border-bottom:1px solid #e4e9f1;vertical-align:middle;font-size:13px}
+.ov89-table strong{display:block;font-size:14px;color:#172335}
+.ov89-table small,.ov89-candidate small,.ov89-detail small{display:block;color:#667085;margin-top:4px;font-size:12px;overflow-wrap:anywhere}
+.ov89-guide-preview{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov89-tag{display:inline-block;padding:5px 8px;border-radius:5px;background:#f0f3f6;color:#667085;white-space:nowrap;font-size:12px}
+.ov89-tag.ready{background:#e9f1ff;color:#2455db}
+.ov89-delete{color:#b42318}
+.ov89-empty{padding:35px 12px;text-align:center;color:#667085}
+.ov89-page input[type=checkbox],.ov89-dialog input[type=checkbox]{width:17px;height:17px;accent-color:#2455db;flex:none;margin:0}
+dialog.ov89-dialog{width:min(780px,calc(100% - 26px));max-height:90vh;padding:0;border:0;border-radius:10px;overflow:auto;box-shadow:0 15px 60px #0003}
+.ov89-dialog::backdrop{background:#17233588}
+.ov89-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-bottom:1px solid #e4e9f1}
+.ov89-dialog-head h2{margin:0;font-size:20px}
+.ov89-dialog-head button{font-size:22px;padding:0 10px}
+.ov89-dialog-body{padding:20px 24px}
+.ov89-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.ov89-form-grid label,.ov89-field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#455369}
+.ov89-form-grid input,.ov89-form-grid select,.ov89-field textarea,.ov89-field input,.ov89-dialog [data-find]{width:100%;min-width:0}
+.ov89-field textarea{resize:vertical;line-height:1.55}
+.ov89-help,.ov89-dialog [data-msg]{font-size:13px;color:#526075}
+.ov89-candidates{max-height:45vh;overflow:auto;border:1px solid #e4e9f1;border-radius:6px}
+.ov89-candidate{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #e4e9f1;cursor:pointer}
+.ov89-candidate>span{flex:1;min-width:0}
+.ov89-dialog-footer{display:flex;justify-content:flex-end;margin-top:16px}
+.ov89-detail{padding:12px 14px;background:#f3f6fb;border-radius:6px;margin-bottom:16px}
+.ov89-refs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.ov89-refs>div{min-width:0;border:1px solid #e4e9f1;padding:7px;border-radius:6px}
+.ov89-refs img{width:100%;height:130px;object-fit:contain;background:#f5f7fa}
+.ov89-refs small{display:block;margin:6px 0;color:#667085}
+.ov89-refs button{font-size:12px}
+@media(max-width:600px){.ov89-page{padding:12px}.ov89-dialog-body,.ov89-dialog-head{padding:14px}.ov89-refs img{height:90px}.ov89-form-grid{grid-template-columns:1fr}.ov89-toolbar>div{width:100%}}
