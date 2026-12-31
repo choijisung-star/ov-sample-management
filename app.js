@@ -2975,7 +2975,7 @@ async function refresh(){
     else if(previousColor!==color)tr.classList.add('ov87-color-start');
    }
    previousStyle=style;previousColor=color;
-   tr.innerHTML='<td class="rental-select-cell"></td><td></td>'+fields.filter(f=>f[0]!=='notes').map(f=>f[0]==='category'?ovCategoryCell(r,type):['name','style_code'].includes(f[0])&&admin()&&r[f[0]]?`<td><button type="button" class="product-name-edit" title="상품 정보 수정" aria-label="${esc(r[f[0]])} 상품 정보 수정">${esc(r[f[0]])}</button></td>`:`<td>${esc(r[f[0]])}</td>`).join('')+`<td class="inventory-available"><strong>${esc(ov63StockText(availableMap.get(r.id)))}</strong></td><td>${esc(r.quantity)}</td>`;
+   tr.innerHTML='<td class="rental-select-cell"></td><td></td>'+fields.filter(f=>f[0]!=='notes').map(f=>f[0]==='category'?ovCategoryCell(r,type):f[0]==='release_date'&&r.ov95_style_info?.source==='27SS_스타일시트'?'<td>'+esc(r.release_date||r.ov95_style_info.release_period||'미정')+(r.ov95_style_info.release_wave?'<small class="ov95-wave">'+esc(r.ov95_style_info.release_wave+'차')+'</small>':'')+'</td>':['name','style_code'].includes(f[0])&&admin()&&r[f[0]]?`<td><button type="button" class="product-name-edit" title="상품 정보 수정" aria-label="${esc(r[f[0]])} 상품 정보 수정">${esc(r[f[0]])}</button></td>`:`<td>${esc(r[f[0]])}</td>`).join('')+`<td class="inventory-available"><strong>${esc(ov63StockText(availableMap.get(r.id)))}</strong></td><td>${esc(r.quantity)}</td>`;
    body.append(tr);renderImageDrop(tr.children[1],r,refresh);
    const current=()=>viewCurrent()&&viewMode==='table'&&tr.isConnected;tr.firstChild.append(ov63BindPick(tr,r,current));
    if(admin()){const openEdit=()=>{if(current()&&admin()&&!document.querySelector('dialog[open]'))editItem(type,r,refresh);};tr.querySelectorAll('.product-name-edit').forEach(b=>b.onclick=openEdit);}
@@ -3223,6 +3223,13 @@ function ov88BindSiblingOptions(d,row,alive,isBlocked,switchOption,expanded=fals
  return sync;
 }
 // V85 — one product detail / editor entry point. The same layout is read-only for members.
+// V95: Imported style-level information is separate from physical stock and option SKU.
+function ov95StyleSection(row){
+ const m=row?.ov95_style_info;if(!m||m.source!=='27SS_스타일시트')return '';
+ const fields=[['생산 상태',m.production_status],['스타일시트 SKU',m.style_sku],['발매 차수',m.release_wave?m.release_wave+'차':'미정'],['발매 예정',m.release_period||'미정'],['원단',m.fabric],['착장 사이즈',m.fitting_size]];
+ return '<section class="editor-section ov95-style-info"><h3>27SS 스타일시트 정보</h3><div class="editor-grid">'+fields.filter(([,value])=>value).map(([label,value])=>'<div class="editor-field'+(label==='원단'||label==='착장 사이즈'?' editor-wide':'')+'"><span>'+esc(label)+'</span><div class="ov85-read-value">'+esc(value)+'</div></div>').join('')+'</div></section>';
+}
+function ov95ReleaseLabel(r){return r.release_date||r.release_period||'미정';}
 function editItem(type,r,refresh,{parent=null,trigger=null,openOptions=false}={}){
  const canEdit=admin();
  if(!profile?.is_active||(!r&&!canEdit)||!['sample','prop'].includes(type)||!ov62CanOpen(parent,[...document.querySelectorAll('dialog[open]')])||document.querySelector('#editor'))return;
@@ -3255,6 +3262,7 @@ d.innerHTML=`<form class="editor-form"><div class="editor-header"><div><h2 id="e
   </section>`:''}
   <section class="editor-section"><h3>기본 정보</h3><div class="editor-grid">${field('name',true)}${field('season')}${field('category')}${field('release_date')}${field('style_code')}</div></section>
   <section class="editor-section"><h3>상품 식별 및 옵션</h3><div class="editor-grid">${field('sku')}${field('barcode')}${field('color')}${field('color_code')}${field('size')}${field('location')}${canEdit?`<label class="editor-field editor-wide"><span>총 보유 수량</span><input name="quantity" type="number" min="0" step="1" value="${r?.quantity??0}" max="1000000" ${qtyEditable?'':'disabled'} required>${r?(qtyEditable?'<small>총 보유 수량을 직접 수정할 수 있습니다. 대여 중인 재고의 감소는 제한됩니다.</small>':'<small>직접 수정은 최고 관리자·부관리자만 가능합니다. 재고 관리자는 엑셀 재고 관리를 이용하세요.</small>'):''}</label>`:`<div class="editor-field editor-wide"><span>총 보유 수량</span><div class="ov85-read-value">${esc(r?.quantity??0)}</div></div>`}</div></section>
+  ${ov95StyleSection(r)}
   <section class="editor-section"><h3>비고</h3><div class="editor-grid">${field('notes',true)}</div></section>
  </div>
 </div><div class="editor-footer"><p id="editStatus" role="status" aria-live="polite"></p><div class="editor-actions"><button type="button" id="closeEdit" class="${canEdit?'editor-secondary':'primary'}">${canEdit?'취소':'닫기'}</button>${canEdit?'<button class="primary">저장하기</button>':''}</div></div></form>`;
@@ -5434,7 +5442,7 @@ async function ov89Page(name,ticket){
   const rows=scope(),by=lookup(),seasonCount=catalog.filter(g=>g.season===season).length;
   const done=r=>!!(ov89Text(r.guide)||(r.images||[]).length);
   q('[data-results]').innerHTML=rows.length?'<table class="ov89-table"><thead><tr>'+(guideMode?'<th><input type="checkbox" data-select-all aria-label="검색 결과 전체 선택"></th>':'')+'<th>상품명 / 품번</th><th>컬러</th><th>발매일</th><th>보유 수량</th><th>가이드</th><th>관리</th></tr></thead><tbody>'+rows.map(r=>{
-   const g=by.get(ov89Key(r));return '<tr>'+ (guideMode?'<td><input type="checkbox" aria-label="'+esc(r.name+' '+r.color_code)+' 선택" data-pick="'+esc(r.id)+'" '+(selected.has(r.id)?'checked':'')+'></td>':'')+'<td><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(r.release_date||'미정')+'</td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td><span class="ov89-tag '+(done(r)?'ready':'')+'">'+(done(r)?'작성됨':'미작성')+'</span>'+(guideMode&&r.guide?'<small class="ov89-guide-preview">'+esc(r.guide)+'</small>':'')+'</td><td><button data-edit="'+esc(r.id)+'">'+(guideMode?(write?'가이드 수정':'가이드 보기'):(write?'일정 수정':'보기'))+'</button>'+(!guideMode&&write&&!done(r)?' <button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</td></tr>';
+   const g=by.get(ov89Key(r));return '<tr>'+ (guideMode?'<td><input type="checkbox" aria-label="'+esc(r.name+' '+r.color_code)+' 선택" data-pick="'+esc(r.id)+'" '+(selected.has(r.id)?'checked':'')+'></td>':'')+'<td><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(ov95ReleaseLabel(r))+'</td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td><span class="ov89-tag '+(done(r)?'ready':'')+'">'+(done(r)?'작성됨':'미작성')+'</span>'+(guideMode&&r.guide?'<small class="ov89-guide-preview">'+esc(r.guide)+'</small>':'')+'</td><td><button data-edit="'+esc(r.id)+'">'+(guideMode?(write?'가이드 수정':'가이드 보기'):(write?'일정 수정':'보기'))+'</button>'+(!guideMode&&write&&!done(r)?' <button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</td></tr>';
   }).join('')+'</tbody></table>':'<div class="ov89-empty">'+(!loaded?'발매 목록을 불러오지 못했습니다. 새로고침해주세요.':esc(season)+' '+wave+'차 발매에 등록된 상품이 없습니다.'+(!guideMode&&write?(seasonCount?' <br>ERP·샘플 목록에 '+seasonCount+'개 품번·컬러가 있습니다. 발매 상품 추가에서 선택해주세요.':' <br>이 시즌으로 등록된 상품이 없습니다. ERP 상품의 품번과 시즌을 확인해주세요.'):' <br>발매 일정 관리에서 해당 차수에 상품을 등록하면 표시됩니다.'))+'</div>';
   sync();
  }
@@ -5478,7 +5486,7 @@ async function ov89Page(name,ticket){
  function openEdit(record){
   if(!current()||busy)return;
   const {d,q,close,setBusy}=ov89Dialog(guideMode?'촬영 가이드':'발매 일정', '<div class="ov89-detail"><strong>'+esc(record.name)+'</strong><small>'+esc([record.style_code,record.color_code,record.color].filter(Boolean).join(' · '))+'</small></div>'+
-   (guideMode?'<label class="ov89-field">촬영 요청 사항<textarea data-guide rows="8" maxlength="4000" placeholder="예: 정면·후면 / 로고 확대 / 컬러 및 원단 참고사항" '+(write?'':'readonly')+'>'+esc(record.guide)+'</textarea></label><div class="ov89-refs" data-refs></div>'+(write?'<label class="ov89-field">참고 이미지 첨부 (최대 3장, 장당 5MB)<input type="file" data-file accept="image/jpeg,image/png,image/webp" multiple></label>':''):'<div class="ov89-form-grid"><label>발매 차수<select data-wave '+(write?'':'disabled')+'>'+ov89Waves(record.wave)+'</select></label><label>발매 예정일<input type="date" data-date value="'+esc(record.release_date||'')+'" '+(write?'':'disabled')+'></label></div>')+
+   (guideMode?'<label class="ov89-field">촬영 요청 사항<textarea data-guide rows="8" maxlength="4000" placeholder="예: 정면·후면 / 로고 확대 / 컬러 및 원단 참고사항" '+(write?'':'readonly')+'>'+esc(record.guide)+'</textarea></label><div class="ov89-refs" data-refs></div>'+(write?'<label class="ov89-field">참고 이미지 첨부 (최대 3장, 장당 5MB)<input type="file" data-file accept="image/jpeg,image/png,image/webp" multiple></label>':''):'<div class="ov89-form-grid"><label>발매 차수<select data-wave '+(write?'':'disabled')+'>'+ov89Waves(record.wave)+'</select></label><label>발매 예정일<input type="date" data-date value="'+esc(record.release_date||'')+'" '+(write?'':'disabled')+'></label></div>'+(record.release_period?'<p class="ov89-help">스타일시트 예정: '+esc(record.release_period)+'</p>':''))+
    '<p data-msg role="status"></p>'+(write?'<div class="ov89-dialog-footer"><button class="primary" data-save>저장하기</button></div>':''));
   let working=false,kept=[...(record.images||[])],files=[],objectURLs=[];
   const alive=()=>current()&&d.isConnected;
@@ -5587,7 +5595,7 @@ async function ov89BuildGuidePDF(rows,catalog,current,progress){
     fill('#ffffff',0,0,1600,1131);fill('#2455db',0,0,1600,78);
     font(30,700);line('Outdoor Voices  |  '+r.season+' '+r.wave+'차 발매 · 제품컷 촬영 가이드',56,49,'#ffffff');
     font(30,600);titleLines.forEach((t,i)=>line(t,56,122+i*37));
-    font(22);line([r.style_code,r.color_code,r.color,'발매 '+(r.release_date||'미정')].filter(Boolean).join('  ·  '),56,headerEnd-10,'#53647a');
+    font(22);line([r.style_code,r.color_code,r.color,'발매 '+ov95ReleaseLabel(r)].filter(Boolean).join('  ·  '),56,headerEnd-10,'#53647a');
     fill('#e4e9f1',56,headerEnd,1488,2);
     font(23,700);line(part?'참고 이미지 (첫 페이지)':'도식화 / 촬영 참고 이미지',56,headerEnd+44);line('촬영 요청 사항',822,headerEnd+44);
     if(part===0&&assets.length){

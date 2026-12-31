@@ -2356,3 +2356,6 @@ button.ov92-granted{color:#16734a;border-color:#9fcbb2;background:#f0faf4}
 .ov93-flow>span{font-size:19px;color:#667085;text-align:center}
 .ov93-history-mark{font-size:11px;color:#667085}
 @media(max-width:560px){.ov93-flow{grid-template-columns:1fr}.ov93-flow>span{transform:rotate(90deg);line-height:1}}
+
+/* V95 imported style metadata */
+.ov95-style-info .ov85-read-value{white-space:pre-line;overflow-wrap:anywhere}.ov95-wave{display:block;margin-top:3px;color:var(--muted,#64748b);font-size:11px}
