@@ -6119,24 +6119,37 @@ async function ov92Page(ticket,design=false){
  const c=$('#content'),user=profile.id,current=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true;
  const seasons=ov94ReleaseSeasons(Array.from({length:12},(_,i)=>{const y=Number(today().slice(2,4))+2-Math.floor(i/2);return String(y).padStart(2,'0')+(i%2?'SS':'FW')}));
  let offset=0,state='all',rows=[],counts={},more=false,busy=false,mayReview=false,owner=false,scope={p_season:'',p_wave:0,p_search:''},workLatest=null;
- c.innerHTML='<section class="panel ov92-page"><div class="ov92-head"><div><h2>'+team+'팀 촬영본 검수</h2><p data-permission></p></div><div><button data-manage hidden>컨펌 권한 관리</button> <button data-refresh>새로고침</button></div></div><div class="ov92-stats">'+Object.entries(labels).map(([k,label])=>'<button type="button" class="ov92-stat" data-state="'+k+'" aria-pressed="'+(k===state)+'"><span>'+label+'</span><strong data-count="'+k+'">—</strong></button>').join('')+'</div><div class="ov91-filters"><label>시즌<select data-season><option value="">전체 시즌</option>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><label>발매 차수<select data-wave><option value="0">전체 차수</option>'+ov89Waves(0)+'</select></label><label>상품 검색<input type="search" data-search maxlength="200" placeholder="상품명 / 품번 / 컬러 / 스튜디오"></label><button data-find>검색</button></div><p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-list></div><div class="ov90-pager"><button data-prev>이전</button><span data-page></span><button data-next>다음</button></div></section>';
+ const picked=new Map(),teamKey=design?'design':'marketing';
+ c.innerHTML='<section class="panel ov92-page"><div class="ov92-head"><div><h2>'+team+'팀 촬영본 검수</h2><p data-permission></p></div><div><button data-manage hidden>컨펌 권한 관리</button> <button data-refresh>새로고침</button></div></div><div class="ov92-stats">'+Object.entries(labels).map(([k,label])=>'<button type="button" class="ov92-stat" data-state="'+k+'" aria-pressed="'+(k===state)+'"><span>'+label+'</span><strong data-count="'+k+'">—</strong></button>').join('')+'</div><div class="ov91-filters"><label>시즌<select data-season><option value="">전체 시즌</option>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><label>발매 차수<select data-wave><option value="0">전체 차수</option>'+ov89Waves(0)+'</select></label><label>상품 검색<input type="search" data-search maxlength="200" placeholder="상품명 / 품번 / 컬러 / 스튜디오"></label><button data-find>검색</button></div><div class="ov99-batch"><div><strong>스튜디오 보정 요청서</strong><small data-batch-hint></small></div><div class="ov99-batch-actions"><span data-picked>0건 선택</span><button type="button" data-clear-pick>선택 해제</button><button type="button" class="primary" data-batch-pdf>선택 요청 PDF 다운로드</button></div></div><p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-list></div><div class="ov90-pager"><button data-prev>이전</button><span data-page></span><button data-next>다음</button></div></section>';
  const q=s=>c.querySelector(s),say=(v,error=false)=>{if(current()){q('[data-status]').textContent=v;q('[data-status]').classList.toggle('ov89-error',error)}};
+ const validScope=()=>!!scope.p_season&&scope.p_wave>=1&&scope.p_wave<=4;
+ const selectable=r=>mayReview&&validScope()&&ov99Eligible(r,workLatest,teamKey);
  function sync(){
   if(!current())return;
   c.querySelectorAll('button,select,input').forEach(el=>el.disabled=busy);
   q('[data-manage]').hidden=!owner;q('[data-prev]').disabled=busy||offset===0;q('[data-next]').disabled=busy||!more;
   q('[data-page]').textContent=(Math.floor(offset/30)+1)+' 페이지';
+  const visible=rows.filter(selectable);
+  const all=q('[data-pick-page]');
+  if(all){all.disabled=busy||!visible.length;all.checked=visible.length>0&&visible.every(r=>picked.has(String(r.release_id)));all.indeterminate=!all.checked&&visible.some(r=>picked.has(String(r.release_id)))}
+  for(const cb of c.querySelectorAll('[data-batch-pick]')){
+   const r=rows[Number(cb.dataset.batchPick)];cb.disabled=busy||!r||!selectable(r);cb.checked=!!r&&picked.has(String(r.release_id));
+  }
+  q('[data-picked]').textContent=picked.size+'건 선택';
+  q('[data-clear-pick]').disabled=busy||!picked.size;
+  q('[data-batch-pdf]').disabled=busy||!mayReview||!workLatest||!validScope()||!picked.size;
+  q('[data-batch-hint]').textContent=!mayReview?'해당 팀 컨펌 담당자와 최고 관리자만 출력할 수 있습니다.':!validScope()?'시즌과 1~4차 발매 차수를 먼저 선택해주세요.':!workLatest?'보정 작업 현황 확인 후 선택할 수 있습니다.':'현재 추가 보정 요청만 선택 · 내부 수정 및 수정본 수령 제외 · 최대 '+OV99_MAX+'건';
   for(const b of c.querySelectorAll('[data-state]')){b.setAttribute('aria-pressed',String(b.dataset.state===state));b.querySelector('strong').textContent=counts[b.dataset.state]??'—'}
   q('[data-permission]').textContent=(design?'마케팅 확인 완료된 최신 촬영본만 표시됩니다. ':'')+(mayReview?'최신 촬영본의 '+team+' 확인 및 추가 보정 요청을 등록할 수 있습니다.':'조회 전용 · 컨펌 등록은 지정된 '+team+' 담당자 또는 최고 관리자만 가능합니다.');
  }
  function render(){
   if(!current())return;
-  q('[data-list]').innerHTML=rows.length?'<table class="ov89-table ov92-table"><thead><tr><th>상품명 / 품번</th><th>컬러</th><th>발매</th><th>촬영 차수</th><th>'+team+' 상태</th><th>보정 작업</th>'+(design?'<th>마케팅 확인자</th>':'')+'<th>확인자</th><th>관리</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr><td><strong>'+esc(r.name||r.style_code)+'</strong><small>'+esc(r.style_code)+'</small></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(r.season)+' '+esc(r.wave)+'차</td><td>'+esc(r.revision)+'차<small>'+esc(ov91Date(r.created_at))+'</small></td><td>'+tag(r.state)+'</td><td>'+((()=>{const w=workLatest?.get(String(r.release_id))?.[design?'design':'marketing'];return ov98MatchesRow(w,r)?ov98Tag(w)+(w.assignee?'<small>'+esc(w.assignee)+'</small>':''):w?'<small>이전 보정 이력</small>':r.state==='changes'&&workLatest?'<small>작업 미등록</small>':'—'})())+'</td>'+(design?'<td>'+esc(r.marketing_reviewer||'—')+'</td>':'')+'<td>'+esc(r.reviewer_name||'—')+(r.reviewed_at?'<small>'+esc(ov91Date(r.reviewed_at))+'</small>':'')+'</td><td><button data-open="'+i+'">'+(mayReview?'검수하기':'상세 보기')+'</button></td></tr>').join('')+'</tbody></table>':'<div class="ov89-empty">'+(design?'해당 조건의 디자인 검수 대상이 없습니다. 마케팅 확인 완료 후 표시됩니다.':'해당 조건의 촬영 결과가 없습니다. 촬영 결과 관리에서 이미지를 등록하면 검수 목록에 표시됩니다.')+'</div>';
+  q('[data-list]').innerHTML=rows.length?'<table class="ov89-table ov92-table"><thead><tr><th class="ov99-check"><input type="checkbox" data-pick-page aria-label="현재 페이지 전달 대상 전체 선택"></th><th>상품명 / 품번</th><th>컬러</th><th>발매</th><th>촬영 차수</th><th>'+team+' 상태</th><th>보정 작업</th>'+(design?'<th>마케팅 확인자</th>':'')+'<th>확인자</th><th>관리</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr><td class="ov99-check"><input type="checkbox" data-batch-pick="'+i+'" aria-label="'+esc((r.name||r.style_code)+' '+r.color_code+' 수정 요청 선택')+'"></td><td><strong>'+esc(r.name||r.style_code)+'</strong><small>'+esc(r.style_code)+'</small></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(r.season)+' '+esc(r.wave)+'차</td><td>'+esc(r.revision)+'차<small>'+esc(ov91Date(r.created_at))+'</small></td><td>'+tag(r.state)+'</td><td>'+((()=>{const w=workLatest?.get(String(r.release_id))?.[design?'design':'marketing'];return ov98MatchesRow(w,r)?ov98Tag(w)+(w.assignee?'<small>'+esc(w.assignee)+'</small>':''):w?'<small>이전 보정 이력</small>':r.state==='changes'&&workLatest?'<small>작업 미등록</small>':'—'})())+'</td>'+(design?'<td>'+esc(r.marketing_reviewer||'—')+'</td>':'')+'<td>'+esc(r.reviewer_name||'—')+(r.reviewed_at?'<small>'+esc(ov91Date(r.reviewed_at))+'</small>':'')+'</td><td><button data-open="'+i+'">'+(mayReview?'검수하기':'상세 보기')+'</button></td></tr>').join('')+'</tbody></table>':'<div class="ov89-empty">'+(design?'해당 조건의 디자인 검수 대상이 없습니다. 마케팅 확인 완료 후 표시됩니다.':'해당 조건의 촬영 결과가 없습니다. 촬영 결과 관리에서 이미지를 등록하면 검수 목록에 표시됩니다.')+'</div>';
   sync();
  }
  async function refresh(reset=false){
   if(!current()||busy)return;
-  if(reset){offset=0;scope={p_season:q('[data-season]').value,p_wave:Number(q('[data-wave]').value),p_search:q('[data-search]').value.trim()}}
+  if(reset){picked.clear();offset=0;scope={p_season:q('[data-season]').value,p_wave:Number(q('[data-wave]').value),p_search:q('[data-search]').value.trim()}}
   busy=true;sync();say('컨펌 목록 조회 중…');
   try{
    const result=await rpc(prefix+'_worklist',{...scope,p_state:state,p_offset:offset});
@@ -6145,9 +6158,12 @@ async function ov92Page(ticket,design=false){
    rows=result.rows.slice(0,30);more=result.rows.length>30;counts=result.counts;mayReview=result.can_review===true;owner=result.is_owner===true;
    if(offset>0&&!rows.length){offset=Math.max(0,offset-30);busy=false;return await refresh()}
    workLatest=null;
-   try{workLatest=await ov98ReadLatest(rows.map(r=>r.release_id),current);if(!current())return;say('')}
+   try{workLatest=await ov98ReadLatest(rows.map(r=>r.release_id),current);if(!current())return;
+    let dropped=0;for(const r of rows){const id=String(r.release_id),old=picked.get(id);if(old&&(!selectable(r)||!ov99SameRow(old,r))){picked.delete(id);dropped++}}
+    say(dropped?'상태가 변경된 '+dropped+'건을 선택에서 제외했습니다.':'')
+   }
    catch(e){if(!current())return;say('보정 작업 현황 조회 실패: '+e.message,true)}
-  }catch(e){if(current()){rows=[];counts={};more=false;mayReview=false;owner=false;say('조회 실패: '+e.message,true)}}
+  }catch(e){if(current()){rows=[];counts={};more=false;mayReview=false;owner=false;workLatest=null;picked.clear();say('조회 실패: '+e.message,true)}}
   finally{if(current()){busy=false;render()}}
  }
  async function manageReviewers(){
@@ -6347,6 +6363,32 @@ async function ov92Page(ticket,design=false){
  q('[data-next]').onclick=()=>{if(!busy&&more){offset+=30;void refresh()}};
  c.querySelectorAll('[data-state]').forEach(b=>b.onclick=()=>{if(!busy){state=b.dataset.state;void refresh(true)}});
  q('[data-list]').onclick=e=>{const b=e.target.closest('[data-open]');if(b&&!busy&&rows[Number(b.dataset.open)])void openDetail(rows[Number(b.dataset.open)])};
+ q('[data-list]').onchange=e=>{
+  if(busy||!current())return;
+  if(e.target.hasAttribute('data-pick-page')){
+   const visible=rows.filter(selectable);
+   if(e.target.checked){
+    if(new Set([...picked.keys(),...visible.map(r=>String(r.release_id))]).size>OV99_MAX){say('한 번에 최대 '+OV99_MAX+'건씩 선택해주세요.',true);sync();return}
+    for(const r of visible)picked.set(String(r.release_id),{...r});
+   }else for(const r of visible)picked.delete(String(r.release_id));
+  }else if(e.target.hasAttribute('data-batch-pick')){
+   const r=rows[Number(e.target.dataset.batchPick)];if(!r||!selectable(r)){sync();return}
+   if(e.target.checked){if(picked.size>=OV99_MAX){say('한 번에 최대 '+OV99_MAX+'건씩 선택해주세요.',true);sync();return}picked.set(String(r.release_id),{...r})}
+   else picked.delete(String(r.release_id));
+  }
+  say('');sync();
+ };
+ q('[data-clear-pick]').onclick=()=>{if(!busy){picked.clear();sync();say('')}};
+ q('[data-batch-pdf]').onclick=async()=>{
+  if(!current()||busy||!mayReview||!workLatest||!validScope()||!picked.size)return;
+  const selection=[...picked.values()].sort((a,b)=>String(a.style_code).localeCompare(String(b.style_code))||String(a.color_code).localeCompare(String(b.color_code)));
+  busy=true;sync();say('선택 요청의 최신 상태 확인 중…');
+  try{
+   const pdf=await ov99BuildBatch(selection,teamKey,current,(message)=>say(message));
+   if(current()){ov89Download(pdf,'OV_'+scope.p_season+'_'+scope.p_wave+'차_'+team+'_스튜디오수정요청_'+today()+'.pdf');say(selection.length+'건 PDF 다운로드 준비 완료. 전달 및 작업 상태 변경은 별도로 진행해주세요.')}
+  }catch(e){say('PDF 생성 중단: '+e.message,true)}
+  finally{if(current()){busy=false;sync()}}
+ };
  q('[data-manage]').onclick=()=>void manageReviewers();
  const jump=ov96TakeJump(stage);if(jump){q('[data-season]').value=jump.season;q('[data-wave]').value=String(jump.wave<=4?jump.wave:0);q('[data-search]').value=jump.search;}
  await refresh(true);
@@ -6593,4 +6635,116 @@ function ov98WorkflowPanel(host,{product,currentReview,team,snapshot,rows,ready,
   if(['internal','internal_done'].includes(status)&&!assignee){msg.textContent='내부 수정 담당자를 입력해주세요.';return}
   onSave({p_release:product.release_id,p_review:currentId,p_team:team,p_previous:active?.id||null,p_status:status,p_note:note,p_assignee:assignee,p_due:due},msg);
  };
+}
+
+// V99 — selected current studio correction requests, combined into a single A4 PDF.
+const OV99_MAX=30;
+function ov99SameRow(a,b){
+ return String(a.release_id)===String(b.release_id)&&a.state===b.state&&Number(a.revision)===Number(b.revision)&&a.reviewed_at===b.reviewed_at&&a.season===b.season&&Number(a.wave)===Number(b.wave);
+}
+function ov99Eligible(row,work,team){
+ if(!work||row.state!=='changes'||!row.reviewed_at)return false;
+ const event=work.get(String(row.release_id))?.[team];
+ return !ov98MatchesRow(event,row)||event.status==='studio';
+}
+async function ov99CurrentRequest(row,team,work,alive){
+ const info=await rpc('ov93_detail',{p_release:row.release_id});
+ if(!alive())throw Error('작업이 취소되었습니다.');
+ if(!info||!Array.isArray(info.results)||!Array.isArray(info.reviews)||!Array.isArray(info.marketing_reviews))throw Error('검수 이력을 조회할 수 없습니다.');
+ if(team==='design'?info.can_review!==true:info.can_marketing!==true)throw Error('컨펌 권한을 다시 확인해주세요.');
+ const now=team==='design'?ov93CurrentReview(info.results,info.reviews,info.marketing_current):ov92CurrentReview(info.results,info.marketing_reviews);
+ const event=now.event,latest=now.latest;
+ const label=row.style_code+' '+row.color_code;
+ if(now.state!=='changes'||!event||!latest||Number(latest.revision)!==Number(row.revision)||event.created_at!==row.reviewed_at)throw Error(label+' · 요청이 변경되었습니다. 목록을 새로고침해주세요.');
+ const job=work.get(String(row.release_id))?.[team];
+ // The current review ID is authoritative; do not export received/internal work.
+ const active=job&&String(job.review_id)===String(event.id)?job:null;
+ if(active&&active.status!=='studio')throw Error(label+' · 현재 스튜디오 전달 대상이 아닙니다. 목록을 새로고침해주세요.');
+ return {event,latest,job:active};
+}
+async function ov99BuildBatch(selection,team,alive,progress){
+ if(!selection.length||selection.length>OV99_MAX)throw Error('선택 개수를 확인해주세요.');
+ const season=selection[0].season,wave=Number(selection[0].wave);
+ if(!season||!Number.isInteger(wave)||wave<1||wave>4||selection.some(r=>r.season!==season||Number(r.wave)!==wave))throw Error('동일 시즌, 동일 발매 차수만 출력할 수 있습니다.');
+ const checkAlive=()=>{if(!alive())throw Error('작업이 취소되었습니다.')};
+ const ids=selection.map(r=>r.release_id),initial=await ov98ReadLatest(ids,alive);
+ checkAlive();if(!initial)throw Error('작업 상태를 조회할 수 없습니다.');
+ const pages=[],snapshots=[];let bytes=0;
+ await document.fonts?.ready;
+ const addPage=canvas=>{
+  const data=Uint8Array.from(atob(canvas.toDataURL('image/jpeg',.88).split(',')[1]),c=>c.charCodeAt(0));
+  bytes+=data.length;
+  if(pages.length>=100||bytes>70*1024*1024)throw Error('PDF 용량 또는 페이지 제한을 초과했습니다. 선택 상품을 줄여주세요.');
+  pages.push({width:1600,height:1131,bytes:data});
+ };
+ for(const [i,row] of selection.entries()){
+  checkAlive();progress('수정 요청서 생성 중… '+(i+1)+' / '+selection.length);
+  const cur=await ov99CurrentRequest(row,team,initial,alive);
+  snapshots.push({id:String(cur.event.id),job:String(cur.job?.id||'')});
+  let annotations=[];
+  if(team==='design'){
+   const result=await rpc('ov97_feedback_list',{p_release:row.release_id});
+   checkAlive();if(!Array.isArray(result))throw Error('디자인 이미지 요청을 조회할 수 없습니다.');
+   const matching=result.find(r=>String(r.review_id)===String(cur.event.id));
+   if(matching&&!Array.isArray(matching.items))throw Error('디자인 요청 이미지 응답 오류');
+   annotations=matching?.items||[];
+  }
+  const general=team==='design'?ov97GeneralNote(cur.event.notes,annotations):String(cur.event.notes||'');
+  // With no image-specific instructions, include up to two current shooting photos as references.
+  const assets=annotations.length?annotations.map((a,j)=>({bucket:ov97Bucket(a),path:a.path,label:(j+1)+'. '+a.label,note:a.note,rect:a.rect})):ov91OrderImages(cur.latest.images).slice(0,2).map(a=>({bucket:OV91_BUCKET,path:a.path,label:'참고 촬영본 · '+(OV91_VIEWS[a.view]||'기타'),note:'',rect:null}));
+  if(!assets.length)assets.push({label:'첨부 이미지 없음',note:'',rect:null});
+  for(const [j,asset] of assets.entries()){
+   checkAlive();
+   const img=asset.path?await ov89Image(asset.bucket,asset.path):null;
+   try{
+    checkAlive();
+    const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=1131;
+    const ctx=canvas.getContext('2d',{alpha:false}),font=(size,weight=400)=>ctx.font=weight+' '+size+'px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+    const fill=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+    const line=(t,x,y,color='#172438')=>{ctx.fillStyle=color;ctx.fillText(t,x,y)};
+    font(32,700);const title=ov89Wrap(ctx,row.name||row.style_code,1490);
+    font(21);const meta=ov89Wrap(ctx,[row.style_code,row.color_code,row.color,season+' '+wave+'차 발매',cur.latest.revision+'차 촬영본'].filter(Boolean).join('  ·  '),1490);
+    font(23,700);const label=ov89Wrap(ctx,asset.label,730);
+    const top=120+title.length*41+meta.length*29,body=top+22+Math.max(1,label.length)*30+22;
+    font(25);const note=[asset.note,j===0&&general?(annotations.length?'공통 요청: ':'')+general:'',j>0&&!annotations.length?'동일 상품의 추가 참고 이미지입니다. 요청 내용은 앞 페이지를 확인해주세요.':''].filter(Boolean).join('\n\n');
+    const notes=ov89Wrap(ctx,note||'이미지별 요청은 다른 페이지를 확인해주세요.',650);
+    const perPage=Math.floor((1038-body)/35);
+    if(perPage<4||body>780)throw Error('상품명 또는 이미지 제목이 너무 깁니다.');
+    for(let k=0;k<notes.length;k+=perPage){
+     fill('#fff',0,0,1600,1131);fill('#2455cf',0,0,1600,78);font(29,700);line('Outdoor Voices  |  '+ov98Team(team)+' 스튜디오 수정 요청서',55,49,'#fff');
+     font(22,700);line('상품 '+(i+1)+' / '+selection.length,1380,49,'#fff');
+     font(32,700);title.forEach((x,n)=>line(x,55,120+n*41));
+     font(21);meta.forEach((x,n)=>line(x,55,120+title.length*41+n*29));
+     fill('#dce3ee',55,top,1490,2);
+     font(23,700);label.forEach((x,n)=>line(x,55,top+33+n*30));line('수정 요청 사항'+(k?' (계속)':''),860,top+33);
+     if(img){
+      const iw=img.width||img.naturalWidth,ih=img.height||img.naturalHeight,ratio=Math.min(750/iw,(1038-body)/ih),w=iw*ratio,h=ih*ratio,x=55+(750-w)/2,y=body;
+      ctx.drawImage(img,x,y,w,h);
+      if(asset.rect){const r=asset.rect;ctx.strokeStyle='#e11d20';ctx.lineWidth=5;ctx.strokeRect(x+r.x*w,y+r.y*h,r.w*w,r.h*h)}
+     }else{fill('#f1f3f6',55,body,750,Math.min(340,1038-body));font(24);line('첨부 이미지 없음',320,body+100,'#66758a')}
+     font(25);notes.slice(k,k+perPage).forEach((x,n)=>line(x,860,body+25+n*35));
+     fill('#dce3ee',55,1068,1490,2);font(18);line('요청 등록일: '+ov91Date(cur.event.created_at)+'  ·  '+(j+1)+' / '+assets.length+' 이미지',55,1100,'#52647a');
+     line('PAGE '+(pages.length+1),1420,1100,'#52647a');
+     addPage(canvas);
+    }
+   }finally{img?.close?.()}
+  }
+ }
+ // Recheck work and review IDs at the end, so changes made while rendering abort the export.
+ checkAlive();progress('최신 요청 및 보정 상태 다시 확인 중…');
+ const finalWork=await ov98ReadLatest(ids,alive);checkAlive();
+ if(!finalWork)throw Error('작업 상태를 확인할 수 없습니다.');
+ for(const [i,row] of selection.entries()){
+  const final=await ov99CurrentRequest(row,team,finalWork,alive);
+  if(String(final.event.id)!==snapshots[i].id||String(final.job?.id||'')!==snapshots[i].job)throw Error(row.style_code+' '+row.color_code+' · 생성 중 요청이 변경되었습니다. 새로고침 후 다시 시도해주세요.');
+ }
+ // Check route once more after the final detail reads; a later internal handoff must not slip through.
+ const lastWork=await ov98ReadLatest(ids,alive);checkAlive();
+ if(!lastWork)throw Error('작업 상태를 확인할 수 없습니다.');
+ for(const [i,row] of selection.entries()){
+  const event=lastWork.get(String(row.release_id))?.[team];
+  const active=event&&String(event.review_id)===snapshots[i].id?event:null;
+  if(String(active?.id||'')!==snapshots[i].job||(active&&active.status!=='studio'))throw Error(row.style_code+' '+row.color_code+' · 보정 작업 상태가 변경되었습니다. 새로고침 후 다시 시도해주세요.');
+ }
+ return new Blob([ov89PDFBytes(pages)],{type:'application/pdf'});
 }

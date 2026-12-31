@@ -2474,3 +2474,14 @@ dialog.ov92-dialog.ov97-dialog{width:min(1320px,calc(100% - 28px))}
 .ov98-release-filters button[aria-pressed=true]{background:#e8efff;color:#2455d8;border-color:#2455d8;font-weight:700}
 .ov98-release-tag{margin-top:5px}
 @media(max-width:760px){.ov98-panel{padding:11px}.ov98-controls{grid-template-columns:1fr}.ov98-history-top small{margin-left:0}}
+
+/* V99 — studio correction batch export */
+.ov99-batch{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#f3f6fc;border:1px solid #dbe5f6;border-radius:6px;padding:13px 15px;margin:14px 0 8px}
+.ov99-batch strong{display:block;font-size:14px;color:#152e60}
+.ov99-batch small{display:block;margin-top:4px;color:#52647a;font-size:12px}
+.ov99-batch-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ov99-batch-actions span{font-weight:700;color:#2455cf;font-size:13px;font-variant-numeric:tabular-nums}
+.ov92-table .ov99-check{width:40px;min-width:40px;text-align:center;vertical-align:middle}
+.ov92-table .ov99-check input{width:16px;height:16px;min-height:0;margin:0;accent-color:#2455cf;cursor:pointer;vertical-align:middle}
+.ov92-table .ov99-check input:disabled{cursor:not-allowed;opacity:.35}
+@media(max-width:760px){.ov99-batch-actions{width:100%}.ov99-batch-actions .primary{flex:1;white-space:normal}}
