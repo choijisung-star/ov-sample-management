@@ -5352,11 +5352,31 @@ async function openBulkInventory(refresh,ticket){
 const OV89_BUCKET='ov89-guide-images';
 const ov89Season=()=>{const d=today();return d.slice(2,4)+(Number(d.slice(5,7))<=6?'SS':'FW');};
 const ov89Text=x=>String(x??'').trim();
+// V94 — release seasons must be selectable before stock arrives. OV codes 45/46/47
+// represent 2025/26/27, S=SS and F=FW. Explicitly assigned seasons stay intact.
+function ov94CodeSeason(style){
+ const m=ov89Text(style).toUpperCase().match(/^OVC(4[5-9])([SF])[A-Z]{2}[0-9]{3}$/);
+ return m?String(Number(m[1])-20).padStart(2,'0')+(m[2]==='S'?'SS':'FW'):'';
+}
+function ov94CatalogSeason(row){
+ const raw=ov89Text(row.season).toUpperCase(),inferred=ov94CodeSeason(row.style_code);
+ if(/^\d{2}(SS|FW)$/.test(raw))return raw;
+ if(inferred&&(!raw||raw===inferred.slice(0,2)+(inferred.endsWith('SS')?'S':'F')))return inferred;
+ return '';
+}
+function ov94UpcomingSeason(date=today()){
+ const y=Number(date.slice(2,4)),m=Number(date.slice(5,7));
+ return String(m>=10?y+1:y).padStart(2,'0')+(m>=10||m<5?'SS':'FW');
+}
+function ov94ReleaseSeasons(extra=[]){
+ const values=[...OV65_SEASONS,ov89Season(),ov94UpcomingSeason(),...extra].map(x=>ov89Text(x).toUpperCase()).filter(x=>/^\d{2}(SS|FW)$/.test(x));
+ return [...new Set(values)].sort((a,b)=>Number(a.slice(0,2))-Number(b.slice(0,2))||(a.endsWith('SS')?0:1)-(b.endsWith('SS')?0:1));
+}
 const ov89Key=r=>JSON.stringify([ov89Text(r.season).toUpperCase(),ov89Text(r.style_code),r.color_key??(ov89Text(r.color_code)?'code:'+ov89Text(r.color_code).toUpperCase():'name:'+ov89Text(r.color).toUpperCase())]);
 function ov89Catalog(rows){
  const map=new Map();
  for(const r of rows){
-  const season=ov89Text(r.season).toUpperCase(),style_code=ov89Text(r.style_code),color_code=ov89Text(r.color_code),color=ov89Text(r.color);
+  const season=ov94CatalogSeason(r),style_code=ov89Text(r.style_code),color_code=ov89Text(r.color_code),color=ov89Text(r.color);
   if(r.item_type!=='sample'||!/^\d{2}(SS|FW)$/.test(season)||!style_code||(!color_code&&!color))continue;
   const color_key=color_code?'code:'+color_code.toUpperCase():'name:'+color.toUpperCase();
   const key=ov89Key({season,style_code,color_key});
@@ -5391,8 +5411,8 @@ function ov89Dialog(title,html,closeFn){
 }
 async function ov89Page(name,ticket){
  const c=$('#content'),guideMode=name==='촬영 가이드 관리',user=profile.id,write=admin()||profile.role==='deputy_admin',current=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true;
- let records=[],catalog=[],season=ov89Season(),wave=1,selected=new Set(),busy=false,loadSeq=0,filter='',initial=true;
- const prefKey='ov89-release-filter:'+user;try{const p=JSON.parse(sessionStorage.getItem(prefKey)||'null');if(p&&/^\d{2}(SS|FW)$/.test(p.season)&&Number.isInteger(p.wave)&&p.wave>=1&&p.wave<=20){season=p.season;wave=p.wave;initial=false}}catch{}
+ let records=[],catalog=[],season=ov94UpcomingSeason(),wave=1,selected=new Set(),busy=false,loadSeq=0,filter='',initial=true,loaded=false;
+ const prefKey='ov89-release-filter:'+user;try{const p=JSON.parse(sessionStorage.getItem(prefKey)||'null');if(p&&p.seasonVersion===94&&/^\d{2}(SS|FW)$/.test(p.season)&&Number.isInteger(p.wave)&&p.wave>=1&&p.wave<=20){season=p.season;wave=p.wave;initial=false}}catch{}
 
  if(!current())return;
  c.innerHTML='<section class="panel ov89-page"><div class="ov89-toolbar"><div><label>시즌 <select data-season></select></label><label>발매 차수 <select data-wave>'+ov89Waves(wave)+'</select></label></div><div><button data-refresh>새로고침</button>'+(write&&!guideMode?'<button class="primary" data-add>발매 상품 추가</button>':'')+(guideMode?'<button class="primary" data-pdf disabled>선택 가이드 PDF 다운로드</button>':'')+'</div></div><div class="ov89-search"><input data-search type="search" placeholder="상품명 / 품번 / 색상 검색"><span data-count></span></div><p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-results></div></section>';
@@ -5402,19 +5422,20 @@ async function ov89Page(name,ticket){
  function sync(){
   if(!current())return;
   for(const e of c.querySelectorAll('button,input,select'))e.disabled=busy;
-  if(guideMode){q('[data-pdf]').disabled=busy||!scope().some(r=>selected.has(r.id));const all=q('[data-select-all]');if(all){const v=scope();all.checked=v.length>0&&v.every(r=>selected.has(r.id));all.indeterminate=v.some(r=>selected.has(r.id))&&!all.checked;}}
+  if(write&&!guideMode)q('[data-add]').disabled=busy||!loaded;
+  if(guideMode){q('[data-pdf]').disabled=busy||!loaded||!scope().some(r=>selected.has(r.id));const all=q('[data-select-all]');if(all){const v=scope();all.checked=v.length>0&&v.every(r=>selected.has(r.id));all.indeterminate=v.some(r=>selected.has(r.id))&&!all.checked;}}
   q('[data-count]').textContent=scope().length+'개 품번·컬러'+(guideMode?' · '+scope().filter(r=>selected.has(r.id)).length+'개 선택':'');
  }
  function render(){
   if(!current())return;
-  try{sessionStorage.setItem(prefKey,JSON.stringify({season,wave}))}catch{}
-  const seasons=[...new Set([season,ov89Season(),...records.map(r=>r.season),...catalog.map(g=>g.season)])].sort().reverse();
+  if(loaded)try{sessionStorage.setItem(prefKey,JSON.stringify({season,wave,seasonVersion:94}))}catch{}
+  const seasons=ov94ReleaseSeasons([season,...records.map(r=>r.season),...catalog.map(g=>g.season)]);
   q('[data-season]').innerHTML=seasons.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('');q('[data-season]').value=season;q('[data-wave]').value=String(wave);
-  const rows=scope(),by=lookup();
+  const rows=scope(),by=lookup(),seasonCount=catalog.filter(g=>g.season===season).length;
   const done=r=>!!(ov89Text(r.guide)||(r.images||[]).length);
   q('[data-results]').innerHTML=rows.length?'<table class="ov89-table"><thead><tr>'+(guideMode?'<th><input type="checkbox" data-select-all aria-label="검색 결과 전체 선택"></th>':'')+'<th>상품명 / 품번</th><th>컬러</th><th>발매일</th><th>보유 수량</th><th>가이드</th><th>관리</th></tr></thead><tbody>'+rows.map(r=>{
    const g=by.get(ov89Key(r));return '<tr>'+ (guideMode?'<td><input type="checkbox" aria-label="'+esc(r.name+' '+r.color_code)+' 선택" data-pick="'+esc(r.id)+'" '+(selected.has(r.id)?'checked':'')+'></td>':'')+'<td><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(r.release_date||'미정')+'</td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td><span class="ov89-tag '+(done(r)?'ready':'')+'">'+(done(r)?'작성됨':'미작성')+'</span>'+(guideMode&&r.guide?'<small class="ov89-guide-preview">'+esc(r.guide)+'</small>':'')+'</td><td><button data-edit="'+esc(r.id)+'">'+(guideMode?(write?'가이드 수정':'가이드 보기'):(write?'일정 수정':'보기'))+'</button>'+(!guideMode&&write&&!done(r)?' <button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</td></tr>';
-  }).join('')+'</tbody></table>':'<div class="ov89-empty">등록된 상품이 없습니다.'+(!guideMode&&write?' 발매 상품 추가를 눌러주세요.':'')+'</div>';
+  }).join('')+'</tbody></table>':'<div class="ov89-empty">'+(!loaded?'발매 목록을 불러오지 못했습니다. 새로고침해주세요.':esc(season)+' '+wave+'차 발매에 등록된 상품이 없습니다.'+(!guideMode&&write?(seasonCount?' <br>ERP·샘플 목록에 '+seasonCount+'개 품번·컬러가 있습니다. 발매 상품 추가에서 선택해주세요.':' <br>이 시즌으로 등록된 상품이 없습니다. ERP 상품의 품번과 시즌을 확인해주세요.'):' <br>발매 일정 관리에서 해당 차수에 상품을 등록하면 표시됩니다.'))+'</div>';
   sync();
  }
  async function reload(){
@@ -5422,10 +5443,10 @@ async function ov89Page(name,ticket){
   try{
    const active=()=>current()&&seq===loadSeq;
    const [r,i]=await Promise.all([ov89Read(active),ov60ReadRows(active)]);
-   if(!active()||!r||!i)return;records=r;catalog=ov89Catalog(i);selected=new Set([...selected].filter(id=>r.some(x=>x.id===id)));
-   if(initial){const all=[...new Set([...records.map(r=>r.season),...catalog.map(g=>g.season)])];const yr=Number(today().slice(2,4));const upcoming=Number(today().slice(5,7))>6?String(yr+1).padStart(2,'0')+'SS':String(yr).padStart(2,'0')+'FW';if(all.includes(upcoming))season=upcoming;else if(!all.includes(season)&&all.length)season=all.sort().at(-1);initial=false;}
+   if(!active()||!r||!i)return;records=r;catalog=ov89Catalog(i);loaded=true;selected=new Set([...selected].filter(id=>r.some(x=>x.id===id)));
+   if(initial){season=ov94UpcomingSeason();initial=false;}
    say('');
-  }catch(e){if(current())say('조회 실패: '+e.message+' (V89 SQL 설치 여부를 확인해주세요.)',true);records=[];catalog=[];}
+  }catch(e){if(current())say('조회 실패: '+e.message+' (V89 SQL 설치 여부를 확인해주세요.)',true);records=[];catalog=[];loaded=false;}
   finally{if(current()&&seq===loadSeq){busy=false;render()}}
  }
  async function saveUpdate(record,payload){
@@ -5433,7 +5454,7 @@ async function ov89Page(name,ticket){
   if(error)throw Error(error.message);if(!data)throw Error('다른 사용자가 변경한 내용이 있습니다. 닫고 새로고침해주세요.');return data;
  }
  function openAdd(){
-  if(!current()||busy||!write)return;
+  if(!current()||busy||!write||!loaded)return;
   const registered=new Set(records.map(ov89Key)),chosen=new Set();
   const {d,q,close,setBusy}=ov89Dialog('발매 상품 추가','<div class="ov89-form-grid"><label>발매 차수<select data-wave>'+ov89Waves(wave)+'</select></label><label>발매 예정일<input type="date" data-date></label></div><input data-find type="search" placeholder="품번 / 상품명 / 컬러 검색" aria-label="상품 검색"><p class="ov89-help">'+esc(season)+' · 보유 수량 0인 상품도 선택할 수 있습니다.</p><div data-candidates class="ov89-candidates"></div><p data-msg role="status"></p><div class="ov89-dialog-footer"><button class="primary" data-save>선택 상품 등록</button></div>');
   let working=false;const alive=()=>current()&&d.isConnected;
@@ -5763,7 +5784,7 @@ function ov91OrderImages(images){
 }
 async function ov91Page(ticket){
  const c=$('#content'),user=profile.id,write=admin()||profile.role==='deputy_admin',current=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true;
- const seasons=Array.from({length:12},(_,i)=>{const y=Number(today().slice(2,4))+2-Math.floor(i/2);return String(y).padStart(2,'0')+(i%2?'SS':'FW')});
+ const seasons=ov94ReleaseSeasons(Array.from({length:12},(_,i)=>{const y=Number(today().slice(2,4))+2-Math.floor(i/2);return String(y).padStart(2,'0')+(i%2?'SS':'FW')}));
  let offset=0,rows=[],more=false,busy=false,seq=0;
  c.innerHTML='<section class="panel ov91-page"><div class="ov91-toolbar"><div class="ov91-filters"><label>시즌<select data-season><option value="">전체 시즌</option>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><label>발매 차수<select data-wave><option value="0">전체 차수</option>'+ov89Waves(0)+'</select></label><label>상품 검색<input type="search" data-search maxlength="200" placeholder="상품명 / 품번 / 컬러 / 스튜디오"></label><button data-find>검색</button></div><button data-refresh>새로고침</button></div><div class="ov91-caption">스튜디오 발송 상품 기준 · 촬영본은 품번·컬러별 차수로 누적됩니다. 회수 여부와 별도로 관리합니다.</div><p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-list></div><div class="ov90-pager"><button data-prev>이전</button><span data-page></span><button data-next>다음</button></div></section>';
  const q=s=>c.querySelector(s),say=(value,error=false)=>{if(current()){q('[data-status]').textContent=value;q('[data-status]').classList.toggle('ov89-error',error)}};
@@ -5944,7 +5965,7 @@ function ov93Tag(state){
 async function ov92Page(ticket,design=false){
  const team=design?'디자인':'마케팅',stage=design?'디자인 2차 컨펌':'마케팅 1차 컨펌',prefix=design?'ov93':'ov92',labels=design?OV93_STATES:OV92_STATES,tag=design?ov93Tag:ov92Tag;
  const c=$('#content'),user=profile.id,current=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true;
- const seasons=Array.from({length:12},(_,i)=>{const y=Number(today().slice(2,4))+2-Math.floor(i/2);return String(y).padStart(2,'0')+(i%2?'SS':'FW')});
+ const seasons=ov94ReleaseSeasons(Array.from({length:12},(_,i)=>{const y=Number(today().slice(2,4))+2-Math.floor(i/2);return String(y).padStart(2,'0')+(i%2?'SS':'FW')}));
  let offset=0,state='all',rows=[],counts={},more=false,busy=false,mayReview=false,owner=false,scope={p_season:'',p_wave:0,p_search:''};
  c.innerHTML='<section class="panel ov92-page"><div class="ov92-head"><div><h2>'+team+'팀 촬영본 검수</h2><p data-permission></p></div><div><button data-manage hidden>컨펌 권한 관리</button> <button data-refresh>새로고침</button></div></div><div class="ov92-stats">'+Object.entries(labels).map(([k,label])=>'<button type="button" class="ov92-stat" data-state="'+k+'" aria-pressed="'+(k===state)+'"><span>'+label+'</span><strong data-count="'+k+'">—</strong></button>').join('')+'</div><div class="ov91-filters"><label>시즌<select data-season><option value="">전체 시즌</option>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><label>발매 차수<select data-wave><option value="0">전체 차수</option>'+ov89Waves(0)+'</select></label><label>상품 검색<input type="search" data-search maxlength="200" placeholder="상품명 / 품번 / 컬러 / 스튜디오"></label><button data-find>검색</button></div><p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-list></div><div class="ov90-pager"><button data-prev>이전</button><span data-page></span><button data-next>다음</button></div></section>';
  const q=s=>c.querySelector(s),say=(v,error=false)=>{if(current()){q('[data-status]').textContent=v;q('[data-status]').classList.toggle('ov89-error',error)}};
