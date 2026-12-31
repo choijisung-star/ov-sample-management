@@ -2577,3 +2577,16 @@ dialog.ov92-dialog.ov97-dialog{width:min(1320px,calc(100% - 28px))}
 .ov96-page .ov96-table{min-width:1200px}
 @media(max-width:1050px){.ov102-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){.ov102-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.ov102-board{padding:10px}.ov102-heading{gap:8px}}
+
+/* V103 — separate additional shooting from image retouch and existing review. */
+.ov102-tiles{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+.ov102-tiles button[data-readiness=shooting] strong{color:#2455d8}
+.ov102-tiles button[data-readiness=reshoot] strong{color:#9b4b10}
+.ov102-tag.shooting{background:#e9f1ff;color:#2553c1}
+.ov102-tag.reshoot,.ov96-reshoot{background:#fff1dd;color:#9b4b10}
+.ov103-extra-panel{margin:12px 0;padding:12px;background:#f7f9fc;border:1px solid #dce5f2;border-radius:6px}
+.ov103-extra-panel label{font-size:13px;font-weight:700;color:#344054;display:flex;flex-direction:column;gap:6px}
+.ov103-extra-panel select{width:100%;border:1px solid #cbd5e1;border-radius:5px;padding:9px;background:#fff;color:#344054}
+.ov103-extra-panel small{display:block;font-size:12px;line-height:1.5;color:#526075;margin-top:7px}
+@media(max-width:760px){.ov102-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:510px){.ov102-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
