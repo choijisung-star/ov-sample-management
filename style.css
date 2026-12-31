@@ -2519,3 +2519,29 @@ dialog.ov92-dialog.ov97-dialog{width:min(1320px,calc(100% - 28px))}
 .ov100-foot p{margin:0;color:#52647a;font-size:13px}
 .ov100-foot p.ov89-error{color:#b42318}
 @media(max-width:650px){.ov100-panel{padding:10px}.ov100-controls,.ov100-item-bottom{grid-template-columns:1fr}.ov100-preview{height:210px;min-height:160px}.ov100-preview img{max-height:200px}.ov100-foot{flex-wrap:wrap}.ov96-table .ov100-progress-col{min-width:96px}}
+
+/* V101: filtered overview of prior-request verification, not final approval. */
+.ov101-overview{margin:14px 0 10px;border:1px solid #dce4ef;background:#fff;border-radius:7px;padding:13px 14px}
+.ov101-heading{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.ov101-heading h3{margin:0 0 4px;font-size:15px;color:#223452}
+.ov101-heading small{display:block;font-size:12px;color:#65758b;line-height:1.4}
+.ov101-heading [data-verify-progress]{font-size:13px;font-weight:700;color:#2455cf}
+.ov101-filters{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.ov101-filters button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;padding:9px;min-height:62px;color:#3f506a;background:#f8fafc;border:1px solid #e1e7f0;border-radius:5px}
+.ov101-filters button span{font-size:12px;white-space:normal}
+.ov101-filters button strong{font-size:20px;line-height:1.25;color:#223452;font-variant-numeric:tabular-nums}
+.ov101-filters button[aria-pressed=true]{border-color:#2455cf;background:#eef4ff;box-shadow:inset 0 0 0 1px #2455cf}
+.ov101-filters button:disabled{opacity:.65}
+.ov101-filters [data-verify-filter=applied] strong{color:#16754c}
+.ov101-filters [data-verify-filter=partial] strong{color:#996410}
+.ov101-filters [data-verify-filter=not_applied] strong{color:#b42318}
+.ov101-tag{display:inline-block;border-radius:4px;padding:4px 7px;font-size:12px;line-height:1.3;color:#52647a;background:#eef1f5;white-space:normal}
+.ov101-tag.applied{background:#e5f4eb;color:#127449}
+.ov101-tag.partial{background:#fff3d7;color:#945e08}
+.ov101-tag.not_applied{background:#ffecee;color:#b42318}
+.ov101-tag.pending{background:#e9f0ff;color:#2455cf}
+.ov101-cell-btn{display:block;text-align:left;background:transparent;border:1px solid transparent;border-radius:5px;padding:3px;min-width:125px;max-width:200px;white-space:normal!important}
+.ov101-cell-btn:hover{border-color:#b0c4ef;background:#f5f8ff}
+.ov101-cell-btn small{display:block;font-size:11px;white-space:normal;line-height:1.4;margin-top:3px;color:#52647a}
+@media(max-width:980px){.ov101-filters{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.ov101-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ov101-heading{gap:6px}}
