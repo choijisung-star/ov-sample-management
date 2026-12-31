@@ -5537,12 +5537,12 @@ async function ov89Page(name,ticket){
   const rows=scope(),by=lookup(),pages=Math.max(1,Math.ceil(rows.length/30));page=Math.max(0,Math.min(page,pages-1));
   const visible=rows.slice(page*30,page*30+30),done=r=>!!(ov89Text(r.guide)||(r.images||[]).length);
   if(thumbObserver){thumbObserver.disconnect();thumbObserver=null}
-  q('[data-results]').innerHTML=rows.length?'<table class="ov89-table ov96-table"><thead><tr><th>상품명 / 품번</th><th>컬러</th><th>발매</th><th>보유</th><th>촬영 현황</th><th>컨펌 / 보정 상태</th><th>내부 수정</th><th>관리</th></tr></thead><tbody>'+visible.map((r,i)=>{
+  q('[data-results]').innerHTML=rows.length?'<table class="ov89-table ov96-table"><thead><tr><th class="ov100-progress-col">진행 체크</th><th>상품명 / 품번</th><th>컬러</th><th>발매</th><th>보유</th><th>촬영 현황</th><th>컨펌 / 보정 상태</th><th>내부 수정</th><th>관리</th></tr></thead><tbody>'+visible.map((r,i)=>{
    const g=by.get(ov89Key(r)),stage=currentStage(r),work=workFor(r),internal=internalFor(r),thumb=g?.rows.find(x=>x.image_url);
    const shotText=stage.shot?'촬영 완료':stage.key==='shooting'?'촬영 진행 중':stage.key==='unknown'?'확인 필요':'촬영 준비';
    const shotKey=stage.shot?'final':stage.key==='shooting'?'shooting':stage.key==='unknown'?'unknown':'ready';
    const safeDelete=!done(r)&&stage.key==='ready'&&internal==='none'&&!r.ov96_work_note&&!work.current&&!work.previous;
-   return '<tr><td><div class="ov96-product"><div class="ov96-thumb" '+(thumb?'data-thumb="'+i+'"':'')+'><span>이미지 없음</span></div><div><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></div></div></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td><strong class="ov96-date">'+esc(ov95ReleaseLabel(r))+'</strong><small>'+esc(r.wave)+'차 발매</small></td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td>'+ov96StatusTag(shotKey,shotText)+(stage.rev?'<small>'+esc(ov91Round(stage.rev))+'</small>':'')+(stage.manualStatus?'<small>수동 체크</small>':'')+'</td><td>'+ov96StatusTag(stage.key,OV96_STAGE[stage.key])+(stage.detail&&stage.detail!==ov91Round(stage.rev)?'<small class="ov96-detail-text">'+esc(stage.detail)+'</small>':'')+(work.current?'<div class="ov98-release-tag">'+ov98Tag(work.current)+'</div><small>'+esc(work.current.assignee||'담당 미지정')+(work.current.due_date?' · '+esc(work.current.due_date):'')+'</small>':work.previous?'<small>이전 보정 작업 이력 · '+esc(OV98_STATUS[work.previous.status])+'</small>':'')+'</td><td>'+ov96StatusTag('internal-'+internal,OV96_INTERNAL[internal])+(r.ov96_work_note?'<small class="ov96-detail-text" title="'+esc(r.ov96_work_note)+'">'+esc(r.ov96_work_note)+'</small>':'')+'</td><td><div class="ov96-actions"><button type="button" class="ov96-track" data-track="'+esc(r.id)+'">'+(write?'진행 체크':'현황 보기')+'</button><button data-edit="'+esc(r.id)+'">'+(write?'일정 수정':'일정 보기')+'</button>'+(write&&safeDelete?'<button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</div></td></tr>';
+   return '<tr><td class="ov100-progress-col"><button type="button" class="ov100-progress-btn '+(stage.key==='final'?'is-final':'')+'" data-track="'+esc(r.id)+'" aria-label="'+esc(r.style_code+' '+r.color_code+' 진행 현황')+'"><span aria-hidden="true">'+(stage.key==='final'?'☑':'☐')+'</span> '+(write?'진행 체크':'현황 보기')+'</button></td><td><div class="ov96-product"><div class="ov96-thumb" '+(thumb?'data-thumb="'+i+'"':'')+'><span>이미지 없음</span></div><div><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></div></div></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td><strong class="ov96-date">'+esc(ov95ReleaseLabel(r))+'</strong><small>'+esc(r.wave)+'차 발매</small></td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td>'+ov96StatusTag(shotKey,shotText)+(stage.rev?'<small>'+esc(ov91Round(stage.rev))+'</small>':'')+(stage.manualStatus?'<small>수동 체크</small>':'')+'</td><td>'+ov96StatusTag(stage.key,OV96_STAGE[stage.key])+(stage.detail&&stage.detail!==ov91Round(stage.rev)?'<small class="ov96-detail-text">'+esc(stage.detail)+'</small>':'')+(work.current?'<div class="ov98-release-tag">'+ov98Tag(work.current)+'</div><small>'+esc(work.current.assignee||'담당 미지정')+(work.current.due_date?' · '+esc(work.current.due_date):'')+'</small>':work.previous?'<small>이전 보정 작업 이력 · '+esc(OV98_STATUS[work.previous.status])+'</small>':'')+'</td><td>'+ov96StatusTag('internal-'+internal,OV96_INTERNAL[internal])+(r.ov96_work_note?'<small class="ov96-detail-text" title="'+esc(r.ov96_work_note)+'">'+esc(r.ov96_work_note)+'</small>':'')+'</td><td><div class="ov96-actions"><button data-edit="'+esc(r.id)+'">'+(write?'일정 수정':'일정 보기')+'</button>'+(write&&safeDelete?'<button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</div></td></tr>';
   }).join('')+'</tbody></table><div class="ov96-pagination"><span>'+rows.length+'개 중 '+(page*30+1)+'–'+Math.min(rows.length,(page+1)*30)+'개</span><button data-page-prev '+(!page?'disabled':'')+'>이전</button><strong>'+(page+1)+' / '+pages+'</strong><button data-page-next '+(page+1>=pages?'disabled':'')+'>다음</button></div>':'<div class="ov89-empty">'+(!loaded?'발매 목록을 불러오지 못했습니다.':waveRows.length?'선택한 조건의 상품이 없습니다.':'이 시즌의 발매 상품이 없습니다.')+'</div>';
   const loadThumb=async node=>{
    if(!current()||!node.isConnected)return;
@@ -6198,13 +6198,14 @@ async function ov92Page(ticket,design=false){
   try{await loadMembers()}catch(e){if(alive())el('[data-msg]').textContent='조회 실패: '+e.message}
  }
  async function openDetail(product){
-  const {d,q:el,setBusy,close}=ov89Dialog(stage,'<div class="ov89-detail"><strong>'+esc(product.name||product.style_code)+'</strong><small>'+esc([product.style_code,product.color_code,product.color].filter(Boolean).join(' · '))+' / '+esc(product.season)+' '+esc(product.wave)+'차 발매</small></div><div class="ov92-detail-head"><div data-current></div><button data-detail-refresh>새로고침</button></div><p data-msg role="status" aria-live="polite"></p><div data-marketing-summary></div><div data-ov98-work></div><div data-photos></div><div data-review-form></div><div data-events></div>');
+  const {d,q:el,setBusy,close}=ov89Dialog(stage,'<div class="ov89-detail"><strong>'+esc(product.name||product.style_code)+'</strong><small>'+esc([product.style_code,product.color_code,product.color].filter(Boolean).join(' · '))+' / '+esc(product.season)+' '+esc(product.wave)+'차 발매</small></div><div class="ov92-detail-head"><div data-current></div><button data-detail-refresh>새로고침</button></div><p data-msg role="status" aria-live="polite"></p><div data-marketing-summary></div><div data-ov98-work></div><div data-ov100-check></div><div data-photos></div><div data-review-form></div><div data-events></div>');
   d.classList.add('ov91-dialog','ov92-dialog');if(design)d.classList.add('ov97-dialog');
   const alive=()=>current()&&d.isConnected;
-  let working=false,drawSeq=0,snapshot=null,request=null,detailValid=false,editor=null,feedback=new Map(),feedbackReady=false,requestAttempted=false,workRows=[],workReady=false,workRequest=null;
+  let working=false,drawSeq=0,snapshot=null,request=null,detailValid=false,editor=null,feedback=new Map(),feedbackReady=false,requestAttempted=false,workRows=[],workReady=false,workRequest=null,checkRows=[],checkReady=false,checkController=null,checkRequest=null,checkChoice=null;
   function hasReviewDraft(){return !!editor?.items().length||!!el('[data-notes]')?.value.trim()||!!el('[name="ov92-decision"]:checked')||requestAttempted}
   function hasWorkDraft(){return !!el('[data-ov98-note]')?.value.trim()||!!el('[data-ov98-action]')?.value}
-  function hasDraft(){return hasReviewDraft()||hasWorkDraft()}
+  function hasCheckDraft(){return checkController?.dirty()===true}
+  function hasDraft(){return hasReviewDraft()||hasWorkDraft()||hasCheckDraft()}
   function allowDiscard(){return !hasDraft()&&!requestAttempted||confirm('작성 중인 요청을 닫을까요? 저장하지 않은 내용은 사라집니다.')}
   function disposeEditor(){editor?.dispose();editor=null;}
   d.querySelector('[data-close]').onclick=()=>{if(!working&&!editor?.busy()&&allowDiscard()){disposeEditor();close()}};
@@ -6215,7 +6216,7 @@ async function ov92Page(ticket,design=false){
    working=v;setBusy(v);if(!alive())return;
    d.querySelectorAll('button,textarea,select,input').forEach(b=>b.disabled=v);
    if(!v&&!detailValid)d.querySelectorAll('[data-save]').forEach(b=>b.disabled=true);
-   editor?.lock(v||requestAttempted);
+   editor?.lock(v||requestAttempted);checkController?.lock(v||requestAttempted||!detailValid);
    if(!v&&requestAttempted){d.querySelectorAll('[name="ov92-decision"],[data-notes],[data-ov97-source]').forEach(b=>b.disabled=true);const save=el('[data-save]');if(save)save.textContent='동일 요청 재시도';}
   }
   function photoPanel(result,label,i,writable){
@@ -6224,13 +6225,13 @@ async function ov92Page(ticket,design=false){
   }
   function render(){
    if(!alive()||!snapshot)return;
-   disposeEditor();const n=++drawSeq,{results}=snapshot,marketing=snapshot.marketing_current;
+   disposeEditor();checkController=null;const n=++drawSeq,{results}=snapshot,marketing=snapshot.marketing_current;
    const marketingReviews=snapshot.marketing_reviews,designReviews=snapshot.reviews;
    const current=design?ov93CurrentReview(results,designReviews,marketing):ov92CurrentReview(results,marketingReviews);
    const {latest,event,state:status}=current;
    const designCurrent=ov93CurrentReview(results,designReviews,marketing);
    const writable=design?snapshot.can_review===true&&current.eligible:snapshot.can_marketing===true;
-   if(!latest){detailValid=false;el('[data-current]').textContent='등록된 촬영 결과가 없습니다.';el('[data-marketing-summary]').replaceChildren();el('[data-ov98-work]').replaceChildren();el('[data-photos]').replaceChildren();el('[data-review-form]').replaceChildren();el('[data-events]').replaceChildren();return}
+   if(!latest){detailValid=false;el('[data-current]').textContent='등록된 촬영 결과가 없습니다.';el('[data-marketing-summary]').replaceChildren();el('[data-ov98-work]').replaceChildren();el('[data-ov100-check]').replaceChildren();el('[data-photos]').replaceChildren();el('[data-review-form]').replaceChildren();el('[data-events]').replaceChildren();return}
    const previous=[...results].sort((a,b)=>b.revision-a.revision)[1];
    el('[data-current]').innerHTML='<strong>'+esc(latest.revision)+'차 촬영본</strong> '+tag(status);
    el('[data-marketing-summary]').innerHTML='<div class="ov93-flow"><div><strong>마케팅 1차</strong>'+ov92Tag(marketing?.decision||'pending')+(marketing?'<small>'+esc(marketing.reviewer_name)+' · '+esc(ov91Date(marketing.created_at))+'</small>':'')+'</div><span aria-hidden="true">→</span><div><strong>디자인 2차</strong>'+ov93Tag(designCurrent.state)+(designCurrent.event?'<small>'+esc(designCurrent.event.reviewer_name)+' · '+esc(ov91Date(designCurrent.event.created_at))+'</small>':'')+'</div></div>';
@@ -6238,12 +6239,29 @@ async function ov92Page(ticket,design=false){
     onJump:()=>{if(working||editor?.busy()||!allowDiscard())return;ov96WorkJump={page:'촬영 결과 관리',season:product.season,wave:product.wave,search:product.style_code};disposeEditor();close();show('촬영 결과 관리')},
     onSave:async(payload,msg)=>{
      if(!alive()||working||editor?.busy()||!detailValid)return;
-     if(hasReviewDraft()){msg.textContent='작성 중인 컨펌 내용을 먼저 저장하거나 새로고침해주세요.';return}
+     if(hasReviewDraft()||hasCheckDraft()){msg.textContent='작성 중인 컨펌 또는 반영 체크를 먼저 저장해주세요.';return}
      if(!workRequest||JSON.stringify(workRequest.payload)!==JSON.stringify(payload))workRequest={payload,id:crypto.randomUUID()};
      setWorking(true);msg.textContent='보정 작업 저장 중…';
      try{const result=await rpc('ov98_correction_record',{p_id:workRequest.id,...payload});if(result!==workRequest.id)throw Error('작업 저장 결과를 확인할 수 없습니다.');
       workRequest=null;if(alive()){setWorking(false);await loadDetail(true);if(alive())message('보정 작업 기록 완료');void refresh();}
      }catch(e){if(alive()){msg.textContent='저장 확인 필요: '+e.message+' · 동일 내용 재시도 또는 새로고침';msg.classList.add('ov89-error')}}
+     finally{if(alive()&&working)setWorking(false)}
+    }
+   });
+   checkController=ov100Panel(el('[data-ov100-check]'),{product,snapshot,team:design?'design':'marketing',feedback,ready:checkReady&&(!design||feedbackReady),records:checkRows,choice:checkChoice,alive:()=>alive()&&drawSeq===n,
+    onChoice:value=>{checkChoice=value;checkRequest=null},
+    onSave:async(payload,msg)=>{
+     if(!alive()||working||!detailValid||editor?.busy())return;
+     if(hasReviewDraft()||hasWorkDraft()){msg.textContent='작성 중인 컨펌이나 보정 작업을 먼저 저장하거나 비워주세요.';return}
+     const key=JSON.stringify(payload);
+     if(!checkRequest||checkRequest.key!==key)checkRequest={key,id:crypto.randomUUID()};
+     setWorking(true);message('반영 확인 저장 중…');msg.textContent='저장 중…';
+     try{
+      const id=await rpc('ov100_verification_record',{p_id:checkRequest.id,p_release:product.release_id,p_team:design?'design':'marketing',...payload});
+      if(id!==checkRequest.id)throw Error('저장 결과를 확인할 수 없습니다.');
+      checkRequest=null;
+      if(alive()){setWorking(false);await loadDetail(true);if(alive())message('반영 확인 저장 완료. 컨펌 판정은 별도로 진행해주세요.')}
+     }catch(e){if(alive()){msg.textContent='저장 확인 필요: '+e.message+' · 동일 내용 재시도 또는 새로고침';msg.classList.add('ov89-error');message(msg.textContent,true)}}
      finally{if(alive()&&working)setWorking(false)}
     }
    });
@@ -6292,7 +6310,7 @@ async function ov92Page(ticket,design=false){
     if(!requestAttempted&&items.some(x=>!x.note.trim())){message('각 이미지의 수정 요청 사항을 입력해주세요.',true);return}
     const invalid=ov92Validate(decision,notes,event);
     if(!requestAttempted&&invalid){message(invalid,true);return}
-    if(!requestAttempted&&hasWorkDraft()){message('작성 중인 보정 작업을 먼저 저장하거나 비워주세요.',true);return}
+    if(!requestAttempted&&(hasWorkDraft()||hasCheckDraft())){message('작성 중인 보정 작업 또는 반영 체크를 먼저 저장하거나 비워주세요.',true);return}
     if(!requestAttempted&&decision==='approved'&&current.state==='changes'&&ov98LatestForReview(workRows,event?.id)&&!confirm('보정 작업의 기존 요청이 종료되고 현재 촬영본이 승인됩니다. 실제로 검수한 이미지가 맞나요? 수정본이 별도로 있다면 먼저 새 촬영본으로 등록해주세요.'))return;
     setWorking(true);message('컨펌 저장 중…');
     let saved=false,uploaded=[];
@@ -6331,7 +6349,7 @@ async function ov92Page(ticket,design=false){
   }
   async function loadDetail(force=false){
    if(working||editor?.busy()||!alive()||(!force&&!allowDiscard()))return;
-   disposeEditor();request=null;requestAttempted=false;workRequest=null;
+   disposeEditor();checkController=null;checkRequest=null;request=null;requestAttempted=false;workRequest=null;
    detailValid=false;setWorking(true);message('검수 이력 조회 중…');
    try{
     const result=await rpc('ov93_detail',{p_release:product.release_id});
@@ -6348,6 +6366,12 @@ async function ov92Page(ticket,design=false){
     workRows=[];workReady=false;
     try{const list=await rpc('ov98_correction_list',{p_release_ids:[product.release_id],p_history:true});if(!Array.isArray(list))throw Error('보정 작업 이력 응답 오류');workRows=list;workReady=true;}
     catch(e){feedbackError=[feedbackError,'보정 작업 조회 실패: '+e.message].filter(Boolean).join(' / ')}
+    if(!alive())return;
+    checkRows=[];checkReady=false;
+    try{
+     const list=await rpc('ov100_verification_list',{p_release:product.release_id,p_team:design?'design':'marketing'});
+     if(!Array.isArray(list))throw Error('반영 확인 응답 오류');checkRows=list;checkReady=true;
+    }catch(e){feedbackError=[feedbackError,'반영 확인 조회 실패: '+e.message].filter(Boolean).join(' / ')}
     if(!alive())return;
     detailValid=true;render();message(feedbackError,!!feedbackError);
    }catch(e){if(alive()){detailValid=false;message('조회 실패: '+e.message,true);el('[data-review-form]').replaceChildren()}}
@@ -6747,4 +6771,115 @@ async function ov99BuildBatch(selection,team,alive,progress){
   if(String(active?.id||'')!==snapshots[i].job||(active&&active.status!=='studio'))throw Error(row.style_code+' '+row.color_code+' · 보정 작업 상태가 변경되었습니다. 새로고침 후 다시 시도해주세요.');
  }
  return new Blob([ov89PDFBytes(pages)],{type:'application/pdf'});
+}
+
+// V100 — verification is tied to the original review ID and the exact newer result ID.
+const OV100_STATES={pending:'확인 대기',applied:'반영 완료',partial:'부분 반영',not_applied:'미반영'};
+function ov100Requests(snapshot,team){
+ const results=snapshot.results||[],latest=[...results].sort((a,b)=>b.revision-a.revision)[0];
+ if(!latest)return [];
+ return (team==='design'?snapshot.reviews:snapshot.marketing_reviews).filter(r=>r.decision==='changes').map(r=>({review:r,source:results.find(s=>String(s.id)===String(r.result_id))})).filter(x=>x.source&&Number(x.source.revision)<Number(latest.revision)).sort((a,b)=>Number(b.source.revision)-Number(a.source.revision)||Number(b.review.event_no)-Number(a.review.event_no));
+}
+function ov100Cards(request,target,feedback,team,record){
+ const annotations=team==='design'?(feedback.get(String(request.review.id))||[]):[],general=team==='design'?ov97GeneralNote(request.review.notes,annotations):String(request.review.notes||'');
+ const sources=ov91OrderImages(request.source.images),after=ov91OrderImages(target.images);
+ const base=[...(general||!annotations.length?[{index:0,label:'공통 수정 요청',note:general||'요청 메모 없음',original:null}]:[]),...annotations.map((a,i)=>({index:i+1,label:a.label,note:a.note,original:a}))];
+ return base.map(x=>{
+  const old=record?.items?.find(i=>Number(i.index)===x.index);
+  const before=x.original?.path||sources[0]?.path||'';
+  const sourcePhoto=(x.original?.kind==='source'?sources.find(a=>a.path===before):!x.original?sources[0]:null);
+  const same=sourcePhoto?after.filter(a=>a.view===sourcePhoto.view):[];
+  const suggested=same.length===1?same[0].path:'';
+  return {...x,state:{index:x.index,status:old?.status||'pending',note:String(old?.note||''),before_path:old?.before_path??before,after_path:old?.after_path??suggested}};
+ });
+}
+function ov100Panel(host,{product,snapshot,team,feedback,ready,records,choice,alive,onChoice,onSave}){
+ const requests=ov100Requests(snapshot,team),results=[...snapshot.results].sort((a,b)=>b.revision-a.revision),latest=results[0];
+ let locked=false,request=requests.find(x=>String(x.review.id)===choice?.review)||requests[0],target=null,cards=[],record=null,baseline='',drawSeq=0,imageSeq=0;
+ const serialize=()=>JSON.stringify(cards.map(c=>c.state)),dirty=()=>baseline!==serialize();
+ if(!ready){host.innerHTML='<section class="ov100-panel"><h3>보정 반영 확인</h3><p class="ov89-error">반영 확인 이력을 불러오지 못했습니다. V100 SQL과 새로고침을 확인해주세요.</p></section>';return {dirty:()=>false,lock:()=>{}}}
+ if(!request){host.innerHTML='<section class="ov100-panel"><h3>보정 반영 확인</h3><p class="ov92-help">이전 수정 요청 이후의 새 촬영본을 등록하면 요청별 전후 비교 및 반영 체크를 진행할 수 있습니다.</p></section>';return {dirty:()=>false,lock:()=>{}}}
+ const q=s=>host.querySelector(s);
+ const targets=()=>results.filter(x=>Number(x.revision)>Number(request.source.revision));
+ const editable=()=>String(target?.id)===String(latest?.id)&&(team==='design'?snapshot.can_review===true&&snapshot.marketing_current?.decision==='approved'&&snapshot.marketing_current?.result_id===latest.id:snapshot.can_marketing===true);
+ const imageOptions=(images,value)=>'<option value="">이미지 선택</option>'+ov91OrderImages(images).map((im,i)=>'<option value="'+esc(im.path)+'" '+(im.path===value?'selected':'')+'>'+esc((OV91_VIEWS[im.view]||'기타')+' '+(i+1))+'</option>').join('');
+ function chooseTarget(preferred){
+  target=targets().find(x=>String(x.id)===preferred)||targets()[0];
+  record=records.find(r=>String(r.review_id)===String(request.review.id)&&String(r.target_result_id)===String(target.id))||null;
+  cards=ov100Cards(request,target,feedback,team,record);
+  baseline=serialize();
+ }
+ chooseTarget(choice?.target);
+ function updateSummary(){
+  if(!alive())return;
+  const count=k=>cards.filter(c=>c.state.status===k).length;
+  q('[data-ov100-summary]').innerHTML=Object.entries(OV100_STATES).map(([k,name])=>'<span class="ov100-status '+k+'">'+esc(name)+' '+count(k)+'</span>').join('');
+  const save=q('[data-ov100-save]');if(save)save.disabled=locked||!editable()||!dirty();
+ }
+ function lock(v){
+  locked=v;if(!alive())return;
+  host.querySelectorAll('[data-ov100-edit]').forEach(x=>x.disabled=locked||!editable());
+  host.querySelectorAll('[data-ov100-request],[data-ov100-target]').forEach(x=>x.disabled=locked);
+  updateSummary();
+ }
+ async function loadImage(node,path,bucket,rect,seq){
+  const image=node.querySelector('img'),mark=node.querySelector('.ov97-mark'),area=node.querySelector('.ov97-mark-area'),notice=node.querySelector('[data-ov100-notice]'),anchor=node.querySelector('a');
+  const id=String(++imageSeq);node.dataset.load=id;
+  image.removeAttribute('src');image.hidden=true;area.style.width='';mark.hidden=true;anchor.removeAttribute('href');
+  notice.hidden=false;notice.textContent=path?'이미지 불러오는 중…':'이미지를 선택해주세요.';
+  if(!path)return;
+  const valid=()=>alive()&&drawSeq===seq&&node.isConnected&&node.dataset.load===id;
+  try{
+   const {data,error}=await db.storage.from(bucket).createSignedUrl(path,600);
+   if(error||!data?.signedUrl)throw Error('이미지 조회 실패');
+   if(!valid())return;
+   image.onload=()=>{if(!valid())return;ov97FitImage(image,Math.min(320,Math.max(140,node.clientHeight-12)));image.hidden=false;notice.hidden=true;anchor.href=data.signedUrl;mark.hidden=!rect;if(rect)mark.setAttribute('style',ov97RectStyle(rect));};
+   image.onerror=()=>{if(valid()){notice.hidden=false;notice.textContent='이미지 조회 실패';image.hidden=true;mark.hidden=true;anchor.removeAttribute('href')}};
+   image.src=data.signedUrl;
+  }catch{if(valid())notice.textContent='이미지 조회 실패'}
+ }
+ const beforeLabel=c=>{if(!c.original)return '수정 전 · '+request.source.revision+'차';if(c.original.kind==='capture')return '수정 전 · 요청 캡처';const origin=results.find(r=>r.images?.some(im=>im.path===c.original.path));return '수정 전 · '+(origin?origin.revision+'차 요청 이미지':'요청 이미지')};
+ const preview=(side,index)=>'<div class="ov100-preview" data-ov100-preview="'+side+'-'+index+'"><a target="_blank" rel="noopener noreferrer" aria-label="이미지 크게 보기"><span class="ov97-mark-area"><img alt="'+(side==='before'?'기존 이미지':'수정본 이미지')+'" hidden><span class="ov97-mark" hidden></span></span></a><small data-ov100-notice>이미지를 선택해주세요.</small></div>';
+ function loadCard(c,side,seq){
+  const node=q('[data-ov100-preview="'+side+'-'+c.index+'"]');if(!node)return;
+  const path=side==='before'?c.state.before_path:c.state.after_path;
+  void loadImage(node,path,side==='before'&&c.original?ov97Bucket(c.original):OV91_BUCKET,side==='before'?c.original?.rect:null,seq);
+ }
+ function draw(){
+  if(!alive())return;const seq=++drawSeq;
+  const options=requests.map(x=>'<option value="'+esc(x.review.id)+'" '+(x.review.id===request.review.id?'selected':'')+'>'+esc(x.source.revision+'차 요청 · '+ov91Date(x.review.created_at)+' · '+(x.review.reviewer_name||'팀원'))+'</option>').join('');
+  const targetOptions=targets().map(x=>'<option value="'+esc(x.id)+'" '+(x.id===target.id?'selected':'')+'>'+esc(x.revision+'차 촬영본'+(x.id===latest.id?' (최신)':''))+'</option>').join('');
+  host.innerHTML='<section class="ov100-panel"><div class="ov100-head"><div><h3>보정 반영 확인</h3><p class="ov92-help">기존 수정 요청과 이후 수정본을 항목별로 확인합니다. 컨펌은 별도입니다.</p></div><div data-ov100-summary class="ov100-summary"></div></div><div class="ov100-controls"><label>기존 수정 요청<select data-ov100-request>'+options+'</select></label><label>비교할 수정본<select data-ov100-target>'+targetOptions+'</select></label></div>'+
+   (record?'<p class="ov92-help">최근 저장: '+esc(record.actor_name)+' · '+esc(ov91Date(record.created_at))+'</p>':'')+
+   (!editable()?'<p class="ov92-help">조회 전용 · 최신 수정본 및 해당 팀 검수 권한'+(team==='design'?' (마케팅 확인 완료 후)':'')+'이 필요합니다.</p>':'')+
+   '<div class="ov100-cards">'+cards.map(c=>'<article class="ov100-card"><div class="ov100-item-head"><strong>'+esc(c.index===0?c.label:c.index+'. '+c.label)+'</strong></div><p class="ov100-request-text">'+esc(c.note)+'</p><div class="ov100-pair"><div><label>'+esc(beforeLabel(c))+(c.original?'':'<select data-ov100-edit data-ov100-before="'+c.index+'">'+imageOptions(request.source.images,c.state.before_path)+'</select>')+'</label>'+preview('before',c.index)+'</div><div><label>수정 후 · '+esc(target.revision)+'차<select data-ov100-edit data-ov100-after="'+c.index+'">'+imageOptions(target.images,c.state.after_path)+'</select></label>'+preview('after',c.index)+'</div></div><div class="ov100-item-bottom"><label>반영 여부<select data-ov100-edit data-ov100-state="'+c.index+'">'+Object.entries(OV100_STATES).map(([k,v])=>'<option value="'+k+'" '+(c.state.status===k?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label><label>확인 메모<textarea data-ov100-edit data-ov100-note="'+c.index+'" maxlength="1000" rows="2" placeholder="예: 로고는 개선됐으나 색감은 미반영">'+esc(c.state.note)+'</textarea></label></div></article>').join('')+'</div><div class="ov100-foot"><p data-ov100-msg role="status"></p>'+(editable()?'<button type="button" class="primary" data-ov100-save>반영 확인 저장</button>':'')+'</div></section>';
+  q('[data-ov100-request]').onchange=e=>{
+   const selected=requests.find(x=>String(x.review.id)===e.target.value);if(!selected)return;
+   if(dirty()&&!confirm('저장하지 않은 반영 체크를 버리고 요청을 변경할까요?')){e.target.value=request.review.id;return}
+   request=selected;chooseTarget(null);onChoice({review:String(request.review.id),target:String(target.id)});draw();
+  };
+  q('[data-ov100-target]').onchange=e=>{
+   if(dirty()&&!confirm('저장하지 않은 반영 체크를 버리고 비교 촬영본을 변경할까요?')){e.target.value=target.id;return}
+   chooseTarget(e.target.value);onChoice({review:String(request.review.id),target:String(target.id)});draw();
+  };
+  for(const c of cards){
+   const before=q('[data-ov100-before="'+c.index+'"]'),after=q('[data-ov100-after="'+c.index+'"]'),state=q('[data-ov100-state="'+c.index+'"]'),note=q('[data-ov100-note="'+c.index+'"]');
+   if(before)before.onchange=()=>{c.state.before_path=before.value;c.state.status='pending';state.value='pending';loadCard(c,'before',seq);updateSummary()};
+   after.onchange=()=>{c.state.after_path=after.value;c.state.status='pending';state.value='pending';loadCard(c,'after',seq);updateSummary()};
+   state.onchange=()=>{if(state.value!=='pending'&&(!c.state.before_path||!c.state.after_path)){state.value=c.state.status;q('[data-ov100-msg]').textContent='기존 이미지와 수정본을 먼저 선택해주세요.';return}c.state.status=state.value;q('[data-ov100-msg]').textContent='';updateSummary()};
+   note.oninput=()=>{c.state.note=note.value;updateSummary()};
+   loadCard(c,'before',seq);loadCard(c,'after',seq);
+  }
+  const save=q('[data-ov100-save]');
+  if(save)save.onclick=()=>{
+   if(!editable()||locked||!dirty()||!alive())return;
+   const msg=q('[data-ov100-msg]');
+   if(cards.some(c=>c.state.status!=='pending'&&(!c.state.before_path||!c.state.after_path))){msg.textContent='판정할 원본과 수정본 이미지를 선택해주세요.';return}
+   msg.classList.remove('ov89-error');
+   void onSave({p_review:request.review.id,p_target:target.id,p_previous:record?.id||null,p_items:cards.map(c=>({...c.state}))},msg);
+  };
+  lock(locked);
+ }
+ onChoice({review:String(request.review.id),target:String(target.id)});draw();
+ return {dirty,lock};
 }
