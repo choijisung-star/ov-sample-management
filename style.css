@@ -2874,3 +2874,21 @@ button.ov115-tag:hover{border-color:#2455d8}
 .ov96-table .ov115-detail-col{min-width:150px;max-width:190px}
 .ov115-filter select{max-width:270px}
 .ov96-table .ov115-tag{overflow-wrap:anywhere}
+
+/* V118 — two completion tracks; no extra KPI boxes or redundant status grid. */
+.ov118-overview-main{flex:1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.ov118-track{min-width:0;display:grid;grid-template-columns:1fr minmax(70px,1fr);gap:6px 12px;align-items:center}
+.ov118-track h2{grid-column:1/-1;margin:0;font-size:14px}
+.ov118-track .ov105-overview-count{gap:5px}
+.ov118-track .ov105-overview-count strong{font-size:25px}
+.ov118-track .ov105-overview-progress{min-width:0;max-width:none;gap:6px}
+.ov118-web-track .ov105-progress-track>div{background:#197342}
+.ov118-web-track .ov105-overview-progress>span{color:#197342}
+.ov118-web-summary{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding-top:3px}
+.ov118-web-summary button{background:none;border:0;border-bottom:1px solid transparent;border-radius:0;padding:3px 0;display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#657184}
+.ov118-web-summary button strong{font-variant-numeric:tabular-nums;color:#26364a}
+.ov118-web-summary button:hover,.ov118-web-summary button[aria-pressed=true]{color:#2455d8;border-bottom-color:#2455d8}
+.ov118-web-summary button[aria-pressed=true] strong{color:#2455d8}
+.ov105-overview:has(.ov118-overview-main){align-items:flex-start;gap:16px}
+@media(max-width:900px){.ov105-overview:has(.ov118-overview-main){flex-direction:column;align-items:stretch}.ov118-overview-main{width:100%;gap:12px 20px}.ov105-overview:has(.ov118-overview-main) .ov105-export{align-self:flex-end}}
+@media(max-width:560px){.ov118-overview-main{grid-template-columns:1fr}.ov118-track{grid-template-columns:minmax(90px,1fr) minmax(80px,1fr)}}
