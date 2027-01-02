@@ -9046,7 +9046,7 @@ async function ov130PaintPhoto(target,asset,alive){
 async function ov130Page(ticket){
  const c=$('#content'),user=profile.id,alive=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true;
  const seasons=ov94ReleaseSeasons(Array.from({length:12},(_,i)=>{const y=Number(today().slice(2,4))+2-Math.floor(i/2);return String(y).padStart(2,'0')+(i%2?'SS':'FW')}));
- let season=ov94UpcomingSeason(),wave=1,team='all',status='all',term='',offset=0,entries=[],permissions={},work=null,busy=false,seq=0,loadSeq=0,errors=[];
+ let season=ov94UpcomingSeason(),wave=1,team='all',status='all',term='',deadline='all',person='all',sort='product',asOf=today(),offset=0,entries=[],permissions={},work=null,busy=false,seq=0,loadSeq=0,errors=[];
  const selected=new Map(),previews=new Map();
  try{const own=JSON.parse(sessionStorage.getItem('ov130-filter:'+user)||'null'),shared=JSON.parse(sessionStorage.getItem('ov89-release-filter:'+user)||'null'),value=own||shared;
  if(seasons.includes(value?.season))season=value.season;if([1,2,3,4].includes(Number(value?.wave)))wave=Number(value.wave)}catch{}
@@ -9054,11 +9054,14 @@ async function ov130Page(ticket){
  '<div class="ov130-scope"><label>시즌<select data-season>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><div class="ov130-waves" role="group" aria-label="발매 차수">'+[1,2,3,4].map(n=>'<button type="button" data-wave="'+n+'">'+n+'차 발매</button>').join('')+'</div></div>'+
  '<div class="ov130-team" role="group" aria-label="요청 팀"><button type="button" data-team="all">전체 팀</button><button type="button" data-team="marketing">마케팅팀</button><button type="button" data-team="design">디자인팀</button></div>'+
  '<div class="ov130-states" data-states role="group" aria-label="보정 상태"></div>'+
+ '<div class="ov134-filters"><div class="ov134-deadlines" data-deadlines role="group" aria-label="보정 목표일"></div><div class="ov134-selects"><label>담당자<select data-person aria-label="보정 담당자"></select></label><label>정렬<select data-sort aria-label="수정 요청 정렬"><option value="product">품번·컬러순</option><option value="priority">기한 임박순</option><option value="oldest">오래된 요청순</option><option value="newest">최근 요청순</option></select></label><button type="button" data-reset-tasks>필터 초기화</button></div></div>'+
+ '<p class="ov134-basis" data-basis></p>'+
  '<div class="ov130-toolbar"><label class="ov130-search"><span class="ov130-sr">상품 검색</span><input type="search" data-search placeholder="상품명 / 품번 / 색상 검색" maxlength="200"></label><span data-count></span><div class="ov130-actions"><button type="button" data-select-all>검색 결과 전체 선택</button><button type="button" data-clear>선택 해제</button><button type="button" data-pdf>PDF 다운로드</button><button type="button" class="primary" data-bulk-work>선택 상태 변경</button></div></div>'+
- '<p class="ov130-hint">상태 변경 최대 100건 · PDF는 스튜디오 전달 대상만 최대 30건. 팀·상태 필터를 변경해도 선택은 유지됩니다.</p><p data-status role="status" aria-live="polite"></p>'+
+ '<p class="ov130-hint">상태 변경 최대 100건 · PDF는 스튜디오 전달 대상만 최대 30건. 필터를 변경해도 선택은 유지됩니다.</p><p data-status role="status" aria-live="polite"></p>'+
  '<div data-list class="ov130-list"></div><div class="ov90-pager"><button data-prev>이전</button><span data-page></span><button data-next>다음</button></div></section>';
  const q=s=>c.querySelector(s),say=(message,error=false)=>{if(alive()){q('[data-status]').textContent=message;q('[data-status]').classList.toggle('ov89-error',error)}};
- const list=()=>ov130Rows(entries,team,status,term,work);
+ const scope=(state=status)=>ov130Rows(entries,team,state,term,work);
+ const list=()=>ov134Rows(scope(),work,asOf,deadline,person,sort);
  const allowed=r=>!!ov132WorkEntry(r,work,permissions);
  const pdfAllowed=r=>ov130Eligible(r,work,permissions);
  const selectedRows=()=>entries.filter(r=>selected.has(ov130Key(r)));
@@ -9080,6 +9083,8 @@ async function ov130Page(ticket){
   q('[data-bulk-work]').disabled=busy||!selected.size;
   q('[data-bulk-work]').textContent=selected.size?'선택 상태 변경 ('+selected.size+')':'선택 상태 변경';
   q('[data-season]').disabled=busy;q('[data-search]').disabled=busy;q('[data-refresh]').disabled=busy;q('[data-history-search]').disabled=busy;
+  q('[data-person]').disabled=busy;q('[data-sort]').disabled=busy;q('[data-reset-tasks]').disabled=busy;
+  for(const b of c.querySelectorAll('[data-deadline]')){b.disabled=busy;b.setAttribute('aria-pressed',String(b.dataset.deadline===deadline))}
   for(const b of c.querySelectorAll('[data-wave]')){b.disabled=busy;b.setAttribute('aria-pressed',String(Number(b.dataset.wave)===wave))}
   for(const b of c.querySelectorAll('[data-team]')){b.disabled=busy;b.setAttribute('aria-pressed',String(b.dataset.team===team))}
   for(const b of c.querySelectorAll('[data-filter]')){b.disabled=busy;b.setAttribute('aria-pressed',String(b.dataset.filter===status))}
@@ -9088,13 +9093,19 @@ async function ov130Page(ticket){
  }
  function paint(){
   if(!alive())return;
-  const token=++seq,matched=list(),narrowed=ov130Rows(entries,team,'all',term,work);
+  const token=++seq,matched=list(),narrowed=ov134Rows(scope('all'),work,asOf,deadline,person,'product');
+  const counts=ov134Counts(scope(),work,asOf,person);
+  q('[data-deadlines]').innerHTML=Object.entries(OV134_DEADLINES).map(([key,label])=>'<button type="button" data-deadline="'+key+'">'+esc(label)+' <strong>'+counts[key]+'</strong></button>').join('');
+  const people=ov134People(entries,work,asOf);
+  q('[data-person]').innerHTML=people.map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join('');
+  q('[data-person]').value=person;q('[data-sort]').value=sort;
+  q('[data-basis]').textContent=asOf+' 기준 · 작업 목표일 (발매일과 별도) · 수정본 수령·내부 수정 완료는 지연 집계에서 제외';
   offset=Math.max(0,Math.min(offset,Math.max(0,Math.floor((matched.length-1)/OV130_PAGE)*OV130_PAGE)));
   q('[data-states]').innerHTML=Object.entries(OV130_STATES).map(([key,label])=>'<button type="button" data-filter="'+key+'"><span>'+esc(label)+'</span><strong>'+ (key==='all'?narrowed.length:narrowed.filter(r=>ov130Kind(r,work)===key).length)+'</strong></button>').join('');
   const visible=matched.slice(offset,offset+OV130_PAGE);
   q('[data-list]').innerHTML=visible.length?visible.map((r,i)=>{
-   const kind=ov130Kind(r,work),job=work?.get(String(r.release_id))?.[r.ov130Team],active=ov98MatchesRow(job,r)?job:null;
-   return '<article class="ov130-item"><div class="ov130-select"><input type="checkbox" data-pick="'+i+'" aria-label="'+esc(r.style_code+' '+r.color_code+' '+OV130_TEAMS[r.ov130Team]+' 선택')+'"></div><div class="ov130-thumb" data-thumb="'+i+'"><div class="ov130-no-photo">조회 중…</div></div><div class="ov130-product"><strong>'+esc(r.name||r.style_code)+'</strong><small>'+esc([r.style_code,r.color_code,r.color].filter(Boolean).join(' · '))+'</small><small>'+esc(r.season)+' '+esc(r.wave)+'차 발매 · '+esc(r.revision)+'차 촬영본</small><span class="ov130-team-tag '+r.ov130Team+'">'+OV130_TEAMS[r.ov130Team]+'</span></div><div class="ov130-request" data-request="'+i+'"><p class="ov130-muted">요청 내용 조회 중…</p></div><div class="ov130-state"><span class="ov130-state-tag '+kind+'">'+OV130_STATES[kind]+'</span>'+(active?.assignee?'<small>담당 '+esc(active.assignee)+'</small>':'')+(active?.due_date?'<small>목표일 '+esc(active.due_date)+'</small>':'')+'<button type="button" data-detail="'+i+'">요청 자세히</button><button type="button" data-jump="'+i+'">컨펌·보정 관리 ↗</button></div></article>';
+   const kind=ov130Kind(r,work),meta=ov134Meta(r,work,asOf);
+   return '<article class="ov130-item"><div class="ov130-select"><input type="checkbox" data-pick="'+i+'" aria-label="'+esc(r.style_code+' '+r.color_code+' '+OV130_TEAMS[r.ov130Team]+' 선택')+'"></div><div class="ov130-thumb" data-thumb="'+i+'"><div class="ov130-no-photo">조회 중…</div></div><div class="ov130-product"><strong>'+esc(r.name||r.style_code)+'</strong><small>'+esc([r.style_code,r.color_code,r.color].filter(Boolean).join(' · '))+'</small><small>'+esc(r.season)+' '+esc(r.wave)+'차 발매 · '+esc(r.revision)+'차 촬영본</small><span class="ov130-team-tag '+r.ov130Team+'">'+OV130_TEAMS[r.ov130Team]+'</span></div><div class="ov130-request" data-request="'+i+'"><p class="ov130-muted">요청 내용 조회 중…</p></div><div class="ov130-state"><span class="ov130-state-tag '+kind+'">'+OV130_STATES[kind]+'</span>'+ov134MetaMarkup(meta)+'<button type="button" data-detail="'+i+'">요청 자세히</button><button type="button" data-jump="'+i+'">컨펌·보정 관리 ↗</button></div></article>';
   }).join(''):'<div class="ov89-empty">'+(busy?'수정 요청 조회 중…':'해당 조건에 현재 수정 요청이 없습니다.')+'</div>';
   sync();void paintDetails(visible,token);
  }
@@ -9136,7 +9147,7 @@ async function ov130Page(ticket){
  }
  async function refresh(){
   if(!alive()||busy)return;
-  busy=true;loadSeq++;previews.clear();selected.clear();entries=[];work=null;permissions={};errors=[];offset=0;status='all';paint();say('두 팀의 현재 수정 요청을 조회 중…');
+  busy=true;loadSeq++;previews.clear();selected.clear();entries=[];work=null;permissions={};errors=[];offset=0;status='all';deadline='all';person='all';asOf=today();paint();say('두 팀의 현재 수정 요청을 조회 중…');
   try{sessionStorage.setItem('ov130-filter:'+user,JSON.stringify({season,wave}))}catch{}
   const args={p_season:season,p_wave:wave,p_search:'',p_state:'changes'};
   const result=await Promise.allSettled(Object.keys(OV130_TEAMS).map(async t=>{
@@ -9157,12 +9168,16 @@ async function ov130Page(ticket){
  q('[data-history-search]').onclick=()=>{if(!busy&&alive())void ov133HistoryOpen({season,wave,current:alive})};
  q('[data-season]').onchange=()=>{season=q('[data-season]').value;void refresh()};
  q('[data-search]').oninput=()=>{term=q('[data-search]').value;changeFilter()};
+ q('[data-person]').onchange=()=>{person=q('[data-person]').value;changeFilter()};
+ q('[data-sort]').onchange=()=>{sort=q('[data-sort]').value;changeFilter()};
+ q('[data-reset-tasks]').onclick=()=>{if(busy)return;team='all';status='all';term='';deadline='all';person='all';sort='product';q('[data-search]').value='';changeFilter()};
  q('.ov130-page').onclick=e=>{
   if(!alive()||busy)return;
   const b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-wave')){wave=Number(b.dataset.wave);void refresh()}
   if(b.hasAttribute('data-team')){team=b.dataset.team;status='all';changeFilter()}
   if(b.hasAttribute('data-filter')){status=b.dataset.filter;changeFilter()}
+  if(b.hasAttribute('data-deadline')&&Object.hasOwn(OV134_DEADLINES,b.dataset.deadline)){deadline=b.dataset.deadline;changeFilter()}
   if(b.hasAttribute('data-detail')||b.hasAttribute('data-jump')){const r=list().slice(offset,offset+OV130_PAGE)[Number(b.dataset.detail??b.dataset.jump)];if(r)b.hasAttribute('data-jump')?jump(r):void detail(r)}
  };
  q('[data-list]').onchange=e=>{
@@ -9397,4 +9412,67 @@ async function ov133HistoryOpen({season,wave,initial=null,current,call=rpc}){
  q('[data-filter]').onclick=e=>{const b=e.target.closest('[data-kind]');if(b){kind=b.dataset.kind;paintTimeline()}};
  q('[data-revision]').onchange=()=>{revision=q('[data-revision]').value;paintTimeline()};
  if(initial)await choose(initial);else await loadProducts();
+}
+
+// V134 — derived deadline overview. Only dates attached to the current open correction
+// job are tracked; never infer a target from the release date or an older review.
+const OV134_DEADLINES={all:'전체 기한',overdue:'기한 초과',today:'오늘',soon:'내일~7일',later:'8일 이후',unset:'목표일 미정',closed:'수령·내부완료',unknown:'확인 필요'};
+const OV134_RANK={overdue:0,today:1,soon:2,later:3,unset:4,unknown:5,closed:6};
+function ov134Day(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+ const ms=Date.parse(value+'T00:00:00Z');
+ return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===value?ms/86400000:null;
+}
+function ov134Meta(row,work,asOf){
+ const kind=ov130Kind(row,work),job=work?.get(String(row.release_id))?.[row.ov130Team];
+ const active=kind!=='unknown'&&kind!=='none'&&ov98MatchesRow(job,row)?job:null;
+ const owner=active&&typeof active.assignee==='string'?active.assignee.trim():'';
+ const person=kind==='unknown'?'unknown':owner?'person:'+owner:'unassigned';
+ const due=typeof active?.due_date==='string'?active.due_date:'';
+ const base={kind,owner,person,due:'',days:null,deadline:'unknown'};
+ if(kind==='unknown')return base;
+ if(kind==='received'||kind==='internal_done')return {...base,deadline:'closed'};
+ if(active?.due_date!=null&&active.due_date!==''&&typeof active.due_date!=='string')return base;
+ if(!due)return {...base,deadline:'unset'};
+ const target=ov134Day(due),now=ov134Day(asOf);
+ if(target===null||now===null)return base;
+ const days=target-now;
+ return {...base,due,days,deadline:days<0?'overdue':days===0?'today':days<=7?'soon':'later'};
+}
+function ov134People(rows,work,asOf){
+ const owners=new Set();
+ for(const row of rows){const m=ov134Meta(row,work,asOf);if(m.owner)owners.add(m.owner)}
+ return [['all','전체 담당자'],['unassigned','담당자 미지정'],['unknown','확인 필요'],...[...owners].sort((a,b)=>a.localeCompare(b,'ko')).map(n=>['person:'+n,n])];
+}
+function ov134Counts(rows,work,asOf,person){
+ const counts=Object.fromEntries(Object.keys(OV134_DEADLINES).map(k=>[k,0]));
+ for(const row of rows){
+  const m=ov134Meta(row,work,asOf);
+  if(person!=='all'&&person!==m.person)continue;
+  counts.all++;counts[m.deadline]++;
+ }
+ return counts;
+}
+function ov134Rows(rows,work,asOf,deadline,person,sort){
+ const mapped=rows.map((row,index)=>({row,index,meta:ov134Meta(row,work,asOf)})).filter(({meta:m})=>(deadline==='all'||m.deadline===deadline)&&(person==='all'||m.person===person));
+ const cmp=(a,b)=>String(a.row.style_code||'').localeCompare(String(b.row.style_code||''))||String(a.row.color_code||'').localeCompare(String(b.row.color_code||''))||String(a.row.ov130Team||'').localeCompare(String(b.row.ov130Team||''))||a.index-b.index;
+ mapped.sort((a,b)=>{
+  if(sort==='priority')return OV134_RANK[a.meta.deadline]-OV134_RANK[b.meta.deadline]||(a.meta.days??0)-(b.meta.days??0)||cmp(a,b);
+  if(sort==='oldest'||sort==='newest'){
+   const da=Date.parse(a.row.reviewed_at),db=Date.parse(b.row.reviewed_at);
+   if(Number.isFinite(da)!==Number.isFinite(db))return Number.isFinite(da)?-1:1;
+   if(Number.isFinite(da)&&da!==db)return sort==='oldest'?da-db:db-da;
+  }
+  return cmp(a,b);
+ });
+ return mapped.map(x=>x.row);
+}
+function ov134MetaMarkup(m){
+ const person=m.person==='unknown'?'담당 확인 필요':m.owner?'담당 '+m.owner:'담당자 미지정';
+ let label=OV134_DEADLINES[m.deadline];
+ if(m.deadline==='overdue')label='D+'+(-m.days)+' · 기한 초과';
+ else if(m.deadline==='today')label='D-DAY';
+ else if(m.deadline==='soon'||m.deadline==='later')label='D-'+m.days;
+ else if(m.deadline==='closed')label='목표일 추적 종료';
+ return '<small class="ov134-owner">'+esc(person)+'</small><span class="ov134-due '+esc(m.deadline)+'">'+esc(label)+'</span>'+(m.due?'<small>목표일 '+esc(m.due)+'</small>':'');
 }
