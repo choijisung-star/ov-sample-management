@@ -6846,8 +6846,67 @@ const ov108Revision=p=>Number(p.revision||0);
 function ov108ProductOK(p){
  return !!p?.release_id&&!!p?.dispatch_id&&typeof p.style_code==='string'&&p.style_code.trim()&&Number.isSafeInteger(ov108Revision(p))&&ov108Revision(p)>=0;
 }
+// V125: only a full product name + explicit colour code can be used as a fallback.
+// No fuzzy guesses, no inference from the image, and contradictory paths stay unmatched.
+const ov125Tokens=value=>ov108Norm(value).match(/[\p{L}\p{N}]+/gu)||[];
+const ov125TokenKey=tokens=>tokens.join(' ');
+function ov125NameIndex(products){
+ const index=new Map();
+ for(const p of products){
+  if(!ov108ProductOK(p)||!p.name||!p.color_code)continue;
+  const name=ov125Tokens(p.name),color=ov125Tokens(p.color_code);
+  if(!name.length||!color.length)continue;
+  const key=ov125TokenKey([...name,...color]);
+  if(!index.has(key))index.set(key,new Map());
+  index.get(key).set(String(p.release_id),p);
+ }
+ return index;
+}
+function ov125NameHits(text,index){
+ const tokens=ov125Tokens(text),result=new Map();
+ // Optional numeric file prefix (e.g. 47_) and numbered/view suffixes only.
+ const heads=[tokens];if(tokens.length>1&&/^\d{1,4}$/.test(tokens[0]))heads.push(tokens.slice(1));
+ for(const head of heads){
+  for(let end=head.length;end>0;end--){
+   const segment=head.slice(0,end),hits=index.get(ov125TokenKey(segment));
+   if(hits)for(const [id,p] of hits)result.set(id,p);
+   const last=head[end-1];
+   if(!/^\d{1,4}$/.test(last)&&!Object.hasOwn(OV108_VIEW_WORDS,last))break;
+  }
+ }
+ return result;
+}
+function ov125EffectiveSource(entry,nameIndex){
+ const source=entry.source;
+ if(source.conflict)return source;
+ const parts=String(entry.file.webkitRelativePath||entry.file.name).split(/[\\/]/).filter(Boolean),names=new Map();
+ for(const part of parts.map((p,i)=>i===parts.length-1?ov108Stem(p):p)){
+  for(const [id,p] of ov125NameHits(part,nameIndex))names.set(id,p);
+ }
+ if(!names.size)return source;
+ const conflict=()=>({...source,key:'name-conflict:'+JSON.stringify([parts,entry.id]),hint:null,conflict:true,caption:entry.file.name});
+ const same=(p,h)=>ov108Key(p.style_code,p.color_code)===ov108Key(h.style,h.color);
+ if(source.hint){
+  // A supplied code takes precedence only when every exact named match agrees.
+  if([...names.values()].some(p=>!same(p,source.hint)))return conflict();
+  return source;
+ }
+ if(names.size!==1)return conflict();
+ const [p]=names.values();
+ const hints=parts.map((part,i)=>ov108Identity(i===parts.length-1?ov108Stem(part):part)).filter(Boolean);
+ if(hints.some(h=>h.conflict||h.style&&ov108Norm(h.style)!==ov108Norm(p.style_code)||h.color&&!same(p,h)))return conflict();
+ const hint={style:p.style_code,color:p.color_code};
+ return {...source,key:'code:'+ov108Key(hint.style,hint.color),hint,caption:p.name+' · '+p.color_code,method:'name'};
+}
+function ov125ManualProducts(byId,term){
+ const tokens=ov125Tokens(term);
+ return [...byId.values()].filter(p=>{
+  const text=ov125TokenKey(ov125Tokens([p.style_code,p.color_code,p.color,p.name].join(' ')));
+  return tokens.every(t=>text.includes(t));
+ }).sort((a,b)=>String(a.style_code).localeCompare(String(b.style_code),'en',{numeric:true})||String(a.color_code||a.color||'').localeCompare(String(b.color_code||b.color||''),'ko'));
+}
 function ov108BuildPlan(entries,products,manual=new Map(),excluded=new Set()){
- const index=new Map(),byId=new Map(),sources=new Map(),issues=[];
+ const index=new Map(),byId=new Map(),sources=new Map(),issues=[],nameIndex=ov125NameIndex(products);
  for(const p of products){
   if(!ov108ProductOK(p))continue;
   const id=String(p.release_id);
@@ -6861,9 +6920,9 @@ function ov108BuildPlan(entries,products,manual=new Map(),excluded=new Set()){
  for(const entry of entries){
   if(excluded.has(entry.id))continue;
   if(entry.error){issues.push(entry);continue}
-  const source=entry.source;
+  const source=ov125EffectiveSource(entry,nameIndex);
   if(!sources.has(source.key))sources.set(source.key,{key:source.key,caption:source.caption,hint:source.hint,conflict:source.conflict,entries:[]});
-  sources.get(source.key).entries.push(entry);
+  const group=sources.get(source.key);if(source.method==='name')group.nameMatched=true;group.entries.push(entry);
  }
  const targets=new Map(),unmatched=[];
  for(const source of sources.values()){
@@ -6871,7 +6930,7 @@ function ov108BuildPlan(entries,products,manual=new Map(),excluded=new Set()){
   const automatic=!source.conflict&&matches.length===1?matches[0]:null;
   const assigned=manual.has(source.key)?byId.get(manual.get(source.key)):null;
   const product=manual.has(source.key)?assigned:automatic;
-  if(!product){unmatched.push({...source,reason:source.conflict?'파일명과 폴더명의 품번·컬러 충돌':source.hint?(matches.length?'동일 품번·컬러 대상 중복':'선택한 차수에 일치하는 발송 상품 없음'):'품번·색상코드 확인 필요'});continue}
+  if(!product){unmatched.push({...source,reason:source.conflict?'파일명·폴더명 충돌 또는 동일 상품명 중복':source.hint?(matches.length?'동일 품번·컬러 대상 중복':'선택한 차수에 일치하는 발송 상품 없음'):'품번·색상코드 확인 필요'});continue}
   const id=String(product.release_id);
   if(!targets.has(id))targets.set(id,{id,product,entries:[],sources:[]});
   const target=targets.get(id);target.entries.push(...source.entries);target.sources.push({...source,manual:!!assigned});
@@ -6948,10 +7007,10 @@ async function ov108RunBatch(groups,tasks,api,notify=()=>{}){
 }
 async function ov108OpenBatch({seasons,initialSeason,initialWave,current,refresh}){
  if(!current()||!(admin()||profile.role==='deputy_admin')||document.querySelector('dialog[open]'))return;
- const user=profile.id,{d,q,close,setBusy}=ov89Dialog('촬영 결과 일괄 등록','<div class="ov108-head"><div class="ov89-form-grid"><label>시즌<select data-season>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><label>발매 차수<select data-wave>'+[1,2,3,4].map(w=>'<option value="'+w+'">'+w+'차</option>').join('')+'</select></label></div><p data-scope class="ov91-caption" role="status"></p><div class="ov108-pickers"><label class="ov108-pick">이미지 파일 선택<input type="file" multiple data-files accept="image/jpeg,image/png,image/webp"></label><label class="ov108-pick">폴더 통째로 선택<input type="file" webkitdirectory multiple data-folder></label></div><p class="ov91-caption">예: OVC47AJK103_BLK_FRONT_01.jpg 또는 OVC47AJK103_BLK 폴더. JPG·PNG·WEBP 장당 10MB, 상품별 8장, 최대 500장·1.5GB. 파일을 다시 선택하면 이전 선택은 교체됩니다.</p><p data-input-message role="status"></p></div><div class="ov108-summary"><strong data-summary>이미지 선택 대기</strong><div><button type="button" data-select-new>최초 촬영본만 선택</button> <button type="button" data-select-all>추가 촬영본도 선택</button> <button type="button" data-clear>선택 해제</button> <button type="button" data-restore hidden>제외 파일 복원</button></div></div><div data-preview class="ov108-preview"></div><details data-unmatched-wrap hidden class="ov108-unmatched" open><summary data-unmatched-title></summary><div data-unmatched></div></details><details data-issues-wrap hidden class="ov108-unmatched"><summary data-issues-title></summary><div data-issues></div></details><div class="ov108-footer"><p data-status role="status" aria-live="polite"></p><div class="ov89-dialog-footer"><button type="button" data-close-list>닫기</button><button type="button" class="primary" data-save disabled>선택 촬영본 등록</button></div></div>');
+ const user=profile.id,{d,q,close,setBusy}=ov89Dialog('촬영 결과 일괄 등록','<div class="ov108-head"><div class="ov89-form-grid"><label>시즌<select data-season>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><label>발매 차수<select data-wave>'+[1,2,3,4].map(w=>'<option value="'+w+'">'+w+'차</option>').join('')+'</select></label></div><p data-scope class="ov91-caption" role="status"></p><div class="ov108-pickers"><label class="ov108-pick">이미지 파일 선택<input type="file" multiple data-files accept="image/jpeg,image/png,image/webp"></label><label class="ov108-pick">폴더 통째로 선택<input type="file" webkitdirectory multiple data-folder></label></div><p class="ov91-caption">예: OVC47AJK103_BLK_FRONT_01.jpg 또는 OVC47AJK103_BLK 폴더. JPG·PNG·WEBP 장당 10MB, 상품별 8장, 최대 500장·1.5GB. 상품명+컬러코드가 정확히 일치하는 파일명·폴더명도 연결합니다. 파일을 다시 선택하면 이전 선택은 교체됩니다.</p><p data-input-message role="status"></p></div><div class="ov108-summary"><strong data-summary>이미지 선택 대기</strong><div><button type="button" data-select-new>최초 촬영본만 선택</button> <button type="button" data-select-all>추가 촬영본도 선택</button> <button type="button" data-clear>선택 해제</button> <button type="button" data-restore hidden>제외 파일 복원</button></div></div><div data-preview class="ov108-preview"></div><details data-unmatched-wrap hidden class="ov108-unmatched" open><summary data-unmatched-title></summary><div data-unmatched></div></details><details data-issues-wrap hidden class="ov108-unmatched"><summary data-issues-title></summary><div data-issues></div></details><div class="ov108-footer"><p data-status role="status" aria-live="polite"></p><div class="ov89-dialog-footer"><button type="button" data-close-list>닫기</button><button type="button" class="primary" data-save disabled>선택 촬영본 등록</button></div></div>');
  d.classList.add('ov91-dialog','ov108-dialog');
  const alive=()=>current()&&d.isConnected&&profile?.id===user;
- let products=[],entries=[],plan={groups:[],unmatched:[],issues:[],byId:new Map()},manual=new Map(),excluded=new Set(),selection=new Map(),tasks=new Map(),frozen=null,working=false,loading=false,scopeReady=false,seq=0,urls=new Map(),expanded=new Set(),uploaderStarted=false;
+ let products=[],entries=[],plan={groups:[],unmatched:[],issues:[],byId:new Map()},manual=new Map(),manualSearch=new Map(),excluded=new Set(),selection=new Map(),tasks=new Map(),frozen=null,working=false,loading=false,scopeReady=false,seq=0,urls=new Map(),expanded=new Set(),uploaderStarted=false;
  const scope=()=>({p_season:q('[data-season]').value,p_wave:Number(q('[data-wave]').value),p_search:''});
  q('[data-season]').value=seasons.includes(initialSeason)?initialSeason:ov94UpcomingSeason();
  if(!q('[data-season]').value)q('[data-season]').value=seasons.at(-1);
@@ -6967,15 +7026,16 @@ async function ov108OpenBatch({seasons,initialSeason,initialWave,current,refresh
   return '<img class="ov108-thumb" loading="lazy" src="'+esc(urls.get(entry.id))+'" alt="선택 이미지 미리보기">';
  }
  function options(source){
-  const placeholder='<option value="">상품을 선택하세요</option>';
-  return placeholder+[...plan.byId.values()].sort((a,b)=>String(a.style_code).localeCompare(String(b.style_code),'en',{numeric:true})).map(p=>'<option value="'+esc(p.release_id)+'" '+(manual.get(source.key)===String(p.release_id)?'selected':'')+'>'+esc(p.style_code+' · '+(p.color_code||p.color||'컬러 미등록')+' · '+(p.name||'')+' · '+(ov108Revision(p)?ov108Revision(p)+'차':'미등록'))+'</option>').join('');
+  const query=manualSearch.get(source.key)||'',matches=ov125ManualProducts(plan.byId,query);
+  const placeholder='<option value="">'+(matches.length?'상품을 선택하세요 ('+matches.length+'개)':'일치하는 상품 없음')+'</option>';
+  return placeholder+matches.map(p=>'<option value="'+esc(p.release_id)+'" '+(manual.get(source.key)===String(p.release_id)?'selected':'')+'>'+esc(p.style_code+' · '+(p.color_code||p.color||'컬러 미등록')+' · '+(p.name||'')+' · '+(ov108Revision(p)?ov108Revision(p)+'차':'미등록'))+'</option>').join('');
  }
  const selected=g=>!g.error&&(selection.has(g.id)?selection.get(g.id):ov108Revision(g.product)===0);
  const targets=()=>frozen?frozen.filter(g=>tasks.get(g.id)?.status!=='success'):scopeReady?plan.groups.filter(selected):[];
  function sync(){
   if(!alive())return;
   const locked=working||loading||!!frozen;
-  for(const el of d.querySelectorAll('[data-season],[data-wave],[data-files],[data-folder],[data-select-new],[data-select-all],[data-clear],[data-restore],[data-unassign],[data-group],[data-manual],[data-exclude],[data-view]'))el.disabled=locked||(el.hasAttribute('data-group')&&!!plan.groups[Number(el.dataset.group)]?.error)||((el.hasAttribute('data-files')||el.hasAttribute('data-folder'))&&!scopeReady);
+  for(const el of d.querySelectorAll('[data-season],[data-wave],[data-files],[data-folder],[data-select-new],[data-select-all],[data-clear],[data-restore],[data-unassign],[data-group],[data-manual],[data-exclude],[data-view],[data-manual-search],[data-manual-exclude]'))el.disabled=locked||(el.hasAttribute('data-group')&&!!plan.groups[Number(el.dataset.group)]?.error)||((el.hasAttribute('data-files')||el.hasAttribute('data-folder'))&&!scopeReady);
   setBusy(working||loading);q('[data-close-list]').disabled=working||loading;q('[data-restore]').hidden=!excluded.size||!!frozen;
   const picked=targets(),files=picked.reduce((n,g)=>n+g.entries.length,0);
   q('[data-save]').disabled=working||loading||!picked.length||picked.length>OV108_MAX_PRODUCTS;
@@ -6986,20 +7046,20 @@ async function ov108OpenBatch({seasons,initialSeason,initialWave,current,refresh
   if(!alive())return;
   plan=ov108BuildPlan(entries,products,manual,excluded);
   const groupHTML=plan.groups.map((g,i)=>{
-   const p=g.product,t=tasks.get(g.id),rev=ov108Revision(p),checked=frozen?frozen.some(x=>x.id===g.id):selected(g),notes=g.sources.some(x=>x.manual)?'직접 연결':'자동 연결';
-   return '<article class="ov108-group"><div class="ov108-row"><input type="checkbox" aria-label="'+esc(p.style_code+' '+p.color_code+' 선택')+'" data-group="'+i+'" '+(checked?'checked':'')+'>'+thumb(g.entries[0])+'<div class="ov108-product"><strong>'+esc(p.name||p.style_code)+'</strong><small>'+esc(p.style_code+' · '+(p.color_code||p.color||'컬러 미등록')+' · '+notes)+'</small></div><div class="ov108-revision"><span class="ov89-tag '+(rev?'':'ready')+'">'+(rev?'기존 '+rev+'차 → 새 촬영본':'최초 촬영본')+'</span><small>'+g.entries.length+'장</small></div><span data-task="'+i+'" class="ov108-result '+(t?.status||'')+'">'+esc(t?.message||g.error||'')+'</span></div><details data-detail="'+i+'" '+(expanded.has(g.id)?'open':'')+'><summary>파일 '+g.entries.length+'장 · 이미지 종류 확인 및 제외</summary>'+g.sources.map((source,j)=>source.manual?'<div class="ov108-source"><span>'+esc(source.caption)+' · 직접 연결</span><button type="button" data-unassign="'+i+':'+j+'">연결 해제</button></div>':'').join('')+'<div class="ov108-file-grid">'+g.entries.map(entry=>'<div class="ov108-file"><span title="'+esc(entry.file.name)+'">'+esc(entry.file.name)+'</span><select aria-label="이미지 종류" data-view="'+entry.id+'">'+Object.entries(OV91_VIEWS).map(([v,label])=>'<option value="'+v+'" '+(entry.view===v?'selected':'')+'>'+label+'</option>').join('')+'</select><button type="button" data-exclude="'+entry.id+'">제외</button></div>').join('')+'</div></details></article>';
+   const p=g.product,t=tasks.get(g.id),rev=ov108Revision(p),checked=frozen?frozen.some(x=>x.id===g.id):selected(g),notes=g.sources.some(x=>x.manual)?'직접 연결':g.sources.some(x=>x.nameMatched)?'상품명·컬러 일치':'품번·컬러 일치';
+   return '<article class="ov108-group"><div class="ov108-row"><input type="checkbox" aria-label="'+esc(p.style_code+' '+p.color_code+' 선택')+'" data-group="'+i+'" '+(checked?'checked':'')+'>'+thumb(g.entries[0])+'<div class="ov108-product"><strong>'+esc(p.name||p.style_code)+'</strong><small>'+esc(p.style_code+' · '+(p.color_code||p.color||'컬러 미등록')+' · '+notes)+'</small></div><div class="ov108-revision"><span class="ov89-tag '+(rev?'':'ready')+'">'+(rev?'기존 '+rev+'차 → 새 촬영본':'최초 촬영본')+'</span><small>'+g.entries.length+'장</small></div><span data-task="'+i+'" class="ov108-result '+(t?.status||'')+'">'+esc(t?.message||g.error||'')+'</span></div><details data-detail="'+i+'" '+(expanded.has(g.id)?'open':'')+'><summary>파일 '+g.entries.length+'장 · 이미지 종류 확인 및 제외</summary>'+g.sources.map((source,j)=>source.manual?'<div class="ov108-source"><span>'+esc(source.caption)+' · 직접 연결</span><button type="button" data-unassign="'+i+':'+j+'">연결 해제</button></div>':'').join('')+'<div class="ov108-file-grid">'+g.entries.map(entry=>'<div class="ov108-file ov125-file-preview">'+thumb(entry)+'<span title="'+esc(entry.file.name)+'">'+esc(entry.file.name)+'</span><select aria-label="이미지 종류" data-view="'+entry.id+'">'+Object.entries(OV91_VIEWS).map(([v,label])=>'<option value="'+v+'" '+(entry.view===v?'selected':'')+'>'+label+'</option>').join('')+'</select><button type="button" data-exclude="'+entry.id+'">제외</button></div>').join('')+'</div></details></article>';
   }).join('');
   q('[data-preview]').innerHTML=groupHTML||'<p class="ov89-empty">'+(entries.length?'자동 또는 직접 연결된 상품이 없습니다.':'이미지 파일 또는 폴더를 선택해주세요.')+'</p>';
   q('[data-unmatched-wrap]').hidden=!plan.unmatched.length;q('[data-unmatched-title]').textContent='미매칭 '+plan.unmatched.reduce((n,g)=>n+g.entries.length,0)+'장 · 직접 상품 연결';
-  q('[data-unmatched]').innerHTML=plan.unmatched.map((g,i)=>'<article class="ov108-manual">'+thumb(g.entries[0])+'<div><strong>'+esc(g.caption)+'</strong><small>'+esc(g.reason)+' · '+g.entries.length+'장</small><small>'+esc(g.entries.map(e=>e.file.name).join(' / '))+'</small></div><label>연결할 상품<select data-manual="'+i+'">'+options(g)+'</select></label></article>').join('');
+  q('[data-unmatched]').innerHTML=plan.unmatched.map((g,i)=>'<article class="ov108-manual">'+thumb(g.entries[0])+'<div><strong>'+esc(g.caption)+'</strong><small>'+esc(g.reason)+' · '+g.entries.length+'장</small><small>'+esc(g.entries.map(e=>e.file.name).join(' / '))+'</small></div><div class="ov125-manual-control"><label>연결할 상품 검색<input type="search" data-manual-search="'+i+'" value="'+esc(manualSearch.get(g.key)||'')+'" placeholder="상품명 / 품번 / 컬러" maxlength="200"></label><label class="ov125-manual-select"><span class="ov125-sr">연결할 상품</span><select data-manual="'+i+'" aria-label="연결할 상품">'+options(g)+'</select></label><button type="button" data-manual-exclude="'+i+'">이 파일 묶음 제외</button></div></article>').join('');
   q('[data-issues-wrap]').hidden=!plan.issues.length;q('[data-issues-title]').textContent='지원하지 않는 파일 '+plan.issues.length+'개';
   q('[data-issues]').innerHTML=plan.issues.map(e=>'<div>'+esc(e.file.name)+' · '+esc(e.error)+'</div>').join('');
   for(const box of q('[data-preview]').querySelectorAll('[data-detail]'))box.ontoggle=()=>{const g=plan.groups[Number(box.dataset.detail)];if(g){if(box.open)expanded.add(g.id);else expanded.delete(g.id)}};
   sync();
  }
- function resetFileState(){manual.clear();excluded.clear();selection.clear();expanded.clear();tasks.clear();frozen=null;cleanup()}
+ function resetFileState(){manual.clear();manualSearch.clear();excluded.clear();selection.clear();expanded.clear();tasks.clear();frozen=null;cleanup()}
  async function loadScope(){
-  if(!alive()||working||frozen)return;const n=++seq;loading=true;scopeReady=false;products=[];manual.clear();selection.clear();draw();q('[data-scope]').textContent='발송 상품 전체 조회 중…';
+  if(!alive()||working||frozen)return;const n=++seq;loading=true;scopeReady=false;products=[];manual.clear();manualSearch.clear();selection.clear();draw();q('[data-scope]').textContent='발송 상품 전체 조회 중…';
   try{
    const s=scope(),map=await ov96Paged('ov91_products',s,false,()=>alive()&&n===seq);
    if(!alive()||n!==seq||!map)return;
@@ -7035,6 +7095,20 @@ async function ov108OpenBatch({seasons,initialSeason,initialWave,current,refresh
   if(frozen||working)return;const b=e.target.closest('[data-exclude],[data-unassign]');if(!b)return;
   if(b.hasAttribute('data-unassign')){const [i,j]=b.dataset.unassign.split(':').map(Number),source=plan.groups[i]?.sources[j];if(source){manual.delete(source.key);draw()}return}
   const id=Number(b.dataset.exclude);if(entries[id]){excluded.add(id);draw()}
+ };
+ q('[data-unmatched]').oninput=e=>{
+  if(frozen||working||loading)return;
+  const i=e.target.dataset.manualSearch;if(i===undefined)return;
+  const g=plan.unmatched[Number(i)];if(!g)return;
+  manualSearch.set(g.key,e.target.value);
+  const select=q('[data-manual="'+i+'"]');if(select)select.innerHTML=options(g);
+ };
+ q('[data-unmatched]').onclick=e=>{
+  if(frozen||working||loading)return;
+  const b=e.target.closest('[data-manual-exclude]');if(!b)return;
+  const g=plan.unmatched[Number(b.dataset.manualExclude)];if(!g)return;
+  for(const entry of g.entries)excluded.add(entry.id);
+  draw();
  };
  q('[data-unmatched]').onchange=e=>{
   if(frozen||working)return;const t=e.target;if(!t.hasAttribute('data-manual'))return;

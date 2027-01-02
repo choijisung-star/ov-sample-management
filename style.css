@@ -2960,3 +2960,13 @@ dialog.ov124-receipt-dialog{width:min(980px,calc(100% - 26px))}
 .ov124-receipt-footer{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;padding:10px 0;background:#fff;z-index:2}
 .ov124-receipt-footer [data-excel]{margin-right:auto}
 @media(max-width:580px){.ov124-receipt-select [data-picked]{margin-left:0;width:100%}.ov124-receipt-footer [data-excel]{margin-right:0}}
+
+/* V125 — visual file list and fast, scoped manual matching */
+.ov108-file.ov125-file-preview{grid-template-columns:52px minmax(0,1fr) 90px 46px;padding:5px 0;border-bottom:1px solid #edf0f4}
+.ov125-file-preview .ov108-thumb{width:52px;height:58px}
+.ov125-manual-control{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ov125-manual-control input[type=search]{font-size:12px;width:100%;margin:4px 0 0}
+.ov125-manual-control select{margin:0}
+.ov125-manual-control button{align-self:flex-start;font-size:12px;padding:5px 8px}
+.ov125-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:680px){.ov125-manual-control{grid-column:1/-1}.ov125-manual-control label{grid-column:auto}.ov108-file.ov125-file-preview{grid-template-columns:44px minmax(0,1fr) 78px 42px}.ov125-file-preview .ov108-thumb{width:44px;height:48px}}
