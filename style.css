@@ -2788,3 +2788,46 @@ dialog.ov89-dialog.ov109-photo-dialog{width:min(1100px,calc(100vw - 24px));max-w
 .ov110-decision.is-change{color:#995709}
 .ov110-preview-note{max-width:320px;min-width:160px;white-space:pre-wrap!important;overflow-wrap:anywhere;font-size:12px;line-height:1.55}
 @media(max-width:600px){.ov110-summary>div{padding:10px;flex-wrap:wrap;font-size:12px}.ov110-summary strong{font-size:18px}.ov110-preview-note{min-width:120px}.ov110-draft-box{padding:8px}}
+
+/* V111 — correction workflow worklist with independent state actions. */
+dialog.ov89-dialog.ov111-dialog{width:min(1280px,calc(100vw - 28px));max-width:none;max-height:94vh;overflow:hidden}
+.ov111-dialog .ov89-dialog-head{padding:14px 20px}
+.ov111-dialog .ov89-dialog-body{padding:0;display:flex;flex-direction:column;max-height:calc(94vh - 58px);overflow:hidden;background:#fff}
+.ov111-head{padding:14px 20px 10px;flex:none}
+.ov111-head strong{display:block;font-size:15px;color:#253044}
+.ov111-head small{display:block;margin-top:4px;color:#657184;font-size:12px;line-height:1.5}
+.ov111-actions{display:flex;gap:6px;padding:0 20px 12px;overflow-x:auto;flex:none}
+.ov111-actions button{flex:1;min-width:max-content;display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 11px;border-radius:5px;border:1px solid #dce1e8;background:#fff;color:#435166;font-size:13px}
+.ov111-actions button strong{font-size:14px;font-variant-numeric:tabular-nums}
+.ov111-actions button[aria-pressed=true]{background:#edf3ff;border-color:#2455db;color:#2455db;box-shadow:inset 0 0 0 1px #2455db}
+.ov111-filters{display:flex;gap:10px;align-items:flex-end;padding:12px 20px;border-top:1px solid #e5e8ed;border-bottom:1px solid #e5e8ed;background:#f7f8fa;flex:none}
+.ov111-filters label,.ov111-fields label{font-size:12px;font-weight:600;color:#435166;display:flex;flex-direction:column;gap:5px;min-width:0}
+.ov111-filters label:first-child{min-width:148px}
+.ov111-filters label:nth-child(2){flex:1}
+.ov111-filters input,.ov111-filters select,.ov111-fields input{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px}
+.ov111-filters button{white-space:nowrap}
+.ov111-table{min-height:100px;max-height:48vh;overflow:auto;flex:1;padding:0 20px}
+.ov111-list{min-width:700px;width:100%;table-layout:auto}
+.ov111-list thead{position:sticky;top:0;z-index:1}
+.ov111-list td:first-child{text-align:center}
+.ov111-preview .ov111-list td:first-child{text-align:left}
+.ov111-list td{padding:10px 9px;vertical-align:middle}
+.ov111-list td input[type=checkbox]{width:17px;height:17px;accent-color:#2455db}
+.ov111-ineligible td{background:#f9fafb;color:#8992a1}
+.ov111-state{display:inline-block;font-size:12px;font-weight:600;white-space:nowrap;padding:4px 7px;border-radius:4px;background:#eef1f5;color:#596678}
+.ov111-state.studio{color:#98611b;background:#fff4dc}
+.ov111-state.received{color:#2455db;background:#eaf1ff}
+.ov111-state.internal{color:#7856ac;background:#f2eafa}
+.ov111-state.internal_done{color:#18724b;background:#e2f5ec}
+.ov111-state.unknown{color:#b42318;background:#fff1f0}
+.ov111-entry-fields{padding:13px 20px 10px;border-top:1px solid #e5e8ed;background:#f8f9fb;flex:none}
+.ov111-fields{display:grid;grid-template-columns:minmax(150px,1fr) minmax(145px,.9fr) minmax(200px,2fr);gap:10px}
+.ov111-entry-fields small{font-size:11px;color:#627084;display:block;margin-top:7px;line-height:1.5}
+.ov111-dialog [data-msg]{padding:0 20px;margin:5px 0;font-size:13px;color:#2455db;flex:none}
+.ov111-dialog [data-msg]:empty{display:none}
+.ov111-dialog [data-msg].ov89-error{color:#b42318}
+.ov111-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 20px;border-top:1px solid #e5e8ed;flex:none}
+.ov111-footer>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ov111-footer strong{font-size:13px;color:#344054;font-variant-numeric:tabular-nums}
+.ov111-preview .ov89-dialog-footer{gap:8px}
+@media(max-width:680px){.ov111-head,.ov111-entry-fields,.ov111-footer,.ov111-filters{padding:10px}.ov111-actions{padding:0 10px 8px}.ov111-filters{flex-wrap:wrap}.ov111-filters label:first-child{min-width:120px}.ov111-filters label:nth-child(2){min-width:140px}.ov111-table{padding:0 10px;min-height:80px}.ov111-fields{grid-template-columns:1fr 1fr}.ov111-fields label:last-child{grid-column:1/-1}.ov111-list{min-width:680px}.ov111-dialog [data-msg]{padding:0 10px}}
