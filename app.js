@@ -5634,13 +5634,90 @@ function ov107Bucket(row,stage,work,internal){
 }
 const ov105Match=(bucket,filter)=>filter==='all'||bucket===filter;
 const ov107Quick={prep:'shooting',shooting:'shot',result:'marketing',marketing:'design',design:'confirmed',reshoot:'extra_done'};
+// V113: shared shooting instructions without overwriting product-specific text or reference images.
+function ov113GuidePlan(rows,text,mode){
+ const guide=String(text??'').replace(/\r\n?/g,'\n').trim();
+ const valid=guide.length>0&&guide.length<=4000&&['blank','append'].includes(mode);
+ return rows.map(row=>{
+  const original=String(row.guide??'');
+  const previous=original.replace(/\r\n?/g,'\n').trim();
+  const skip=reason=>({row,kind:'skip',reason,guide:original});
+  if(!valid)return skip('공통 요청사항을 입력해주세요.');
+  if(!row.id||!row.updated_at)return skip('최신 데이터 확인 필요');
+  if(mode==='blank'&&previous)return skip('기존 문구 유지');
+  if(('\n'+previous+'\n').includes('\n'+guide+'\n'))return skip('동일 문구 등록됨');
+  const next=previous?original+(original.endsWith('\n\n')?'':original.endsWith('\n')?'\n':'\n\n')+guide:guide;
+  if(next.length>4000)return skip('4,000자 초과 · 개별 수정 필요');
+  return {row,kind:'change',reason:'',guide:next};
+ });
+}
+async function ov113ApplyGuides(plans,{save,alive,progress=()=>{}}){
+ const results=plans.map(p=>({kind:p.kind==='change'?'waiting':'skip',reason:p.reason}));
+ const jobs=plans.map((p,i)=>({p,i})).filter(x=>x.p.kind==='change');
+ let cursor=0,done=0;
+ async function worker(){
+  while(alive()&&cursor<jobs.length){
+   const {p,i}=jobs[cursor++];
+   try{
+    const saved=await save(p.row,{guide:p.guide});
+    if(!saved||saved.guide!==p.guide)throw Error('서버 저장 결과 확인 필요');
+    results[i]={kind:'success',reason:'저장 완료'};
+   }catch(e){results[i]={kind:'failed',reason:e.message||'저장 결과 확인 필요'}}
+   finally{done++;if(alive())progress(done,jobs.length)}
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(3,jobs.length)},worker));
+ return results.map(x=>x.kind==='waiting'?{kind:'stopped',reason:'미실행'}:x);
+}
+function ov113OpenGuides({picked,scopeLabel,current,save,refresh,selectionResult}){
+ const {d,q,close,setBusy}=ov89Dialog('공통 촬영 가이드 일괄 등록','<div class="ov113-context"><strong>'+esc(scopeLabel)+'</strong><span>'+picked.length+'개 품번·컬러 선택</span></div><label class="ov89-field">공통 촬영 요청사항<textarea data-guide-text rows="5" maxlength="4000" placeholder="예: 정면·후면, 로고 및 봉제 디테일 / 실물 컬러 기준으로 보정"></textarea></label><div class="ov113-mode"><label><input type="radio" name="ov113-mode" value="blank" checked> 가이드 문구가 비어 있는 상품만</label><label><input type="radio" name="ov113-mode" value="append"> 기존 개별 가이드 뒤에 추가</label></div><p class="ov89-help">참고 이미지 및 기존 개별 문구는 삭제하지 않습니다. 같은 문구는 중복 등록하지 않습니다.</p><div class="ov104-preview" data-preview></div><p data-msg role="status" aria-live="polite"></p><div class="ov89-dialog-footer ov104-footer"><button type="button" data-cancel>닫기</button><button type="button" class="primary" data-save disabled>일괄 등록</button></div>');
+ d.classList.add('ov104-dialog','ov113-dialog');
+ const alive=()=>current()&&d.isConnected;
+ let working=false,finished=false,plans=[];
+ const labels={change:'등록 예정',skip:'유지 / 제외',success:'등록 완료',failed:'재확인 필요',stopped:'미실행'};
+ const mode=()=>q('input[name="ov113-mode"]:checked').value;
+ function preview(results=null){
+  if(!alive())return;
+  const raw=q('[data-guide-text]').value;
+  if(!results)plans=ov113GuidePlan(picked,raw,mode());
+  const count=plans.filter(p=>p.kind==='change').length;
+  q('[data-preview]').innerHTML='<div class="ov104-preview-summary"><strong>'+count+'개 등록 대상</strong><span>'+(plans.length-count)+'개 유지 / 제외</span></div><div class="ov104-preview-scroll"><table class="ov89-table ov113-table"><thead><tr><th>상품 / 품번·컬러</th><th>기존 문구</th><th>적용 후</th><th>처리</th></tr></thead><tbody>'+plans.map((p,i)=>{
+   const r=p.row,res=results?.[i],kind=res?.kind||p.kind,reason=res?.reason||p.reason;
+   return '<tr><td><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code+' · '+(r.color_code||r.color||''))+'</small></td><td><div class="ov113-text">'+esc(r.guide||'미작성')+'</div></td><td><div class="ov113-text">'+esc(p.guide||'미작성')+'</div></td><td><span class="ov104-result '+esc(kind)+'">'+esc(labels[kind])+'</span>'+(reason?'<small>'+esc(reason)+'</small>':'')+'</td></tr>';
+  }).join('')+'</tbody></table></div>';
+  q('[data-save]').disabled=working||finished||!count;
+  q('[data-save]').textContent=count?count+'개 일괄 등록':'일괄 등록';
+ }
+ q('[data-guide-text]').oninput=()=>{if(!working&&!finished)preview()};
+ d.querySelectorAll('input[name="ov113-mode"]').forEach(e=>e.onchange=()=>{if(!working&&!finished)preview()});
+ q('[data-cancel]').onclick=()=>{if(!working)close()};
+ q('[data-save]').onclick=async()=>{
+  if(!alive()||working||finished||!plans.some(p=>p.kind==='change'))return;
+  working=true;setBusy(true);d.querySelectorAll('button,input,textarea').forEach(e=>e.disabled=true);
+  const n=plans.filter(p=>p.kind==='change').length;
+  q('[data-msg]').textContent='등록 중 0 / '+n+'개';
+  try{
+   const results=await ov113ApplyGuides(plans,{save,alive,progress:(i,total)=>{q('[data-msg]').textContent='등록 중 '+i+' / '+total+'개'}});
+   if(!alive())return;
+   finished=true;preview(results);
+   const ok=results.filter(x=>x.kind==='success').length,failed=results.filter(x=>['failed','stopped'].includes(x.kind)).length;
+   q('[data-msg]').textContent='등록 완료 '+ok+'개 · 유지 / 제외 '+(plans.length-ok-failed)+'개 · 재확인 필요 '+failed+'개'+(failed?' · 실패 항목은 새로고침 후 재시도해주세요.':ok>100?' · PDF는 100개 이하로 나눠 다운로드해주세요.':ok?' · 닫은 뒤 선택 가이드 PDF를 다운로드할 수 있습니다.':'');
+   q('[data-msg]').classList.toggle('ov89-error',failed>0);
+   selectionResult(plans.filter((p,i)=>failed?['failed','stopped'].includes(results[i].kind):results[i].kind==='success').map(p=>p.row.id),failed);
+   await refresh();
+  }catch(e){if(alive()){finished=true;q('[data-msg]').textContent='등록 결과 확인 필요: '+e.message+' · 새로고침 후 확인해주세요.';q('[data-msg]').classList.add('ov89-error');await refresh()}}
+  finally{if(alive()){working=false;setBusy(false);q('[data-save]').disabled=true;q('[data-cancel]').disabled=false;q('[data-cancel]').textContent='결과 확인 및 닫기'}}
+ };
+ preview();
+}
+
 async function ov89Page(name,ticket){
  const c=$('#content'),guideMode=name==='촬영 가이드 관리',user=profile.id,write=admin()||profile.role==='deputy_admin',current=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true;
- let records=[],catalog=[],season=ov94UpcomingSeason(),wave=1,selected=new Set(),busy=false,loadSeq=0,filter='',initial=true,loaded=false,progress=null,stageFilter='all',internalFilter='all',correctionFilter='all',correctionWork=null,verification={marketing:null,design:null},statusFilter='all',dateSort='style',page=0,thumbObserver=null;
+ let records=[],catalog=[],season=ov94UpcomingSeason(),wave=1,selected=new Set(),busy=false,loadSeq=0,filter='',initial=true,loaded=false,progress=null,stageFilter='all',internalFilter='all',correctionFilter='all',correctionWork=null,verification={marketing:null,design:null},statusFilter='all',dateSort='style',page=0,thumbObserver=null,guideFilter='all';
  const prefKey='ov89-release-filter:'+user;try{const p=JSON.parse(sessionStorage.getItem(prefKey)||'null');if(p&&p.seasonVersion===94&&/^\d{2}(SS|FW)$/.test(p.season)&&Number.isInteger(p.wave)&&p.wave>=(guideMode?1:0)&&p.wave<=20){season=p.season;wave=p.wave;initial=false}}catch{}
 
  if(!current())return;
- c.innerHTML='<section class="panel ov89-page '+(!guideMode?'ov96-page':'')+'"><div class="ov89-toolbar"><div><label>시즌 <select data-season></select></label>'+(guideMode?'<label>발매 차수 <select data-wave>'+ov89Waves(wave)+'</select></label>':'<select data-wave hidden aria-hidden="true"></select>')+'</div><div><button data-refresh>새로고침</button>'+(write&&!guideMode?'<button class="primary" data-add>발매 상품 추가</button>':'')+(guideMode?'<button class="primary" data-pdf disabled>선택 가이드 PDF 다운로드</button>':'')+'</div></div>'+(!guideMode?'<div class="ov96-wave-tabs" data-wave-tabs aria-label="발매 차수"></div><section class="ov105-workflow"><div class="ov105-overview"><div class="ov105-overview-main"><h2>발매 진행 현황</h2><div data-overview class="ov105-overview-count"></div></div><div class="ov105-overview-progress"><div class="ov105-progress-track" role="progressbar" aria-label="컨펌 완료율" data-overview-progress><div data-overview-fill></div></div><span data-overview-percent></span></div><button type="button" data-report class="ov105-export">엑셀 다운로드</button></div><nav class="ov105-tabs" data-status-tabs aria-label="발매 진행 상태"></nav><details class="ov105-detail-filters"><summary>상세 필터 <span data-active-filters></span></summary><div class="ov105-filter-grid"><div data-stats></div><div data-internal-filters></div><div data-correction-filters></div><button type="button" data-filter-reset>초기화</button></div></details></section>':'')+'<div class="ov89-search"><input data-search type="search" placeholder="상품명 / 품번 / 색상 검색">'+(!guideMode?'<label class="ov102-sort">정렬 <select data-date-sort><option value="style">품번·컬러순</option><option value="date">발매 예정일순</option></select></label>':'')+'<span data-count></span></div>'+(!guideMode&&write?'<div class="ov104-bar"><div class="ov104-selection"><strong data-bulk-count>0개 선택</strong><small>품번·컬러 기준 · 최대 300개</small></div><div class="ov104-buttons"><button type="button" data-bulk-all>현재 목록 전체 선택</button><button type="button" data-bulk-clear>선택 해제</button><button type="button" data-review-list hidden></button><button type="button" data-quick-next hidden></button><button type="button" class="primary" data-bulk-open>진행 상태 일괄 변경</button></div></div>':'')+'<p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-results></div></section>';
+ c.innerHTML='<section class="panel ov89-page '+(!guideMode?'ov96-page':'')+'"><div class="ov89-toolbar"><div><label>시즌 <select data-season></select></label>'+(guideMode?'<label>발매 차수 <select data-wave>'+ov89Waves(wave)+'</select></label>':'<select data-wave hidden aria-hidden="true"></select>')+'</div><div><button data-refresh>새로고침</button>'+(write&&!guideMode?'<button class="primary" data-add>발매 상품 추가</button>':'')+(guideMode?'<button class="primary" data-pdf disabled>선택 가이드 PDF 다운로드</button>':'')+'</div></div>'+(!guideMode?'<div class="ov96-wave-tabs" data-wave-tabs aria-label="발매 차수"></div><section class="ov105-workflow"><div class="ov105-overview"><div class="ov105-overview-main"><h2>발매 진행 현황</h2><div data-overview class="ov105-overview-count"></div></div><div class="ov105-overview-progress"><div class="ov105-progress-track" role="progressbar" aria-label="컨펌 완료율" data-overview-progress><div data-overview-fill></div></div><span data-overview-percent></span></div><button type="button" data-report class="ov105-export">엑셀 다운로드</button></div><nav class="ov105-tabs" data-status-tabs aria-label="발매 진행 상태"></nav><details class="ov105-detail-filters"><summary>상세 필터 <span data-active-filters></span></summary><div class="ov105-filter-grid"><div data-stats></div><div data-internal-filters></div><div data-correction-filters></div><button type="button" data-filter-reset>초기화</button></div></details></section>':'')+'<div class="ov89-search"><input data-search type="search" placeholder="상품명 / 품번 / 색상 검색">'+(!guideMode?'<label class="ov102-sort">정렬 <select data-date-sort><option value="style">품번·컬러순</option><option value="date">발매 예정일순</option></select></label>':'')+(guideMode?'<select data-guide-filter aria-label="가이드 문구 상태"><option value="all">전체 가이드 문구</option><option value="blank">문구 미작성</option><option value="written">문구 작성 완료</option></select>':'')+'<span data-count></span></div>'+(guideMode&&write?'<div class="ov104-bar ov113-guide-bar"><div class="ov104-selection"><strong data-guide-count>0개 선택</strong></div><div class="ov104-buttons"><button type="button" data-guide-all>검색 결과 전체 선택</button><button type="button" data-guide-clear>선택 해제</button><button type="button" class="primary" data-guide-bulk>공통 가이드 일괄 등록</button></div></div>':'')+(!guideMode&&write?'<div class="ov104-bar"><div class="ov104-selection"><strong data-bulk-count>0개 선택</strong><small>품번·컬러 기준 · 최대 300개</small></div><div class="ov104-buttons"><button type="button" data-bulk-all>현재 목록 전체 선택</button><button type="button" data-bulk-clear>선택 해제</button><button type="button" data-review-list hidden></button><button type="button" data-quick-next hidden></button><button type="button" class="primary" data-bulk-open>진행 상태 일괄 변경</button></div></div>':'')+'<p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-results></div></section>';
  const q=s=>c.querySelector(s),say=(v,error=false)=>{if(current()){q('[data-status]').textContent=v;q('[data-status]').classList.toggle('ov89-error',error)}};
  const lookup=()=>new Map(catalog.map(g=>[g.key,g]));
  const baseScope=()=>records.filter(r=>r.season===season&&(wave===0&&!guideMode||Number(r.wave)===wave)&&[r.name,r.style_code,r.color,r.color_code].join(' ').toUpperCase().includes(filter.toUpperCase())).sort((a,b)=>(!guideMode&&dateSort==='date'?String(a.release_date||'9999-12-31').localeCompare(String(b.release_date||'9999-12-31')):0)||ov82Compare.compare(a.style_code,b.style_code)||ov82Compare.compare(a.color_key,b.color_key));
@@ -5650,7 +5727,7 @@ async function ov89Page(name,ticket){
  const correctionFor=r=>{const w=workFor(r);return w.current?.status||(currentStage(r).key==='changes'?'unassigned':w.previous?'history':'none')};
  const readinessFor=r=>ov102Readiness(r,currentStage(r),workFor(r),internalFor(r),progress,correctionWork,verification);
  const bucketFor=r=>ov107Bucket(r,currentStage(r),workFor(r),internalFor(r));
- const scope=()=>baseScope().filter(r=>guideMode||(ov105Match(bucketFor(r),statusFilter)&&ov103StageMatch(r,currentStage(r),stageFilter)&&(internalFilter==='all'||internalFor(r)===internalFilter)&&(correctionFilter==='all'||correctionFor(r)===correctionFilter)));
+ const scope=()=>baseScope().filter(r=>guideMode?(guideFilter==='all'||(guideFilter==='blank'?!ov89Text(r.guide):!!ov89Text(r.guide))):(ov105Match(bucketFor(r),statusFilter)&&ov103StageMatch(r,currentStage(r),stageFilter)&&(internalFilter==='all'||internalFor(r)===internalFilter)&&(correctionFilter==='all'||correctionFor(r)===correctionFilter)));
  function sync(){
   if(!current())return;
   for(const e of c.querySelectorAll('button,input,select'))e.disabled=busy;
@@ -5670,7 +5747,18 @@ async function ov89Page(name,ticket){
    const reviewList=q('[data-review-list]');reviewList.hidden=!['marketing','design'].includes(statusFilter)||!wave||wave>4;reviewList.disabled=busy;reviewList.textContent=(statusFilter==='design'?'디자인':'마케팅')+' 일괄 컨펌 열기';
    const all=q('[data-bulk-page]');if(all){all.checked=visible.length>0&&visible.every(r=>selected.has(r.id));all.indeterminate=!all.checked&&visible.some(r=>selected.has(r.id));}
   }
-  if(guideMode){q('[data-pdf]').disabled=busy||!loaded||!scope().some(r=>selected.has(r.id));const all=q('[data-select-all]');if(all){const v=scope();all.checked=v.length>0&&v.every(r=>selected.has(r.id));all.indeterminate=v.some(r=>selected.has(r.id))&&!all.checked;}}
+  if(guideMode){
+   const v=scope(),n=v.filter(r=>selected.has(r.id)).length;
+   q('[data-pdf]').disabled=busy||!loaded||!n;
+   const all=q('[data-select-all]');if(all){all.checked=v.length>0&&n===v.length;all.indeterminate=n>0&&n!==v.length;}
+   if(write){
+    q('[data-guide-count]').textContent=n+'개 선택';
+    q('[data-guide-all]').disabled=busy||!loaded||!v.length||n===v.length||v.length>OV104_MAX;
+    q('[data-guide-clear]').disabled=busy||!n;
+    q('[data-guide-bulk]').disabled=busy||!loaded||!n||n>OV104_MAX;
+    q('[data-guide-bulk]').textContent=n?n+'개 공통 가이드 등록':'공통 가이드 일괄 등록';
+   }
+  }
   if(!guideMode){const correctionSelect=q('[data-correction-select]');if(correctionSelect)correctionSelect.disabled=busy||!correctionWork;q('[data-report]').disabled=busy||!loaded||!scope().length;const prev=q('[data-page-prev]'),next=q('[data-page-next]');if(prev)prev.disabled=busy||page===0;if(next)next.disabled=busy||(page+1)*30>=scope().length;}
   q('[data-count]').textContent=scope().length+'개 품번·컬러'+(guideMode?' · '+scope().filter(r=>selected.has(r.id)).length+'개 선택':'');
  }
@@ -5686,7 +5774,7 @@ async function ov89Page(name,ticket){
   const rows=scope(),by=lookup(),seasonCount=catalog.filter(g=>g.season===season).length;
   const done=r=>!!(ov89Text(r.guide)||(r.images||[]).length);
   q('[data-results]').innerHTML=rows.length?'<table class="ov89-table"><thead><tr>'+(guideMode?'<th><input type="checkbox" data-select-all aria-label="검색 결과 전체 선택"></th>':'')+'<th>상품명 / 품번</th><th>컬러</th><th>발매일</th><th>보유 수량</th><th>가이드</th><th>관리</th></tr></thead><tbody>'+rows.map(r=>{
-   const g=by.get(ov89Key(r));return '<tr>'+ (guideMode?'<td><input type="checkbox" aria-label="'+esc(r.name+' '+r.color_code)+' 선택" data-pick="'+esc(r.id)+'" '+(selected.has(r.id)?'checked':'')+'></td>':'')+'<td><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(ov95ReleaseLabel(r))+'</td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td><span class="ov89-tag '+(done(r)?'ready':'')+'">'+(done(r)?'작성됨':'미작성')+'</span>'+(guideMode&&r.guide?'<small class="ov89-guide-preview">'+esc(r.guide)+'</small>':'')+'</td><td><button data-edit="'+esc(r.id)+'">'+(guideMode?(write?'가이드 수정':'가이드 보기'):(write?'일정 수정':'보기'))+'</button>'+(!guideMode&&write&&!done(r)?' <button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</td></tr>';
+   const g=by.get(ov89Key(r));return '<tr'+(guideMode&&selected.has(r.id)?' class="ov113-selected"':'')+'>'+ (guideMode?'<td><input type="checkbox" aria-label="'+esc(r.name+' '+r.color_code)+' 선택" data-pick="'+esc(r.id)+'" '+(selected.has(r.id)?'checked':'')+'></td>':'')+'<td><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(ov95ReleaseLabel(r))+'</td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td><span class="ov89-tag '+(done(r)?'ready':'')+'">'+(ov89Text(r.guide)?'문구 작성 완료':done(r)?'참고 이미지만':'미작성')+'</span>'+(guideMode&&r.guide?'<small class="ov89-guide-preview">'+esc(r.guide)+'</small>':'')+'</td><td><button data-edit="'+esc(r.id)+'">'+(guideMode?(write?'가이드 수정':'가이드 보기'):(write?'일정 수정':'보기'))+'</button>'+(!guideMode&&write&&!done(r)?' <button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</td></tr>';
   }).join('')+'</tbody></table>':'<div class="ov89-empty">'+(!loaded?'발매 목록을 불러오지 못했습니다. 새로고침해주세요.':esc(season)+' '+wave+'차 발매에 등록된 상품이 없습니다.'+(!guideMode&&write?(seasonCount?' <br>ERP·샘플 목록에 '+seasonCount+'개 품번·컬러가 있습니다. 발매 상품 추가에서 선택해주세요.':' <br>이 시즌으로 등록된 상품이 없습니다. ERP 상품의 품번과 시즌을 확인해주세요.'):' <br>발매 일정 관리에서 해당 차수에 상품을 등록하면 표시됩니다.'))+'</div>';
   sync();
  }
@@ -5940,6 +6028,18 @@ async function ov89Page(name,ticket){
  }
  q('[data-refresh]').onclick=()=>void reload();
  if(!guideMode&&write)q('[data-add]').onclick=openAdd;
+ if(guideMode){
+  q('[data-guide-filter]').onchange=e=>{if(busy)return;guideFilter=e.target.value;selected.clear();render()};
+  if(write){
+   q('[data-guide-all]').onclick=()=>{if(!busy&&addBulkRows(scope()))render()};
+   q('[data-guide-clear]').onclick=()=>{if(!busy){selected.clear();render()}};
+   q('[data-guide-bulk]').onclick=()=>{
+    const picked=scope().filter(r=>selected.has(r.id));
+    if(!current()||busy||!loaded||!picked.length||picked.length>OV104_MAX)return;
+    ov113OpenGuides({picked,scopeLabel:season+' '+wave+'차 발매',current,save:saveUpdate,refresh:reload,selectionResult:(ids,failed)=>{selected=new Set(ids);if(!failed){guideFilter='all';q('[data-guide-filter]').value='all'}}});
+   };
+  }
+ }
  q('[data-results]').onchange=e=>{
   if(busy)return;
   if(!guideMode&&write){

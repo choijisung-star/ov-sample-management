@@ -2831,3 +2831,18 @@ dialog.ov89-dialog.ov111-dialog{width:min(1280px,calc(100vw - 28px));max-width:n
 .ov111-footer strong{font-size:13px;color:#344054;font-variant-numeric:tabular-nums}
 .ov111-preview .ov89-dialog-footer{gap:8px}
 @media(max-width:680px){.ov111-head,.ov111-entry-fields,.ov111-footer,.ov111-filters{padding:10px}.ov111-actions{padding:0 10px 8px}.ov111-filters{flex-wrap:wrap}.ov111-filters label:first-child{min-width:120px}.ov111-filters label:nth-child(2){min-width:140px}.ov111-table{padding:0 10px;min-height:80px}.ov111-fields{grid-template-columns:1fr 1fr}.ov111-fields label:last-child{grid-column:1/-1}.ov111-list{min-width:680px}.ov111-dialog [data-msg]{padding:0 10px}}
+
+/* V113 — shared guide entry */
+.ov113-guide-bar{margin-top:12px}
+.ov89-table tr.ov113-selected td{background:#f0f5ff}
+.ov89-table tr.ov113-selected td:first-child{box-shadow:inset 3px 0 #2455d8}
+.ov113-context{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#f3f6fc;border-radius:6px;margin-bottom:14px}
+.ov113-context span{font-size:13px;font-weight:600;color:#2455d8}
+.ov113-dialog textarea{width:100%;min-height:96px}
+.ov113-mode{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+.ov113-mode label{display:flex;align-items:center;gap:6px;color:#455369;font-size:13px;cursor:pointer}
+.ov113-table{table-layout:fixed}
+.ov113-table th:first-child{width:27%}
+.ov113-table th:last-child{width:18%}
+.ov113-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:112px;overflow:auto;line-height:1.5;font-size:12px}
+.ov113-dialog [data-msg].ov89-error{color:#b42318}
