@@ -6481,6 +6481,30 @@ function ov90Options(plans,catalog,season,wave){
  }
  return out.sort((a,b)=>ov82Compare.compare(a.plan.style_code,b.plan.style_code)||ov82Compare.compare(a.plan.color_key,b.plan.color_key)||ov82SizeRank(a.row.size)-ov82SizeRank(b.row.size)||ov82Compare.compare(a.row.size??'',b.row.size??'')||ov82Compare.compare(String(a.inventory_id),String(b.inventory_id)));
 }
+// V123: plan local dispatch picks without changing stock or guessing a physical option.
+const OV123_DISPATCH_MAX=100;
+const ov123SizeKey=r=>String(r?.size??'').trim().normalize('NFKC').toUpperCase();
+function ov123DispatchScope(options,term,size){
+ const search=String(term??'').trim().toUpperCase();
+ return options.filter(o=>(!size||ov123SizeKey(o.row)===size)&&[o.plan.name,o.row.style_code,o.row.color,o.row.color_code,o.row.size,o.row.barcode].join(' ').toUpperCase().includes(search));
+}
+function ov123DispatchStock(o,available){
+ const n=available.get(o.inventory_id);return Number.isSafeInteger(n)&&n>=0&&Number.isSafeInteger(o.total)&&o.total>=0?Math.min(n,o.total):null;
+}
+function ov123DispatchPlan(options,scoped,available,chosen){
+ const selectedGroups=new Set(options.filter(o=>chosen.has(o.inventory_id)).map(o=>o.release_id)),groups=new Map();
+ for(const o of scoped){if(!groups.has(o.release_id))groups.set(o.release_id,[]);groups.get(o.release_id).push(o)}
+ const additions=[],counts={already:0,ambiguous:0,unavailable:0,unknown:0};
+ for(const [release,items] of groups){
+  if(selectedGroups.has(release)){counts.already++;continue}
+  if(items.some(o=>ov123DispatchStock(o,available)===null)){counts.unknown++;continue}
+  const candidates=items.filter(o=>ov123DispatchStock(o,available)>0);
+  if(!candidates.length){counts.unavailable++;continue}
+  if(candidates.length!==1||!ov123SizeKey(candidates[0].row)){counts.ambiguous++;continue}
+  additions.push(candidates[0].inventory_id);
+ }
+ return {additions,counts,overLimit:chosen.size+additions.length>OV123_DISPATCH_MAX};
+}
 function ov90State(d){
  const items=d.items||[];
  let sent=0,received=0,valid=items.length>0;
@@ -6578,46 +6602,98 @@ async function ov90Page(ticket){
   const seasons=[...new Set(plans.map(p=>p.season))].sort().reverse();
   let season=seasons[0],wave=plans.find(p=>p.season===season)?.wave??1;
   try{const saved=JSON.parse(sessionStorage.getItem('ov89-release-filter:'+user)||'null');if(saved&&seasons.includes(saved.season)){season=saved.season;if(plans.some(p=>p.season===season&&p.wave===saved.wave))wave=saved.wave;else wave=plans.find(p=>p.season===season).wave}}catch{}
-  const {d,close,setBusy,q:el}=ov89Dialog('스튜디오 샘플 발송','<div class="ov89-form-grid"><label>스튜디오명<input data-studio maxlength="200" placeholder="스튜디오명 입력"></label><label>회수 예정일<input type="date" data-date min="'+today()+'"></label><label>시즌<select data-season>'+seasons.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label><label>발매 차수<select data-wave></select></label></div><label class="ov89-field">전달 메모<textarea data-notes rows="2" maxlength="2000" placeholder="촬영 종류, 퀵 발송 등"></textarea></label><div class="ov90-send-bar"><input data-search type="search" placeholder="상품명 / 품번 / 색상 / 사이즈 검색"><span data-chosen></span></div><p class="ov90-help">실제 발송할 사이즈별 수량을 입력하세요. 발송 확정 시 기존 대여와 미래 예약도 함께 검사합니다.</p><div class="ov90-picker" data-options></div><p data-msg role="status"></p><div class="ov89-dialog-footer"><button class="primary" data-confirm disabled>발송 확정</button></div>');
-  let working=false,chosen=new Map(),options=[],available=new Map(),stockLoading=false,rev=0,requestId=crypto.randomUUID(),lastPayload=null;
+  const {d,close,setBusy,q:el}=ov89Dialog('스튜디오 샘플 발송','<div class="ov89-form-grid"><label>스튜디오명<input data-studio maxlength="200" placeholder="스튜디오명 입력"></label><label>회수 예정일<input type="date" data-date min="'+today()+'"></label><label>시즌<select data-season>'+seasons.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label><label>발매 차수<select data-wave></select></label></div><label class="ov89-field">전달 메모<textarea data-notes rows="2" maxlength="2000" placeholder="촬영 종류, 퀵 발송 등"></textarea></label><div class="ov90-send-bar ov123-dispatch-filters"><input data-search type="search" placeholder="상품명 / 품번 / 색상 / 사이즈 검색"><label>사이즈 <select data-size-filter aria-label="촬영 사이즈 필터"><option value="">전체</option></select></label></div><div class="ov123-dispatch-actions"><span data-chosen></span><div><button type="button" data-one-each>검색 결과 품번·컬러별 1개 선택</button><button type="button" data-selected-only aria-pressed="false">선택 목록 (0)</button><button type="button" data-clear-picks>선택 해제</button></div></div><p class="ov90-help">일괄 선택은 가용 수량이 확인된 단일 사이즈 옵션만 적용합니다. 여러 옵션이 있으면 사이즈를 좁히거나 직접 선택하세요. 실제 발송 확정 시 기존 대여와 미래 예약도 다시 검사합니다.</p><p data-pick-msg class="ov123-pick-msg" role="status" aria-live="polite"></p><div class="ov90-picker" data-options></div><p data-msg role="status"></p><div class="ov89-dialog-footer"><button class="primary" data-confirm disabled>발송 확정</button></div>');
+  d.classList.add('ov123-dispatch-dialog');
+  let working=false,chosen=new Map(),options=[],available=new Map(),stockLoading=false,rev=0,requestId=crypto.randomUUID(),lastPayload=null,selectedOnly=false;
+  const catalogBy=new Map(catalog.map(g=>[g.key,g]));
+  let photoObserver=null;d.addEventListener('close',()=>photoObserver?.disconnect());
   const alive=()=>current()&&d.isConnected;
   el('[data-season]').value=season;
   function waves(){const arr=[...new Set(plans.filter(p=>p.season===season).map(p=>p.wave))].sort((a,b)=>a-b);if(!arr.includes(wave))wave=arr[0];el('[data-wave]').innerHTML=arr.map(w=>'<option value="'+w+'">'+w+'차</option>').join('');el('[data-wave]').value=wave}
+  const filteredOptions=()=>ov123DispatchScope(options,el('[data-search]').value,el('[data-size-filter]').value);
+  const pickMessage=(text,error=false)=>{el('[data-pick-msg]').textContent=text;el('[data-pick-msg]').classList.toggle('ov89-error',error)};
   function syncChoice(){
    if(!alive())return;
-   const qty=[...chosen.values()].reduce((n,v)=>n+v,0);
-   el('[data-chosen]').textContent=chosen.size+'개 옵션 · '+qty+'개 선택';
-   el('[data-confirm]').disabled=working||stockLoading||!chosen.size||chosen.size>100;
+   const qty=[...chosen.values()].reduce((n,v)=>n+v,0),groups=new Set(options.filter(o=>chosen.has(o.inventory_id)).map(o=>o.release_id)).size;
+   const locked=working||stockLoading;
+   el('[data-chosen]').textContent=groups+'개 품번·컬러 · '+chosen.size+'개 옵션 · '+qty+'개 선택';
+   el('[data-confirm]').disabled=locked||!chosen.size||chosen.size>OV123_DISPATCH_MAX;
+   el('[data-one-each]').disabled=locked||selectedOnly||!filteredOptions().length;
+   el('[data-selected-only]').disabled=locked||(!chosen.size&&!selectedOnly);
+   el('[data-selected-only]').textContent=selectedOnly?'전체 결과 보기':'선택 목록 ('+chosen.size+')';
+   el('[data-selected-only]').setAttribute('aria-pressed',String(selectedOnly));
+   el('[data-clear-picks]').disabled=locked||!chosen.size;
+   el('[data-search]').disabled=locked||selectedOnly;el('[data-size-filter]').disabled=locked||selectedOnly;
+  }
+  function populateSizes(){
+   const sizes=[...new Set(options.map(o=>ov123SizeKey(o.row)).filter(Boolean))].sort((a,b)=>ov82SizeRank(a)-ov82SizeRank(b)||ov82Compare.compare(a,b));
+   el('[data-size-filter]').innerHTML='<option value="">전체</option>'+sizes.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');el('[data-size-filter]').value='';
   }
   function renderOptions(){
    if(!alive())return;
-   const term=el('[data-search]').value.trim().toUpperCase(),list=options.filter(o=>[o.plan.name,o.row.style_code,o.row.color,o.row.color_code,o.row.size,o.row.barcode].join(' ').toUpperCase().includes(term));
-   el('[data-options]').innerHTML=list.length?'<table class="ov90-detail-table"><thead><tr><th>상품</th><th>컬러 / 사이즈</th><th>오늘 가능</th><th>발송 수량</th></tr></thead><tbody>'+list.slice(0,300).map(o=>{
+   const list=selectedOnly?options.filter(o=>chosen.has(o.inventory_id)):filteredOptions();
+   if(photoObserver){photoObserver.disconnect();photoObserver=null}
+   const visible=list.slice(0,300),byRelease=new Map(),entries=visible.map(o=>{
+    if(!byRelease.has(o.release_id))byRelease.set(o.release_id,ov120GuideImages(catalogBy.get(ov89Key(o.plan))));return byRelease.get(o.release_id);
+   });
+   el('[data-options]').innerHTML=list.length?'<table class="ov90-detail-table"><thead><tr><th>상품</th><th>컬러 / 사이즈</th><th>오늘 가능</th><th>발송 수량</th></tr></thead><tbody>'+visible.map((o,i)=>{
     const id=o.inventory_id,stock=available.get(id),max=stock===undefined?o.total:Math.min(stock,o.total);
-    return '<tr><td><strong>'+esc(o.plan.name)+'</strong><small>'+esc(o.row.style_code)+'</small></td><td>'+esc([o.row.color_code||o.row.color,o.row.size].filter(Boolean).join(' · '))+'<small>'+esc(o.row.barcode||o.row.location||'')+'</small></td><td>'+ (stockLoading?'조회 중':stock===undefined?'조회 불가':stock+'개')+'</td><td><input data-pick="'+esc(id)+'" type="number" min="0" max="'+max+'" step="1" value="'+(chosen.get(id)||0)+'" '+(stockLoading||max===0?'disabled':'')+' aria-label="'+esc(o.plan.name+' '+o.row.size+' 발송 수량')+'"></td></tr>';
-   }).join('')+'</tbody></table>'+(list.length>300?'<p class="ov90-help">검색으로 나머지 옵션을 확인해주세요.</p>':''):'<div class="ov89-empty">보유 수량이 있는 발매 상품이 없습니다.</div>';
+    const picked=chosen.has(id),known=ov123DispatchStock(o,available);
+    return '<tr'+(picked?' class="ov123-dispatch-picked"':'')+'><td><div class="ov96-product ov123-dispatch-product"><div class="ov96-thumb" '+(entries[i].length?'data-dispatch-thumb="'+i+'"':'')+'><span>'+(entries[i].length?'이미지 로딩 중':'이미지 없음')+'</span></div><div><strong>'+esc(o.plan.name)+'</strong><small>'+esc(o.row.style_code)+'</small></div></div></td><td>'+esc([o.row.color_code||o.row.color,o.row.size||'사이즈 미등록'].filter(Boolean).join(' · '))+'<small>'+esc(o.row.barcode||o.row.location||'')+'</small></td><td>'+ (stockLoading?'조회 중':stock===undefined?'조회 불가':stock+'개')+'</td><td><div class="ov123-dispatch-qty"><input data-pick="'+esc(id)+'" type="number" min="0" max="'+max+'" step="1" value="'+(chosen.get(id)||0)+'" '+(working||stockLoading||max===0?'disabled':'')+' aria-label="'+esc(o.plan.name+' '+o.row.size+' 발송 수량')+'"><button type="button" data-one-pick="'+esc(id)+'" '+(working||stockLoading||(!picked&&!(known>0))?'disabled':'')+' aria-label="'+esc(o.plan.name+' '+(o.row.size||'')+(picked?' 선택 해제':' 1개 선택'))+'">'+(picked?'해제':'1개')+'</button></div></td></tr>';
+   }).join('')+'</tbody></table>'+(list.length>300?'<p class="ov90-help">검색 결과 '+list.length+'개 옵션 중 처음 300개 표시 · 나머지는 검색으로 확인해주세요.</p>':''):'<div class="ov89-empty">'+(selectedOnly?'선택한 상품이 없습니다.':options.length?'검색 조건에 해당하는 상품이 없습니다.':'보유 수량이 있는 발매 상품이 없습니다.')+'</div>';
+   const paint=node=>{const i=Number(node.dataset.dispatchThumb),o=visible[i];if(o&&alive()&&node.isConnected)void ov58Paint(node,o.row,()=>alive()&&node.isConnected,entries[i])};
+   const thumbs=el('[data-options]').querySelectorAll('[data-dispatch-thumb]');
+   if(typeof IntersectionObserver==='function'){
+    const observer=new IntersectionObserver(items=>{for(const item of items)if(item.isIntersecting){observer.unobserve(item.target);paint(item.target)}},{root:el('[data-options]'),rootMargin:'80px'});photoObserver=observer;thumbs.forEach(node=>observer.observe(node));
+   }else thumbs.forEach(paint);
    syncChoice();
   }
   async function readStock(){
-   const n=++rev;options=ov90Options(plans,catalog,season,wave);available=new Map();stockLoading=true;renderOptions();
+   const n=++rev;options=ov90Options(plans,catalog,season,wave);available=new Map();selectedOnly=false;populateSizes();pickMessage('');stockLoading=true;renderOptions();
    try{const result=await ovStyleAvailability(options.map(o=>o.row),()=>alive()&&n===rev);if(!alive()||n!==rev||result===null)return;available=result.result;el('[data-msg]').textContent=result.failed?'일부 오늘 가능 수량을 조회하지 못했습니다. 발송 시 서버에서 다시 검증합니다.':''}
    catch(e){if(alive()&&n===rev)el('[data-msg]').textContent='가용 수량 조회 실패: '+e.message}
    finally{if(alive()&&n===rev){stockLoading=false;renderOptions()}}
   }
   el('[data-season]').onchange=e=>{season=e.target.value;chosen.clear();waves();void readStock()};
   el('[data-wave]').onchange=e=>{wave=Number(e.target.value);chosen.clear();void readStock()};
-  el('[data-search]').oninput=renderOptions;
+  el('[data-search]').oninput=()=>{pickMessage('');renderOptions()};
+  el('[data-size-filter]').onchange=()=>{pickMessage('');renderOptions()};
+  el('[data-selected-only]').onclick=()=>{if(working||stockLoading||!alive())return;selectedOnly=!selectedOnly;renderOptions()};
+  el('[data-clear-picks]').onclick=()=>{if(working||stockLoading||!alive())return;chosen.clear();selectedOnly=false;pickMessage('');renderOptions()};
+  el('[data-one-each]').onclick=()=>{
+   if(working||stockLoading||!alive()||selectedOnly)return;
+   const result=ov123DispatchPlan(options,filteredOptions(),available,chosen),n=result.additions.length;
+   if(result.overLimit){pickMessage('추가 '+n+'개 선택 시 100개 옵션을 초과합니다. 사이즈·검색 조건을 좁혀주세요.',true);return}
+   for(const id of result.additions)chosen.set(id,1);
+   const {already,ambiguous,unavailable,unknown}=result.counts;
+   const details=[already?'기존 선택 '+already+'개':null,ambiguous?'사이즈·옵션 확인 '+ambiguous+'개':null,unavailable?'가용 재고 없음 '+unavailable+'개':null,unknown?'가용 수량 확인 필요 '+unknown+'개':null].filter(Boolean);
+   pickMessage('품번·컬러 '+n+'개에 1개씩 추가'+(details.length?' · '+details.join(' · '):'')+(ambiguous?' · 해당 상품은 직접 선택해주세요.':''),n===0&&!!(ambiguous||unknown));renderOptions();
+  };
+  el('[data-options]').onclick=e=>{
+   const b=e.target.closest('[data-one-pick]');if(!b||b.disabled||working||stockLoading||!alive())return;
+   const o=options.find(x=>String(x.inventory_id)===b.dataset.onePick);if(!o)return;
+   if(chosen.has(o.inventory_id))chosen.delete(o.inventory_id);
+   else if(ov123DispatchStock(o,available)>0){if(chosen.size>=OV123_DISPATCH_MAX){pickMessage('한 번에 최대 100개 옵션까지 발송할 수 있습니다.',true);return}chosen.set(o.inventory_id,1)}
+   else return;
+   pickMessage('');renderOptions();
+  };
   el('[data-options]').oninput=e=>{
    const id=e.target.dataset.pick;if(!id||working||stockLoading)return;
    const o=options.find(x=>String(x.inventory_id)===id);if(!o)return;
    const max=Math.min(o.total,available.get(o.inventory_id)??o.total),value=Number(e.target.value);
    if(e.target.value===''||value===0){chosen.delete(o.inventory_id);e.target.setCustomValidity('')}
-   else if(Number.isSafeInteger(value)&&value>0&&value<=max){chosen.set(o.inventory_id,value);e.target.setCustomValidity('')}
+   else if(Number.isSafeInteger(value)&&value>0&&value<=max){
+    if(!chosen.has(o.inventory_id)&&chosen.size>=OV123_DISPATCH_MAX){e.target.value='0';e.target.setCustomValidity('');pickMessage('한 번에 최대 100개 옵션까지 발송할 수 있습니다.',true);return}
+    chosen.set(o.inventory_id,value);e.target.setCustomValidity('');
+   }
    else{chosen.delete(o.inventory_id);e.target.setCustomValidity('보유 또는 오늘 가능 수량 이내의 정수를 입력해주세요.')}
+   const tr=e.target.closest('tr'),picked=chosen.has(o.inventory_id),b=tr?.querySelector('[data-one-pick]');
+   tr?.classList.toggle('ov123-dispatch-picked',picked);if(b){b.textContent=picked?'해제':'1개';b.disabled=!picked&&!(ov123DispatchStock(o,available)>0);b.setAttribute('aria-label',o.plan.name+' '+(o.row.size||'')+(picked?' 선택 해제':' 1개 선택'))}
    syncChoice();
   };
+  el('[data-options]').onchange=e=>{if(selectedOnly&&e.target.dataset.pick!==undefined&&e.target.checkValidity()&&!chosen.has(options.find(x=>String(x.inventory_id)===e.target.dataset.pick)?.inventory_id))renderOptions()};
   el('[data-confirm]').onclick=async()=>{
-   if(working||stockLoading||!alive()||!chosen.size||chosen.size>100)return;
+   if(working||stockLoading||!alive()||!chosen.size||chosen.size>OV123_DISPATCH_MAX)return;
    if([...el('[data-options]').querySelectorAll('input')].some(input=>!input.checkValidity())){el('[data-msg]').textContent='발송 수량을 확인해주세요.';return}
    const studio=el('[data-studio]').value.trim(),date=el('[data-date]').value||null,notes=el('[data-notes]').value.trim();
    if(!studio||date&&date<today()){el('[data-msg]').textContent='스튜디오명과 회수 예정일을 확인해주세요.';return}
