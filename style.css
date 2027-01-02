@@ -3009,3 +3009,23 @@ button.ov127-review-thumb{flex:0 0 58px;width:58px;height:66px}
 .ov128-handoff button[aria-pressed=true]{background:#2455db;border-color:#2455db;color:#fff}
 .ov128-handoff button[data-handoff-key=manual_handoff]:not([aria-pressed=true]){background:#f8fafc;color:#506075;border-color:#dce2ea}
 .ov128-handoff button:disabled{opacity:.55}
+
+/* V129 — mixed detail-page draft review, compact action and exception list */
+.ov104-bar [data-web-review][hidden]{display:none!important}
+.ov104-buttons [data-web-review]{background:#2455d8;color:#fff;border-color:#2455d8;font-weight:750}
+.ov104-buttons [data-web-review]:not(:disabled):hover{background:#1945bf;color:#fff}
+.ov129-dialog .ov129-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.ov129-controls input{flex:1 1 220px;min-width:120px;max-width:380px}
+.ov129-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ov129-actions button[data-mixed-bulk=done]{border-color:#bfd9c8;background:#f0f8f2;color:#17683f;font-weight:700}
+.ov129-summary{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #e4e8ef}
+.ov129-count{display:inline-flex;gap:7px;align-items:center;padding:5px 9px;border-radius:5px;background:#f1f4f8;color:#526075;font-size:12px}
+.ov129-count.done,.ov129-choice.done{background:#e9f5ed;color:#17683f}
+.ov129-count.changes,.ov129-choice.changes{background:#fff3e8;color:#a15412}
+.ov129-count.internal,.ov129-choice.internal{background:#edf1fd;color:#3454ac}
+.ov129-summary small{margin-left:auto;color:#667487}
+.ov129-scroll{border:1px solid #e3e8ef;border-radius:6px}
+.ov129-scroll .ov129-table{min-width:520px;margin:0}
+.ov129-table th{position:sticky;top:0;background:#f5f7fa;z-index:1}
+.ov129-choice{width:145px;max-width:100%;padding:7px 8px;border:1px solid #dce2eb;background:#fff;border-radius:4px;font-weight:600;font-size:13px}
+@media(max-width:700px){.ov129-controls input{max-width:none}.ov129-summary small{margin-left:0}}
