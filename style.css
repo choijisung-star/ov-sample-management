@@ -3091,3 +3091,19 @@ button.ov127-review-thumb{flex:0 0 58px;width:58px;height:66px}
 .ov130-detail-assets figcaption p{margin:6px 0 0}
 @media(max-width:1000px){.ov130-item{grid-template-columns:20px 105px minmax(130px,1fr) minmax(175px,1.1fr) minmax(112px,.7fr);gap:9px}.ov130-thumb{height:105px}.ov130-note{-webkit-line-clamp:4}.ov130-actions{margin-left:0}.ov130-page{padding:16px}}
 @media(max-width:700px){.ov130-page{padding:12px}.ov130-top{gap:6px}.ov130-scope{flex-wrap:wrap;gap:8px}.ov130-waves{min-width:100%}.ov130-item{grid-template-columns:20px 100px minmax(0,1fr);gap:10px;align-items:start}.ov130-request{grid-column:2/4}.ov130-state{grid-column:2/4;display:flex;align-items:center;flex-wrap:wrap}.ov130-thumb{height:100px}.ov130-states button{flex:0 0 auto}.ov130-detail-assets{grid-template-columns:1fr}.ov130-toolbar{gap:8px}}
+
+/* V132 — compact bulk correction work dialog */
+.ov132-dialog{width:min(1000px,calc(100vw - 28px));max-height:94vh}
+.ov132-dialog .ov89-dialog-body{background:#fff;padding:0;display:flex;flex-direction:column;max-height:calc(94vh - 68px);overflow:auto}
+.ov132-head{padding:18px 20px 12px}.ov132-head strong,.ov132-head small{display:block}.ov132-head small{color:#647184;font-size:12px;margin-top:5px}
+.ov132-actions{flex-wrap:wrap;overflow:visible}.ov132-actions button{min-width:132px}
+.ov132-fields{padding:12px 20px;background:#f6f7f9;border-block:1px solid #e5e8ed}
+.ov132-summary{padding:13px 20px 7px;font-size:13px;font-weight:600;color:#334155}
+.ov132-list{padding:0 20px;overflow:auto;min-height:90px;max-height:44vh}
+.ov132-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(245px,1fr);align-items:center;gap:8px 16px;border-bottom:1px solid #e9edf2;padding:10px 0}
+.ov132-row strong,.ov132-row small{display:block}.ov132-row small{font-size:12px;color:#657184;margin-top:4px}
+.ov132-row.excluded{background:#f7f8fa;color:#6b7280}.ov132-row .ov89-error{color:#b42318}.ov132-row .ov132-success{color:#17734c}
+.ov132-row>small{grid-column:1/-1}
+.ov132-footer{padding:12px 20px;border-top:1px solid #e5e8ed;background:#fff;display:flex;gap:12px;align-items:center;justify-content:space-between;position:sticky;bottom:0;flex-wrap:wrap}
+.ov132-footer p{margin:0;font-size:13px;flex:1;min-width:180px}.ov132-footer>div{display:flex;gap:6px;margin-left:auto}
+@media(max-width:650px){.ov132-fields{grid-template-columns:1fr}.ov132-row{grid-template-columns:1fr}.ov132-list{max-height:36vh}.ov132-actions button{min-width:125px}.ov132-footer p{min-width:100%}}

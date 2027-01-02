@@ -9054,14 +9054,17 @@ async function ov130Page(ticket){
  '<div class="ov130-scope"><label>시즌<select data-season>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><div class="ov130-waves" role="group" aria-label="발매 차수">'+[1,2,3,4].map(n=>'<button type="button" data-wave="'+n+'">'+n+'차 발매</button>').join('')+'</div></div>'+
  '<div class="ov130-team" role="group" aria-label="요청 팀"><button type="button" data-team="all">전체 팀</button><button type="button" data-team="marketing">마케팅팀</button><button type="button" data-team="design">디자인팀</button></div>'+
  '<div class="ov130-states" data-states role="group" aria-label="보정 상태"></div>'+
- '<div class="ov130-toolbar"><label class="ov130-search"><span class="ov130-sr">상품 검색</span><input type="search" data-search placeholder="상품명 / 품번 / 색상 검색" maxlength="200"></label><span data-count></span><div class="ov130-actions"><button type="button" data-select-all>스튜디오 대상 전체 선택</button><button type="button" data-clear>선택 해제</button><button type="button" class="primary" data-pdf>선택 요청 PDF 다운로드</button></div></div>'+
- '<p class="ov130-hint">PDF는 스튜디오 전달 대상(작업 미등록·스튜디오 보정 중)만 선택할 수 있습니다. 팀·상태 필터를 변경해도 선택은 유지됩니다.</p><p data-status role="status" aria-live="polite"></p>'+
+ '<div class="ov130-toolbar"><label class="ov130-search"><span class="ov130-sr">상품 검색</span><input type="search" data-search placeholder="상품명 / 품번 / 색상 검색" maxlength="200"></label><span data-count></span><div class="ov130-actions"><button type="button" data-select-all>검색 결과 전체 선택</button><button type="button" data-clear>선택 해제</button><button type="button" data-pdf>PDF 다운로드</button><button type="button" class="primary" data-bulk-work>선택 상태 변경</button></div></div>'+
+ '<p class="ov130-hint">상태 변경 최대 100건 · PDF는 스튜디오 전달 대상만 최대 30건. 팀·상태 필터를 변경해도 선택은 유지됩니다.</p><p data-status role="status" aria-live="polite"></p>'+
  '<div data-list class="ov130-list"></div><div class="ov90-pager"><button data-prev>이전</button><span data-page></span><button data-next>다음</button></div></section>';
  const q=s=>c.querySelector(s),say=(message,error=false)=>{if(alive()){q('[data-status]').textContent=message;q('[data-status]').classList.toggle('ov89-error',error)}};
  const list=()=>ov130Rows(entries,team,status,term,work);
- const allowed=r=>ov130Eligible(r,work,permissions);
+ const allowed=r=>!!ov132WorkEntry(r,work,permissions);
+ const pdfAllowed=r=>ov130Eligible(r,work,permissions);
+ const selectedRows=()=>entries.filter(r=>selected.has(ov130Key(r)));
+ const pdfRows=()=>selectedRows().filter(pdfAllowed);
  const eligible=()=>list().filter(allowed);
- const pickLimit=()=>OV99_MAX;
+ const pickLimit=()=>OV111_MAX;
  function sync(){
   if(!alive())return;
   const matched=list(),visible=matched.slice(offset,offset+OV130_PAGE),all=eligible();
@@ -9069,9 +9072,13 @@ async function ov130Page(ticket){
   q('[data-count]').textContent=matched.length+'건 · '+selected.size+'건 선택'+(hiddenSelected?' (다른 필터 '+hiddenSelected+'건 포함)':'');
   q('[data-page]').textContent=(Math.floor(offset/OV130_PAGE)+1)+' / '+Math.max(1,Math.ceil(matched.length/OV130_PAGE))+' 페이지';
   q('[data-prev]').disabled=busy||offset===0;q('[data-next]').disabled=busy||offset+OV130_PAGE>=matched.length;
-  q('[data-select-all]').disabled=busy||!all.length;q('[data-select-all]').textContent=all.length&&all.every(r=>selected.has(ov130Key(r)))?'스튜디오 대상 선택 해제':'스튜디오 대상 전체 선택 ('+all.length+')';
-  q('[data-clear]').disabled=busy||!selected.size;q('[data-pdf]').disabled=busy||!selected.size;
-  q('[data-pdf]').textContent=selected.size?selected.size+'건 PDF 다운로드':'선택 요청 PDF 다운로드';
+  q('[data-select-all]').disabled=busy||!all.length;q('[data-select-all]').textContent=all.length&&all.every(r=>selected.has(ov130Key(r)))?'검색 결과 선택 해제':'검색 결과 전체 선택 ('+all.length+')';
+  q('[data-clear]').disabled=busy||!selected.size;
+  const np=pdfRows().length;
+  q('[data-pdf]').disabled=busy||!np||np>OV99_MAX;
+  q('[data-pdf]').textContent=np>OV99_MAX?'PDF 최대 30건':np?'PDF 다운로드 ('+np+')':'PDF 다운로드';
+  q('[data-bulk-work]').disabled=busy||!selected.size;
+  q('[data-bulk-work]').textContent=selected.size?'선택 상태 변경 ('+selected.size+')':'선택 상태 변경';
   q('[data-season]').disabled=busy;q('[data-search]').disabled=busy;q('[data-refresh]').disabled=busy;
   for(const b of c.querySelectorAll('[data-wave]')){b.disabled=busy;b.setAttribute('aria-pressed',String(Number(b.dataset.wave)===wave))}
   for(const b of c.querySelectorAll('[data-team]')){b.disabled=busy;b.setAttribute('aria-pressed',String(b.dataset.team===team))}
@@ -9162,16 +9169,95 @@ async function ov130Page(ticket){
   const r=list().slice(offset,offset+OV130_PAGE)[Number(e.target.dataset.pick)];if(!r||!allowed(r)){sync();return}
   if(e.target.checked){if(selected.size>=pickLimit()){say('최대 '+pickLimit()+'건까지 선택할 수 있습니다.',true);sync();return}selected.set(ov130Key(r),r)}else selected.delete(ov130Key(r));sync();
  };
- q('[data-select-all]').onclick=()=>{const rows=eligible();if(rows.length&&rows.every(r=>selected.has(ov130Key(r)))){rows.forEach(r=>selected.delete(ov130Key(r)));sync();return}if(new Set([...selected.keys(),...rows.map(ov130Key)]).size>pickLimit()){say('최대 '+pickLimit()+'건씩 출력할 수 있습니다. 검색·팀·상태 필터를 좁혀주세요.',true);return}rows.forEach(r=>selected.set(ov130Key(r),r));sync()};
+ q('[data-select-all]').onclick=()=>{const rows=eligible();if(rows.length&&rows.every(r=>selected.has(ov130Key(r)))){rows.forEach(r=>selected.delete(ov130Key(r)));sync();return}if(new Set([...selected.keys(),...rows.map(ov130Key)]).size>pickLimit()){say('최대 '+pickLimit()+'건씩 처리할 수 있습니다. 검색·팀·상태 필터를 좁혀주세요.',true);return}rows.forEach(r=>selected.set(ov130Key(r),r));sync()};
  q('[data-clear]').onclick=()=>{selected.clear();sync()};
  q('[data-prev]').onclick=()=>{offset-=OV130_PAGE;paint()};q('[data-next]').onclick=()=>{offset+=OV130_PAGE;paint()};
+ q('[data-bulk-work]').onclick=()=>{
+  if(busy||!selected.size)return;
+  const rows=selectedRows();
+  try {
+   if(rows.length!==selected.size)throw Error('선택 상태 확인이 필요합니다. 새로고침해주세요.');
+   ov132Open({rows,work,permissions,scopeLabel:season+' '+wave+'차 발매',current:alive,refresh:()=>void refresh()});
+  }catch(e){say(e.message,true)}
+ };
  q('[data-pdf]').onclick=async()=>{
   if(busy||!selected.size)return;
-  const rows=entries.filter(r=>selected.has(ov130Key(r))&&allowed(r));if(rows.length!==selected.size){say('선택 상태 확인이 필요합니다. 새로고침해주세요.',true);return}
+  const all=selectedRows(),rows=pdfRows();if(all.length!==selected.size||!rows.length||rows.length>OV99_MAX){say('PDF 대상 확인이 필요합니다. 스튜디오 전달 대상 최대 30건을 선택해주세요.',true);return}
+  if(rows.length!==all.length&&!confirm('선택 '+all.length+'건 중 스튜디오 전달 대상 '+rows.length+'건만 PDF로 저장합니다. 계속할까요?'))return;
   busy=true;sync();say('선택 요청의 최신 상태 확인 중…');
   try{const pdf=await ov99BuildBatch(rows,null,alive,s=>say(s));if(alive()){ov89Download(pdf,'OV_'+season+'_'+wave+'차_통합_스튜디오수정요청_'+today()+'.pdf');say(rows.length+'건 PDF 다운로드 준비 완료. 실제 전달 및 작업 기록은 별도로 진행해주세요.')}}
   catch(e){say('PDF 생성 중단: '+e.message,true)}
   finally{if(alive()){busy=false;sync()}}
  };
  await refresh();
+}
+
+// V132: the correction inbox uses the same guarded write path as team worklists.
+function ov132WorkEntry(row,work,permissions){
+ const team=row.ov130Team;
+ if(!Object.hasOwn(OV130_TEAMS,team)||permissions[team]!==true)return null;
+ const entry=ov111Rows([row],work,team)[0];
+ if(!entry||ov130Kind(row,work)==='unknown'||!Object.values(OV111_ACTIONS).some(a=>a.from.includes(entry.status)&&OV98_ACTIONS[entry.status]?.some(([v])=>v===a.status)))return null;
+ return entry;
+}
+function ov132ActionTargets(entries,action){
+ const spec=OV111_ACTIONS[action];
+ return spec?entries.filter(e=>spec.from.includes(e.status)&&OV98_ACTIONS[e.status]?.some(([v])=>v===spec.status)):[];
+}
+function ov132Plan(entries,action,assignee,due,note){
+ if(!entries.length||entries.length>OV111_MAX||new Set(entries.map(e=>String(e.row.release_id))).size!==entries.length)throw Error('같은 품번·색상에 여러 팀 요청이 선택되었습니다. 해당 팀을 나누어 처리해주세요.');
+ if(entries.some(e=>e.row.season!==entries[0].row.season||Number(e.row.wave)!==Number(entries[0].row.wave)))throw Error('동일 시즌·발매 차수 내에서만 처리할 수 있습니다.');
+ if(entries.some(e=>!Object.hasOwn(OV130_TEAMS,e.row.ov130Team))||ov132ActionTargets(entries,action).length!==entries.length)throw Error('현재 상태에서 처리할 수 없는 요청이 있습니다.');
+ return Object.keys(OV130_TEAMS).flatMap(t=>{
+  const group=entries.filter(e=>e.row.ov130Team===t);
+  return group.length?ov111Plan(group,action,assignee,due,note,t):[];
+ });
+}
+function ov132Open({rows,work,permissions,scopeLabel,current,refresh,call=rpc,makeId=()=>crypto.randomUUID()}){
+ const entries=rows.map(r=>ov132WorkEntry(r,work,permissions));
+ if(!rows.length||rows.length>OV111_MAX||entries.some(e=>!e)||new Set(rows.map(ov130Key)).size!==rows.length)throw Error('선택 요청 상태를 확인해주세요.');
+ let action='',running=false,finished=false,attempted=false;
+ const results=new Map();
+ const {d,q,close,setBusy}=ov89Dialog('선택 수정 요청 상태 변경',
+  '<div class="ov132-head"><strong>'+esc(scopeLabel)+' · '+entries.length+'건 선택</strong><small>실제로 진행한 작업을 선택해주세요. 선택한 상태에서 처리할 수 있는 요청만 저장합니다.</small></div>'+
+  '<div class="ov111-actions ov132-actions">'+Object.entries(OV111_ACTIONS).map(([k,v])=>'<button type="button" data-action="'+k+'" aria-pressed="false">'+esc(v.label)+' <strong>'+ov132ActionTargets(entries,k).length+'</strong></button>').join('')+'</div>'+
+  '<div class="ov132-fields ov111-fields"><label>담당자<input data-person maxlength="100" placeholder="내부 수정 시 입력"></label><label>목표일<input data-due type="date"></label><label>공통 메모 (선택)<input data-note maxlength="2000" placeholder="필요한 경우에만 입력"></label></div>'+
+  '<div class="ov132-summary" data-summary></div><div class="ov132-list" data-preview></div>'+
+  '<div class="ov132-footer"><p data-message role="status" aria-live="polite"></p><div><button type="button" data-cancel>취소</button><button type="button" class="primary" data-save disabled>작업 선택</button></div></div>',
+  ()=>{if(attempted&&current())refresh()});
+ d.classList.add('ov132-dialog');
+ const valid=()=>current()&&d.isConnected;
+ const say=(message,error=false)=>{q('[data-message]').textContent=message;q('[data-message]').classList.toggle('ov89-error',error)};
+ const targetRows=()=>ov132ActionTargets(entries,action);
+ function paint(){
+  const targets=targetRows(),keys=new Set(targets.map(e=>ov130Key(e.row)));
+  q('[data-summary]').textContent=action?targets.length+'건 적용 · '+(entries.length-targets.length)+'건 제외':'변경할 작업을 선택하세요.';
+  q('[data-preview]').innerHTML=entries.map(e=>{
+   const r=e.row,k=ov130Key(r),apply=keys.has(k),result=results.get(k);
+   const state=OV130_STATES[e.status]||'확인 필요',next=apply?OV130_STATES[OV111_ACTIONS[action].status]:'';
+   return '<div class="ov132-row'+(action&&!apply?' excluded':'')+'"><div><strong>'+esc(r.name||r.style_code)+'</strong><small>'+esc([r.style_code,r.color_code,r.color].filter(Boolean).join(' · '))+' · '+esc(OV130_TEAMS[r.ov130Team])+'</small></div><div><span class="ov130-state-tag '+e.status+'">'+esc(state)+'</span>'+(apply?' <span aria-hidden="true">→</span> <span class="ov130-state-tag '+OV111_ACTIONS[action].status+'">'+esc(next)+'</span>':action?' <small>적용 제외</small>':'')+'</div>'+(result?'<small class="'+(result.ok?'ov132-success':'ov89-error')+'">'+esc(result.message)+'</small>':'')+'</div>';
+  }).join('');
+  for(const b of d.querySelectorAll('[data-action]')){b.disabled=running||finished||!ov132ActionTargets(entries,b.dataset.action).length;b.setAttribute('aria-pressed',String(b.dataset.action===action))}
+  for(const el of d.querySelectorAll('[data-person],[data-due],[data-note]'))el.disabled=running||finished;
+  q('[data-cancel]').disabled=running;q('[data-cancel]').textContent=finished?'닫기 · 새로고침':'취소';
+  q('[data-save]').disabled=running||finished||!targets.length;
+  q('[data-save]').textContent=finished?'저장 처리 종료':running?'저장 중…':targets.length?targets.length+'건 저장':'작업 선택';
+ }
+ for(const b of d.querySelectorAll('[data-action]'))b.onclick=()=>{if(running||finished)return;action=b.dataset.action;say('');paint()};
+ q('[data-cancel]').onclick=close;
+ q('[data-save]').onclick=async()=>{
+  if(!valid()||running||finished)return;
+  let plan;
+  try{plan=ov132Plan(targetRows(),action,q('[data-person]').value,q('[data-due]').value,q('[data-note]').value)}catch(e){say(e.message,true);return}
+  running=true;attempted=true;setBusy(true);paint();say('최신 요청 및 권한 확인 중…');
+  try{
+   const output=await ov111Run(plan,{call,alive:valid,makeId,progress:(n,total)=>{if(valid())say(n+' / '+total+'건 처리 중')}});
+   if(!valid())return;
+   for(const result of output)results.set(ov130Key(result.item.entry.row),result);
+   const ok=output.filter(x=>x.ok).length;
+   say(ok+'건 저장 완료 · '+(output.length-ok)+'건 확인 필요'+(ok!==output.length?' — 실패 항목의 사유를 확인해주세요.':''),ok!==output.length);
+  }catch(e){if(valid())say('저장 결과 확인 필요: '+e.message,true)}
+  finally{running=false;finished=true;setBusy(false);if(valid())paint();else close()}
+ };
+ paint();
 }
