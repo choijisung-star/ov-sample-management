@@ -6517,6 +6517,33 @@ function ov90State(d){
  const active=valid&&!d.deleted_at&&['borrowed','approved','partial_return'].includes(d.rental_status)&&received<sent;
  return {sent,received,remaining:valid?sent-received:null,complete,active,label:complete?'회수 완료':!active?'기록 확인 필요':received?'부분 회수':d.expected_return&&d.expected_return<today()?'회수 지연':'촬영 중'};
 }
+// V124 — selection is a local receipt checklist, never an inventory mutation.
+function ov124ReceiptRows(d){
+ const source=Array.isArray(d.items)?d.items:[],seen=new Set(),out=[];
+ for(const [index,item] of source.entries()){
+  const id=item.rental_item_id,q=Number(item.quantity),r=Number(item.returned_quantity);
+  if(!id||seen.has(String(id))||item.quantity==null||item.returned_quantity==null||!Number.isSafeInteger(q)||q<1||!Number.isSafeInteger(r)||r<0||r>q||Number(item.actual_quantity)!==q)return null;
+  seen.add(String(id));out.push({index,item,remaining:q-r});
+ }
+ return out;
+}
+function ov124ReceiptScope(rows,term,mode,selected){
+ const t=String(term??'').trim().normalize('NFKC').toUpperCase();
+ return rows.filter(({index,item,remaining})=>
+  (mode==='selected'?selected.has(index):mode==='pending'?remaining>0:true)&&
+  (mode==='selected'||[item.name,item.style_code,item.color,item.color_code,item.size,item.barcode].map(x=>String(x??'').normalize('NFKC').toUpperCase()).join(' ').includes(t))
+ );
+}
+function ov124ReceiptPlan(rows,selected){
+ const items=[],invalid=[];
+ if(!rows)return {items,invalid:[-1],total:0};
+ for(const [index,value] of selected){
+  const row=rows.find(r=>r.index===index),qty=row?ov86PickQuantity(value,row.remaining):null;
+  if(qty===null){invalid.push(index);continue}
+  items.push({item:row.item,quantity:qty});
+ }
+ return {items,invalid,total:items.reduce((sum,r)=>sum+r.quantity,0)};
+}
 async function ov90Page(ticket){
  const c=$('#content'),user=profile.id,write=admin()||profile.role==='deputy_admin',current=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true;
  let state='active',offset=0,rows=[],more=false,busy=false,seq=0;
@@ -6547,48 +6574,100 @@ async function ov90Page(ticket){
   finally{if(current()&&n===seq){busy=false;render()}}
  }
  function detail(d){
-  const s=ov90State(d),canReceive=s.active&&d.can_receive;
+  const s=ov90State(d),receiptRows=ov124ReceiptRows(d),canReceive=s.active&&d.can_receive&&receiptRows!==null;
   const {d:dialog,q:el,close,setBusy}=ov89Dialog('스튜디오 발송 상세','<div class="ov89-detail"><strong>'+esc(d.studio)+'</strong><small>'+esc(d.season)+' '+d.wave+'차 · 발송 '+esc(d.sent_date)+' · 회수 예정 '+esc(d.expected_return||'미정')+'</small></div>'+
    (d.notes?'<p class="ov90-note">'+esc(d.notes)+'</p>':'')+
    '<div class="ov90-detail-summary"><span>발송 '+s.sent+'개</span><span>회수 '+s.received+'개</span><span>미회수 '+(s.remaining===null?'확인 필요':s.remaining+'개')+'</span></div>'+
-   '<div class="ov90-overflow"><table class="ov90-detail-table"><thead><tr><th>상품 / 품번</th><th>컬러 / 사이즈</th><th>발송</th><th>회수</th><th>미회수</th>'+(canReceive?'<th>실물 회수</th>':'')+'</tr></thead><tbody>'+(d.items||[]).map((i,n)=>{
-    const remaining=i.returned_quantity==null?null:Number(i.quantity)-Number(i.returned_quantity);
-    return '<tr><td><strong>'+esc(i.name)+'</strong><small>'+esc(i.style_code)+'</small></td><td>'+esc([i.color_code||i.color,i.size].filter(Boolean).join(' · '))+'<small>'+esc(i.barcode||'')+'</small></td><td>'+esc(i.quantity)+'</td><td>'+esc(i.returned_quantity??'—')+'</td><td>'+esc(remaining??'—')+'</td>'+(canReceive?'<td>'+(remaining>0?'<div class="ov90-receive"><input type="number" min="1" max="'+remaining+'" step="1" value="'+remaining+'" data-qty="'+n+'" aria-label="회수 수량"><button class="primary" data-receive="'+n+'">회수</button></div>':'완료')+'</td>':'')+'</tr>';
-   }).join('')+'</tbody></table></div><p data-msg role="status"></p><div class="ov89-dialog-footer"><button data-excel>발송·회수 내역 엑셀</button>'+(canReceive?'<button type="button" class="primary" data-receive-all>미회수 '+s.remaining+'개 전체 회수</button>':'')+'</div>');
-  let working=false;const alive=()=>current()&&dialog.isConnected;
+   (canReceive?'<div class="ov124-receipt-controls"><div class="ov124-receipt-filter"><div class="ov124-receipt-tabs" role="group" aria-label="회수 목록"><button type="button" data-mode="pending" aria-pressed="true">미회수</button><button type="button" data-mode="all" aria-pressed="false">전체</button><button type="button" data-mode="selected" aria-pressed="false">선택 (0)</button></div><input type="search" data-search-receipt placeholder="상품명 / 품번 / 컬러 / 사이즈 / 바코드" aria-label="회수 상품 검색"></div><div class="ov124-receipt-select"><label><input type="checkbox" data-check-all> 현재 목록 전체 선택</label><button type="button" data-clear-receipt>선택 해제</button><span data-picked role="status" aria-live="polite"></span></div><p class="ov90-help">실제로 받은 상품만 선택하세요. 수량을 직접 조정할 수 있습니다. 검색을 바꿔도 선택은 유지됩니다.</p></div>':'')+
+   '<div class="ov90-overflow ov124-receipt-table" data-receipt-list></div><p data-msg role="status" aria-live="polite"></p><div class="ov89-dialog-footer ov124-receipt-footer"><button type="button" data-excel>발송·회수 내역 엑셀</button>'+(canReceive?'<button type="button" class="primary" data-confirm-receipt disabled>선택 상품 회수</button>':'')+'<button type="button" data-close-receipt>닫기</button></div>');
+  dialog.classList.add('ov124-receipt-dialog');
+  let working=false,finished=false,mode=canReceive?'pending':'all';
+  const alive=()=>current()&&dialog.isConnected,selected=new Map(),allRows=receiptRows??(d.items||[]).map((item,index)=>({item,index,remaining:item.returned_quantity==null?null:Number(item.quantity)-Number(item.returned_quantity)}));
+  const scope=()=>ov124ReceiptScope(allRows,canReceive?el('[data-search-receipt]').value:'',mode,selected);
+  const eligible=()=>scope().filter(r=>r.remaining>0);
+  function update(){
+   if(!canReceive||!alive())return;
+   const plan=ov124ReceiptPlan(receiptRows,selected),visible=eligible(),check=el('[data-check-all]'),count=visible.filter(r=>selected.has(r.index)).length;
+   check.checked=visible.length>0&&count===visible.length;check.indeterminate=count>0&&count<visible.length;
+   check.disabled=working||finished||!visible.length||mode==='selected';
+   el('[data-clear-receipt]').disabled=working||finished||!selected.size;
+   el('[data-picked]').textContent=selected.size+'개 옵션 선택 · '+plan.total+'개'+(plan.invalid.length?' · 수량 확인 '+plan.invalid.length+'건':'');
+   el('[data-confirm-receipt]').textContent=selected.size?'선택 '+plan.total+'개 회수':'선택 상품 회수';
+   el('[data-confirm-receipt]').disabled=working||finished||!selected.size||!!plan.invalid.length;
+   el('[data-search-receipt]').disabled=working||finished||mode==='selected';
+   for(const b of dialog.querySelectorAll('[data-mode]')){
+    b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+    b.disabled=working||finished;
+    if(b.dataset.mode==='selected')b.textContent='선택 ('+selected.size+')';
+   }
+  }
+  function render(){
+   if(!alive())return;
+   const rows=scope();
+   el('[data-receipt-list]').innerHTML=rows.length?'<table class="ov90-detail-table"><thead><tr>'+(canReceive?'<th class="ov124-check-col">선택</th>':'')+'<th>상품 / 품번</th><th>컬러 / 사이즈</th><th>발송</th><th>회수</th><th>미회수</th>'+(canReceive?'<th>실제 수령 수량</th>':'')+'</tr></thead><tbody>'+rows.map(({item:i,index:n,remaining})=>{
+    const checked=selected.has(n),label=[i.name,i.color_code||i.color,i.size].filter(Boolean).join(' '),valid=checked&&ov86PickQuantity(selected.get(n),remaining)!==null;
+    return '<tr'+(checked?' class="ov124-picked"':'')+'>'+(canReceive?'<td class="ov124-check-col">'+(remaining>0?'<input type="checkbox" data-receipt-check="'+n+'" aria-label="'+esc(label+' 회수 선택')+'" '+(checked?'checked':'')+'>':'—')+'</td>':'')+'<td><strong>'+esc(i.name)+'</strong><small>'+esc(i.style_code)+'</small></td><td>'+esc([i.color_code||i.color,i.size].filter(Boolean).join(' · '))+'<small>'+esc(i.barcode||'')+'</small></td><td>'+esc(i.quantity)+'</td><td>'+esc(i.returned_quantity??'—')+'</td><td>'+esc(remaining??'—')+'</td>'+(canReceive?'<td>'+(remaining>0?'<input type="number" min="1" max="'+remaining+'" step="1" value="'+esc(checked?selected.get(n):remaining)+'" data-receipt-qty="'+n+'" aria-label="'+esc(label+' 실제 수령 수량')+'" '+(!checked?'disabled':'')+(checked&&!valid?' aria-invalid="true"':'')+'>':'<span class="ov90-badge complete">완료</span>')+'</td>':'')+'</tr>';
+   }).join('')+'</tbody></table>':'<div class="ov89-empty">'+(mode==='selected'?'선택한 상품이 없습니다.':'해당하는 상품이 없습니다.')+'</div>';
+   update();
+  }
+  el('[data-close-receipt]').onclick=close;
   el('[data-excel]').onclick=()=>{
+   if(working||finished||!alive())return;
    try{
     const data=[['시즌','발매 차수','스튜디오','담당자','발송일','회수 예정일','품번','상품명','색상코드','색상','사이즈','바코드','발송 수량','회수 수량','미회수 수량','비고'],...(d.items||[]).map(i=>[d.season,d.wave,d.studio,d.manager||'',d.sent_date,d.expected_return||'',i.style_code,i.name,i.color_code,i.color,i.size,i.barcode||'',i.quantity,i.returned_quantity??'',i.returned_quantity==null?'':i.quantity-i.returned_quantity,d.notes||''])];
     downloadWorkbook(xWorkbook(data,'스튜디오 발송·회수',{freezeHeader:true,filter:true}),'OV-'+d.season+'-'+d.wave+'차-스튜디오-'+d.sent_date+'.xlsx');
    }catch(e){el('[data-msg]').textContent='엑셀 생성 실패: '+e.message}
   };
-  if(canReceive)el('[data-receive-all]').onclick=async()=>{
-   if(working||!alive()||!canReceive)return;
-   const pending=(d.items||[]).filter(i=>Number(i.quantity)>Number(i.returned_quantity));
-   if(!pending.length||!s.remaining||!confirm('미회수 '+pending.length+'개 옵션, 총 '+s.remaining+'개를 모두 실제 수령했나요? 확인한 실물 수량만 처리합니다.'))return;
-   working=true;setBusy(true);dialog.querySelectorAll('button,input').forEach(x=>x.disabled=true);
-   let ok=0,total=0,errors=[];
-   for(const item of pending){
-    if(!alive())return;
-    const qty=Number(item.quantity)-Number(item.returned_quantity);
-    if(!Number.isSafeInteger(qty)||qty<1){errors.push(item.style_code+' · 수량 오류');continue}
-    try{await rpc('ov90_receive',{p_dispatch:d.id,p_item:item.rental_item_id,p_quantity:qty,p_expected_returned:item.returned_quantity});ok++;total+=qty}
-    catch(e){errors.push(item.style_code+' '+(item.color_code||'')+' '+(item.size||'')+' · '+e.message)}
-    if(alive())el('[data-msg]').textContent='회수 처리 중 '+(ok+errors.length)+' / '+pending.length+'개 옵션';
-   }
-   if(alive()){setBusy(false);el('[data-msg]').textContent='회수 완료 '+ok+'개 옵션 / '+total+'개 실물 · 재확인 '+errors.length+'개 옵션'+(errors.length?' · '+errors.join(' / '):'')+' · 창을 닫으면 최신 목록에서 확인할 수 있습니다.';el('[data-msg]').classList.toggle('ov89-error',errors.length>0);el('[data-excel]').disabled=true;await refresh()}
-  };
-  dialog.onclick=async e=>{
-   const b=e.target.closest('[data-receive]');if(!b||working||!alive()||!canReceive)return;
-   const n=Number(b.dataset.receive),item=d.items[n],input=el('[data-qty="'+n+'"]'),value=ov86PickQuantity(input.value,item.quantity-item.returned_quantity);
-   if(value===null){el('[data-msg]').textContent='미회수 수량 이내의 정수를 입력해주세요.';return}
-   if(!confirm(item.name+' '+(item.size||'')+' '+value+'개를 실제 수령했나요? 대여 가능 수량에 반영됩니다.'))return;
-   working=true;setBusy(true);for(const t of dialog.querySelectorAll('button,input'))t.disabled=true;
-   try{
-    await rpc('ov90_receive',{p_dispatch:d.id,p_item:item.rental_item_id,p_quantity:value,p_expected_returned:item.returned_quantity});
-    if(alive()){setBusy(false);close();await refresh();say('회수 처리 완료. 실제 수령 수량이 재고에 반영되었습니다.')}
-   }catch(err){if(alive()){working=false;setBusy(false);for(const t of dialog.querySelectorAll('button,input'))t.disabled=false;el('[data-msg]').textContent='회수 실패 또는 결과 확인 필요: '+err.message+' · 재시도 전 목록을 새로고침해주세요.'}}
-  };
+  if(canReceive){
+   const usable=()=>alive()&&!working&&!finished;
+   for(const b of dialog.querySelectorAll('[data-mode]'))b.onclick=()=>{if(!usable())return;mode=b.dataset.mode;render()};
+   el('[data-search-receipt]').oninput=()=>{if(usable())render()};
+   el('[data-check-all]').onchange=e=>{
+    if(!usable()||mode==='selected')return;
+    for(const row of eligible()){
+     if(e.target.checked){if(!selected.has(row.index))selected.set(row.index,String(row.remaining))}
+     else selected.delete(row.index);
+    }
+    render();
+   };
+   el('[data-clear-receipt]').onclick=()=>{if(!usable())return;selected.clear();if(mode==='selected')mode='pending';render()};
+   el('[data-receipt-list]').onchange=e=>{
+    const key=e.target.dataset.receiptCheck;if(!usable()||key===undefined)return;
+    const row=receiptRows.find(r=>r.index===Number(key));if(!row||row.remaining<1)return;
+    if(e.target.checked){if(!selected.has(row.index))selected.set(row.index,String(row.remaining))}
+    else selected.delete(row.index);
+    render();
+   };
+   el('[data-receipt-list]').oninput=e=>{
+    const key=e.target.dataset.receiptQty;if(!usable()||key===undefined)return;
+    const row=receiptRows.find(r=>r.index===Number(key));if(!row||!selected.has(row.index))return;
+    selected.set(row.index,e.target.value);
+    const valid=ov86PickQuantity(e.target.value,row.remaining)!==null;
+    e.target.setAttribute('aria-invalid',String(!valid));e.target.setCustomValidity(valid?'':'미회수 수량 이내의 정수를 입력해주세요.');update();
+   };
+   el('[data-confirm-receipt]').onclick=async()=>{
+    if(!usable())return;
+    const {items,invalid,total}=ov124ReceiptPlan(receiptRows,selected);
+    if(invalid.length||!items.length||!total)return;
+    if(!confirm('선택한 '+items.length+'개 옵션, 총 '+total+'개를 실제 수령했나요? 확인한 수량만 재고에 반영합니다.'))return;
+    working=true;setBusy(true);for(const x of dialog.querySelectorAll('button,input'))x.disabled=true;
+    let ok=0,received=0,errors=[];
+    for(const {item,quantity} of items){
+     if(!alive())return;
+     try{await rpc('ov90_receive',{p_dispatch:d.id,p_item:item.rental_item_id,p_quantity:quantity,p_expected_returned:item.returned_quantity});ok++;received+=quantity}
+     catch(e){errors.push([item.style_code,item.color_code||item.color,item.size].filter(Boolean).join(' ')+' · '+e.message)}
+     if(alive())el('[data-msg]').textContent='회수 처리 중 '+(ok+errors.length)+' / '+items.length+'개 옵션';
+    }
+    if(alive()){
+     finished=true;working=false;
+     el('[data-msg]').textContent='회수 완료 '+ok+'개 옵션 / '+received+'개 실물 · 결과 확인 필요 '+errors.length+'개 옵션'+(errors.length?' · '+errors.join(' / '):'')+' · 최신 수량은 창을 닫고 새로고침된 목록에서 확인해주세요.';
+     el('[data-msg]').classList.toggle('ov89-error',errors.length>0);
+     await refresh();
+     if(alive()){setBusy(false);el('[data-close-receipt]').disabled=false;el('[data-confirm-receipt]').textContent='처리 완료 · 목록에서 확인';}
+    }
+   };
+  }else if(s.active&&d.can_receive&&!receiptRows)el('[data-msg]').textContent='발송 옵션 기록을 확인할 수 없습니다. 회수 전에 새로고침 후 기록을 확인해주세요.';
+  render();
  }
  async function openSend(){
   if(busy||!current()||!write)return;

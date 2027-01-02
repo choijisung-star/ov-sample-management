@@ -2939,3 +2939,24 @@ dialog.ov123-dispatch-dialog{width:min(1040px,calc(100% - 24px))}
 .ov123-dispatch-dialog .ov90-detail-table{min-width:650px}
 .ov123-dispatch-qty{display:flex;align-items:center;gap:5px;white-space:nowrap}
 .ov123-dispatch-qty button{font-size:12px;padding:5px 8px}.ov123-dispatch-picked td{background:#f0f5ff}
+
+/* V124 — compact receipt checklist with persistent selection */
+dialog.ov124-receipt-dialog{width:min(980px,calc(100% - 26px))}
+.ov124-receipt-controls{border:1px solid #dce3ed;border-radius:9px;padding:12px;margin:12px 0;background:#fff}
+.ov124-receipt-filter,.ov124-receipt-select{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ov124-receipt-filter{margin-bottom:10px}
+.ov124-receipt-tabs{display:flex;gap:4px}
+.ov124-receipt-tabs button[aria-pressed=true]{color:#2455db;background:#edf3ff;border-color:#2455db;font-weight:700}
+.ov124-receipt-filter input[type=search]{flex:1;min-width:180px;margin:0}
+.ov124-receipt-select label{display:flex;align-items:center;gap:7px;font-weight:650;font-size:13px;cursor:pointer}
+.ov124-receipt-select input[type=checkbox],.ov124-check-col input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#2455db;vertical-align:middle;cursor:pointer}
+.ov124-receipt-select [data-picked]{margin-left:auto;color:#2455db;font-size:13px;font-weight:700}
+.ov124-receipt-controls .ov90-help{margin:9px 0 0}
+.ov124-receipt-table{max-height:48vh}
+.ov124-receipt-table .ov90-detail-table{min-width:620px}
+.ov124-receipt-table .ov124-check-col{text-align:center;width:54px}
+.ov124-receipt-table tr.ov124-picked td{background:#f0f5ff}
+.ov124-receipt-table input[aria-invalid=true]{border-color:#ba2424;background:#fff3f3}
+.ov124-receipt-footer{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;padding:10px 0;background:#fff;z-index:2}
+.ov124-receipt-footer [data-excel]{margin-right:auto}
+@media(max-width:580px){.ov124-receipt-select [data-picked]{margin-left:0;width:100%}.ov124-receipt-footer [data-excel]{margin-right:0}}
