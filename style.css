@@ -3001,3 +3001,11 @@ button.ov126-quick{border-color:#c9d7f8;color:#2455db;background:#f2f6ff;font-we
 .ov127-review-page .ov126-product{min-width:225px;gap:10px}
 button.ov127-review-thumb{flex:0 0 58px;width:58px;height:66px}
 .ov127-review-page [data-pdf-select-all]{color:#2455db;border-color:#cbd8f8;background:#fff}
+
+/* V128 — compact handoff queue, distinct from the production status */
+.ov128-handoff{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 5px}
+.ov128-handoff button{display:inline-flex;align-items:center;gap:9px;min-height:30px;padding:5px 10px;background:#f5f8ff;color:#2455db;border:1px solid #d2dff9;border-radius:5px;font-size:12px;font-weight:650}
+.ov128-handoff button strong{font-size:13px;font-variant-numeric:tabular-nums}
+.ov128-handoff button[aria-pressed=true]{background:#2455db;border-color:#2455db;color:#fff}
+.ov128-handoff button[data-handoff-key=manual_handoff]:not([aria-pressed=true]){background:#f8fafc;color:#506075;border-color:#dce2ea}
+.ov128-handoff button:disabled{opacity:.55}
