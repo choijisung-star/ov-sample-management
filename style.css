@@ -2869,3 +2869,8 @@ button.ov115-tag:hover{border-color:#2455d8}
 .ov115-tag.internal,.ov115-tag.ready{color:#46546b;background:#eaf0f6}
 .ov115-tag.done{color:#197342;background:#e6f5ea}
 .ov115-tag.unknown{color:#9b4b10;background:#fff2da}
+
+/* V116 — full workflow labels wrap without truncation. */
+.ov96-table .ov115-detail-col{min-width:150px;max-width:190px}
+.ov115-filter select{max-width:270px}
+.ov96-table .ov115-tag{overflow-wrap:anywhere}

@@ -5408,7 +5408,7 @@ async function ov89Read(current){
 const ov96Waves=(extra=[])=>[1,2,3,4,...[...new Set(extra.map(Number).filter(n=>Number.isInteger(n)&&n>4&&n<=20))].sort((a,b)=>a-b)];
 const ov89Waves=(n,extra=[])=>ov96Waves([n,...extra]).map(w=>'<option value="'+w+'" '+(n===w?'selected':'')+'>'+w+'차'+(w>4?' (기존)':'')+'</option>').join('');
 const OV96_STAGE={all:'전체',ready:'촬영 준비',shooting:'촬영 진행 중',shot:'촬영 완료 전체',missing:'촬영 완료 · 결과 미등록',marketing:'마케팅 확인 대기',design:'디자인 확인 대기',changes:'추가 수정 요청',final:'최종 컨펌 완료',unknown:'확인 필요'};
-const OV96_INTERNAL={all:'전체',none:'미지정',working:'내부 수정 중',done:'내부 수정 완료',check:'재확인 필요'};
+const OV96_INTERNAL={all:'전체',none:'미지정',working:'촬영본 내부 보정 중',done:'촬영본 내부 보정 완료',check:'재확인 필요'};
 const OV96_SHOOT={auto:'자동 추적',shooting:'촬영 진행 중',shot:'촬영 완료 · 결과 미등록',marketing:'촬영 완료 · 마케팅 확인 대기',design:'디자인 추가 컨펌 필요',changes:'추가 수정 요청',confirmed:'기존 컨펌 완료 (수동 기록)'};
 let ov96WorkJump=null;
 function ov96TakeJump(page){const jump=ov96WorkJump;ov96WorkJump=null;return jump?.page===page?jump:null}
@@ -5537,7 +5537,7 @@ function ov102Readiness(row,stage,work,internal,progress,correctionWork,verifica
   const group=correctionWork.get(String(row.id));
   const openInternal=[group?.marketing,group?.design].find(x=>x?.status==='internal');
   if(openInternal)return val('verify','내부 보정 종료 확인',ov102TeamRoute(openInternal.team),openInternal.team);
-  if(internal==='working'||internal==='check')return val('verify','내부 수정 상태 재확인','track');
+  if(internal==='working'||internal==='check')return val('verify','촬영본 내부 보정 상태 재확인','track');
   const checks=['marketing','design'].map(team=>({team,key:ov102Verification(row,stage,progress,verification,team)}));
   const needs=checks.filter(x=>['partial','not_applied','pending'].includes(x.key));
   if(needs.length)return val('verify',needs.map(x=>(x.team==='marketing'?'마케팅':'디자인')+' '+OV101_LABELS[x.key]).join(' / '),ov102TeamRoute(needs[0].team),needs[0].team,true);
@@ -5546,10 +5546,10 @@ function ov102Readiness(row,stage,work,internal,progress,correctionWork,verifica
   if(checks.every(x=>['none','applied'].includes(x.key)))return val('ready','최신 컨펌 · 최근 이전 요청 반영 확인');
   return val('unknown','반영 현황 확인 필요','track');
  }
- if(work.current?.status==='internal')return val('action','내부 수정 진행',ov102TeamRoute(work.current.team),work.current.team);
+ if(work.current?.status==='internal')return val('action','촬영본 내부 보정 진행',ov102TeamRoute(work.current.team),work.current.team);
  if(['received','internal_done'].includes(work.current?.status))return val('action','수정 결과 등록 후 재검수','촬영 결과 관리');
  if(work.current?.status==='studio')return val('action','스튜디오 수정본 수령 확인',ov102TeamRoute(work.current.team),work.current.team);
- if(internal==='working')return val('action','내부 수정 진행','track');
+ if(internal==='working')return val('action','촬영본 내부 보정 진행','track');
  if(stage.manualStatus&&stage.key!=='shooting')return val('action','촬영 결과 등록 · 검수 연결','촬영 결과 관리');
  if(stage.key==='ready')return val('action','샘플 발송 준비','스튜디오 발송·회수');
  if(stage.key==='shooting')return val('shooting',stage.detail==='스튜디오 발송 · 결과 등록 대기'?'촬영본 등록 대기':'촬영 진행 · 결과 등록',ov103ExtraRoute(row,stage,progress));
@@ -5571,8 +5571,8 @@ function ov102Deadline(row,date=today()){
 // V104 — scoped multi-product progress editing (never changes review approvals).
 const OV104_MAX=300;
 // V115 — manual detail-page production status, never an approval or a release authorization.
-const OV115_DETAIL={none:'미체크',ready:'제작 준비',external:'외주 제작 중',review:'시안 검수 중',changes:'수정 요청',internal:'내부 제작·수정 중',done:'제작 완료'};
-const OV115_ACTIONS={detail_ready:'상세페이지 제작 준비',detail_external:'외주 전달 완료 · 제작 중',detail_review:'시안 수령 · 검수 중',detail_changes:'상세페이지 수정 요청',detail_internal:'상세페이지 내부 제작·수정 중',detail_done:'상세페이지 제작 완료',detail_none:'상세페이지 미체크'};
+const OV115_DETAIL={none:'미체크',ready:'웹디 전달 준비',external:'웹디 외주 제작 요청 완료',review:'상세페이지 시안 검수',changes:'상세페이지 수정 요청',internal:'상세페이지 내부 작업 중',done:'상세페이지 제작 완료'};
+const OV115_ACTIONS={detail_ready:'웹디 전달 준비',detail_external:'웹디 외주 상세페이지 제작 요청 완료',detail_review:'상세페이지 시안 수령 · 검수 중',detail_changes:'웹디 외주 상세페이지 수정 요청',detail_internal:'상세페이지 내부 작업 중',detail_done:'상세페이지 최종 제작 완료',detail_none:'상세페이지 미체크'};
 const ov115DetailKey=r=>Object.hasOwn(OV115_DETAIL,r?.ov115_detail_status)?r.ov115_detail_status:'unknown';
 const ov115DetailLabel=r=>OV115_DETAIL[ov115DetailKey(r)]||'확인 필요';
 function ov115DetailCell(r,write){
@@ -5589,10 +5589,10 @@ function ov115DetailPlan(row,action){
  return plan('change','',{ov115_detail_status:next});
 }
 const OV105_GROUPS={
- '촬영·컨펌 수동 기록':{auto:'자동 추적',shooting:'촬영 진행 중',shot:'촬영 완료 · 결과 미등록',marketing:'촬영 완료 · 마케팅 확인 대기',design:'디자인 확인 대기',changes:'추가 수정 요청',confirmed:'기존 컨펌 완료 (수동 기록)'},
+ '스튜디오 촬영·컨펌 수동 기록':{auto:'자동 추적',shooting:'촬영 진행 중',shot:'촬영 완료 · 결과 미등록',marketing:'촬영 완료 · 마케팅 확인 대기',design:'디자인 확인 대기',changes:'추가 수정 요청',confirmed:'기존 컨펌 완료 (수동 기록)'},
  '추가 촬영':{extra_requested:'추가 촬영 요청',extra_shooting:'추가 촬영 진행 중',extra_done:'추가 촬영 완료'},
- '내부 수정':{internal_working:'내부 수정 중',internal_done:'내부 수정 완료',internal_none:'내부 수정 미지정'},
- '상세페이지 제작':OV115_ACTIONS
+ '촬영본 내부 보정':{internal_working:'촬영본 내부 보정 중',internal_done:'촬영본 내부 보정 완료',internal_none:'촬영본 내부 보정 미지정'},
+ '웹디 외주 · 상세페이지 제작':OV115_ACTIONS
 };
 const OV104_ACTIONS=Object.assign({},...Object.values(OV105_GROUPS));
 function ov104BatchPlan(row,stage,action,work=null,internal=null){
@@ -5601,7 +5601,7 @@ function ov104BatchPlan(row,stage,action,work=null,internal=null){
  const plan=(kind,reason,payload={})=>({row,revision:stage.rev||0,old,kind,reason,payload});
  if(!Object.hasOwn(OV104_ACTIONS,action))return plan('skip','지원하지 않는 작업');
  if(!row.id||!row.updated_at||stage.key==='unknown'||!Object.hasOwn(row,'ov96_shoot_status')||!extra.supported)return plan('skip','최신 상태 확인 필요');
- if(Object.hasOwn(OV105_GROUPS['촬영·컨펌 수동 기록'],action)){
+ if(Object.hasOwn(OV105_GROUPS['스튜디오 촬영·컨펌 수동 기록'],action)){
   if(stage.rev||extra.active)return plan('skip','실제 촬영본 또는 추가 촬영 이력은 별도 관리');
   if(row.ov96_shoot_status===action)return plan('skip','이미 같은 상태');
   return plan('change','', {ov96_shoot_status:action});
@@ -5647,7 +5647,7 @@ async function ov104ApplyBatch(plans,{latest,save,alive,onProgress}){
  return results;
 }
 // V105 — one primary workflow, underlying specialist filters remain optional.
-const OV105_STATUS={all:'전체',prep:'촬영 준비',shooting:'촬영 중',reshoot:'추가 촬영',result:'촬영본 등록 대기',marketing:'마케팅 컨펌',design:'디자인 컨펌',correction:'수정 진행',ready:'컨펌 완료',unknown:'확인 필요'};
+const OV105_STATUS={all:'전체',prep:'촬영 준비',shooting:'스튜디오 촬영 중',reshoot:'추가 촬영',result:'촬영본 등록 대기',marketing:'마케팅 컨펌',design:'디자인 컨펌',correction:'촬영본 보정',ready:'촬영본 컨펌 완료',unknown:'확인 필요'};
 function ov107Bucket(row,stage,work,internal){
  const extra=ov103Extra(row,stage);
  if(!extra.supported||stage.key==='unknown')return 'unknown';
@@ -5844,7 +5844,7 @@ async function ov89Page(name,ticket){
  const prefKey='ov89-release-filter:'+user;try{const p=JSON.parse(sessionStorage.getItem(prefKey)||'null');if(p&&p.seasonVersion===94&&/^\d{2}(SS|FW)$/.test(p.season)&&Number.isInteger(p.wave)&&p.wave>=(guideMode?1:0)&&p.wave<=20){season=p.season;wave=p.wave;initial=false}}catch{}
 
  if(!current())return;
- c.innerHTML='<section class="panel ov89-page '+(!guideMode?'ov96-page':'')+'"><div class="ov89-toolbar"><div><label>시즌 <select data-season></select></label>'+(guideMode?'<label>발매 차수 <select data-wave>'+ov89Waves(wave)+'</select></label>':'<select data-wave hidden aria-hidden="true"></select>')+'</div><div><button data-refresh>새로고침</button>'+(write&&!guideMode?'<button class="primary" data-add>발매 상품 추가</button>':'')+(guideMode?'<button class="primary" data-pdf disabled>선택 가이드 PDF 다운로드</button>':'')+'</div></div>'+(!guideMode?'<div class="ov96-wave-tabs" data-wave-tabs aria-label="발매 차수"></div><section class="ov105-workflow"><div class="ov105-overview"><div class="ov105-overview-main"><h2>발매 진행 현황</h2><div data-overview class="ov105-overview-count"></div></div><div class="ov105-overview-progress"><div class="ov105-progress-track" role="progressbar" aria-label="컨펌 완료율" data-overview-progress><div data-overview-fill></div></div><span data-overview-percent></span></div><button type="button" data-report class="ov105-export">엑셀 다운로드</button></div><nav class="ov105-tabs" data-status-tabs aria-label="발매 진행 상태"></nav><details class="ov105-detail-filters"><summary>상세 필터 <span data-active-filters></span></summary><div class="ov105-filter-grid"><div data-stats></div><div data-internal-filters></div><div data-correction-filters></div><button type="button" data-filter-reset>초기화</button></div></details></section>':'')+'<div class="ov89-search"><input data-search type="search" placeholder="상품명 / 품번 / 색상 검색">'+(!guideMode?'<label class="ov115-filter">상세페이지 <select data-detail-filter aria-label="상세페이지 제작 상태"><option value="all">전체</option></select></label><label class="ov102-sort">정렬 <select data-date-sort><option value="style">품번·컬러순</option><option value="date">발매 예정일순</option></select></label>':'')+(guideMode?'<select data-guide-filter aria-label="가이드 문구 상태"><option value="all">전체 가이드 문구</option><option value="blank">문구 미작성</option><option value="written">문구 작성 완료</option></select>':'')+'<span data-count></span></div>'+(guideMode&&write?'<div class="ov104-bar ov113-guide-bar"><div class="ov104-selection"><strong data-guide-count>0개 선택</strong></div><div class="ov104-buttons"><button type="button" data-guide-all>검색 결과 전체 선택</button><button type="button" data-guide-clear>선택 해제</button><button type="button" class="primary" data-guide-bulk>공통 가이드 일괄 등록</button></div></div>':'')+(!guideMode&&write?'<div class="ov104-bar"><div class="ov104-selection"><strong data-bulk-count>0개 선택</strong><small>품번·컬러 기준 · 최대 300개</small></div><div class="ov104-buttons"><button type="button" data-bulk-all>현재 목록 전체 선택</button><button type="button" data-bulk-clear>선택 해제</button><button type="button" data-schedule-bulk disabled>발매 일정 일괄 변경</button><button type="button" data-review-list hidden></button><button type="button" data-quick-next hidden></button><button type="button" class="primary" data-bulk-open>진행 상태 일괄 변경</button></div></div>':'')+'<p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-results></div></section>';
+ c.innerHTML='<section class="panel ov89-page '+(!guideMode?'ov96-page':'')+'"><div class="ov89-toolbar"><div><label>시즌 <select data-season></select></label>'+(guideMode?'<label>발매 차수 <select data-wave>'+ov89Waves(wave)+'</select></label>':'<select data-wave hidden aria-hidden="true"></select>')+'</div><div><button data-refresh>새로고침</button>'+(write&&!guideMode?'<button class="primary" data-add>발매 상품 추가</button>':'')+(guideMode?'<button class="primary" data-pdf disabled>선택 가이드 PDF 다운로드</button>':'')+'</div></div>'+(!guideMode?'<div class="ov96-wave-tabs" data-wave-tabs aria-label="발매 차수"></div><section class="ov105-workflow"><div class="ov105-overview"><div class="ov105-overview-main"><h2>발매 진행 현황</h2><div data-overview class="ov105-overview-count"></div></div><div class="ov105-overview-progress"><div class="ov105-progress-track" role="progressbar" aria-label="컨펌 완료율" data-overview-progress><div data-overview-fill></div></div><span data-overview-percent></span></div><button type="button" data-report class="ov105-export">엑셀 다운로드</button></div><nav class="ov105-tabs" data-status-tabs aria-label="발매 진행 상태"></nav><details class="ov105-detail-filters"><summary>상세 필터 <span data-active-filters></span></summary><div class="ov105-filter-grid"><div data-stats></div><div data-internal-filters></div><div data-correction-filters></div><button type="button" data-filter-reset>초기화</button></div></details></section>':'')+'<div class="ov89-search"><input data-search type="search" placeholder="상품명 / 품번 / 색상 검색">'+(!guideMode?'<label class="ov115-filter">웹디·상세페이지 <select data-detail-filter aria-label="웹디 외주 상세페이지 제작 상태"><option value="all">전체</option></select></label><label class="ov102-sort">정렬 <select data-date-sort><option value="style">품번·컬러순</option><option value="date">발매 예정일순</option></select></label>':'')+(guideMode?'<select data-guide-filter aria-label="가이드 문구 상태"><option value="all">전체 가이드 문구</option><option value="blank">문구 미작성</option><option value="written">문구 작성 완료</option></select>':'')+'<span data-count></span></div>'+(guideMode&&write?'<div class="ov104-bar ov113-guide-bar"><div class="ov104-selection"><strong data-guide-count>0개 선택</strong></div><div class="ov104-buttons"><button type="button" data-guide-all>검색 결과 전체 선택</button><button type="button" data-guide-clear>선택 해제</button><button type="button" class="primary" data-guide-bulk>공통 가이드 일괄 등록</button></div></div>':'')+(!guideMode&&write?'<div class="ov104-bar"><div class="ov104-selection"><strong data-bulk-count>0개 선택</strong><small>품번·컬러 기준 · 최대 300개</small></div><div class="ov104-buttons"><button type="button" data-bulk-all>현재 목록 전체 선택</button><button type="button" data-bulk-clear>선택 해제</button><button type="button" data-schedule-bulk disabled>발매 일정 일괄 변경</button><button type="button" data-review-list hidden></button><button type="button" data-quick-next hidden></button><button type="button" class="primary" data-bulk-open>진행 상태 일괄 변경</button></div></div>':'')+'<p data-status role="status" aria-live="polite"></p><div class="ov89-table-wrap" data-results></div></section>';
  const q=s=>c.querySelector(s),say=(v,error=false)=>{if(current()){q('[data-status]').textContent=v;q('[data-status]').classList.toggle('ov89-error',error)}};
  const lookup=()=>new Map(catalog.map(g=>[g.key,g]));
  const baseScope=()=>records.filter(r=>r.season===season&&(wave===0&&!guideMode||Number(r.wave)===wave)&&[r.name,r.style_code,r.color,r.color_code].join(' ').toUpperCase().includes(filter.toUpperCase())).sort((a,b)=>(!guideMode&&dateSort==='date'?String(a.release_date||'9999-12-31').localeCompare(String(b.release_date||'9999-12-31')):0)||ov82Compare.compare(a.style_code,b.style_code)||ov82Compare.compare(a.color_key,b.color_key));
@@ -5923,7 +5923,7 @@ async function ov89Page(name,ticket){
   const stageLabels={...OV96_STAGE,reshoot:'추가 촬영'},labels={all:'전체',unassigned:'보정 작업 미등록',...OV98_STATUS,history:'이전 작업 이력'};
   const dropdown=(name,label,options,selected,count,enabled=true)=>'<label>'+esc(label)+'<select data-'+name+' '+(!enabled?'disabled':'')+'>'+Object.entries(options).map(([k,v])=>'<option value="'+k+'" '+(selected===k?'selected':'')+'>'+esc(v)+(k==='all'?'':' ('+count(k)+')')+'</option>').join('')+'</select></label>';
   q('[data-stats]').innerHTML=dropdown('stage-select','촬영·컨펌 상세',stageLabels,stageFilter,stagesCount);
-  q('[data-internal-filters]').innerHTML=dropdown('internal-select','내부 수정',OV96_INTERNAL,internalFilter,k=>stages.filter(x=>internalFor(x.r)===k).length);
+  q('[data-internal-filters]').innerHTML=dropdown('internal-select','촬영본 내부 보정',OV96_INTERNAL,internalFilter,k=>stages.filter(x=>internalFor(x.r)===k).length);
   q('[data-correction-filters]').innerHTML=dropdown('correction-select','보정 작업',labels,correctionFilter,k=>base.filter(r=>correctionFor(r)===k).length,!!correctionWork);
   const active=[stageFilter,internalFilter,correctionFilter].filter(k=>k!=='all').length;
   q('[data-active-filters]').textContent=active?active+'개 적용':'';
@@ -5931,7 +5931,7 @@ async function ov89Page(name,ticket){
   if(write){const ids=new Set(rows.map(r=>r.id));selected=new Set([...selected].filter(id=>ids.has(id)))}
   const visible=rows.slice(page*30,page*30+30),done=r=>!!(ov89Text(r.guide)||(r.images||[]).length);
   if(thumbObserver){thumbObserver.disconnect();thumbObserver=null}
-  q('[data-results]').innerHTML=rows.length?'<table class="ov89-table ov96-table"><thead><tr>'+(write?'<th class="ov104-check"><input type="checkbox" data-bulk-page aria-label="현재 페이지 전체 선택"></th>':'')+'<th class="ov100-progress-col">진행 체크</th><th>상품명 / 품번</th><th>컬러</th><th>발매</th><th>보유</th><th>촬영·컨펌</th><th class="ov115-detail-col">상세페이지 제작</th><th>다음 업무 / 상세</th><th>관리</th></tr></thead><tbody>'+visible.map((r,i)=>{
+  q('[data-results]').innerHTML=rows.length?'<table class="ov89-table ov96-table"><thead><tr>'+(write?'<th class="ov104-check"><input type="checkbox" data-bulk-page aria-label="현재 페이지 전체 선택"></th>':'')+'<th class="ov100-progress-col">진행 체크</th><th>상품명 / 품번</th><th>컬러</th><th>발매</th><th>보유</th><th>스튜디오 촬영·컨펌</th><th class="ov115-detail-col">웹디 외주 / 상세페이지</th><th>다음 업무 / 상세</th><th>관리</th></tr></thead><tbody>'+visible.map((r,i)=>{
    const g=by.get(ov89Key(r)),stage=currentStage(r),work=workFor(r),internal=internalFor(r),thumb=g?.rows.find(x=>x.image_url),readiness=readinessFor(r),deadline=ov102Deadline(r),extra=ov103Extra(r,stage);
    const shotText=extra.active?extra.label:stage.shot?'촬영 완료':stage.key==='shooting'?'촬영 진행 중':stage.key==='unknown'?'확인 필요':'촬영 준비';
    const shotKey=extra.active?'reshoot':stage.shot?'final':stage.key==='shooting'?'shooting':stage.key==='unknown'?'unknown':'ready';
@@ -5955,7 +5955,7 @@ async function ov89Page(name,ticket){
   if(!current()||busy||!write||guideMode||!loaded)return;
   const scoped=scope(),chosen=onlyRow?[onlyRow]:scoped.filter(r=>selected.has(r.id)),picked=chosen.length?chosen:scoped;
   if(!picked.length||picked.length>OV104_MAX||(!progress&&!picked.some(r=>ov115DetailKey(r)!=='unknown')))return;
-  const {d,q:el,close,setBusy}=ov89Dialog(onlyRow?'상세페이지 제작 상태 변경':'진행 상태 일괄 변경','<div class="ov104-dialog-main"><div class="ov104-dialog-controls"><label>변경할 상태<select data-bulk-action><option value="">상태를 선택하세요</option>'+Object.entries(onlyRow?{'상세페이지 제작':OV115_ACTIONS}:OV105_GROUPS).map(([group,items])=>'<optgroup label="'+esc(group)+'">'+Object.entries(items).map(([k,label])=>'<option value="'+k+'">'+esc(label)+'</option>').join('')+'</optgroup>').join('')+'</select></label><strong>'+esc(season)+' '+(wave?wave+'차':'전체 차수')+' · '+(chosen.length?'선택':'현재 목록')+' '+picked.length+'개</strong></div><p class="ov89-help">메모 입력 없이 상태를 변경할 수 있습니다. 상세페이지 제작은 촬영·컨펌과 별도로 관리하며, 실제 검수 승인·보정 이력·재고는 변경하지 않습니다.</p><div data-bulk-preview class="ov104-preview"></div><p data-bulk-msg role="status" aria-live="polite"></p><div class="ov89-dialog-footer ov104-footer"><button data-bulk-close>닫기</button><button class="primary" data-bulk-save disabled>변경 저장</button></div></div>');
+  const {d,q:el,close,setBusy}=ov89Dialog(onlyRow?'상세페이지 제작 상태 변경':'진행 상태 일괄 변경','<div class="ov104-dialog-main"><div class="ov104-dialog-controls"><label>변경할 상태<select data-bulk-action><option value="">상태를 선택하세요</option>'+Object.entries(onlyRow?{'웹디 외주 · 상세페이지 제작':OV115_ACTIONS}:OV105_GROUPS).map(([group,items])=>'<optgroup label="'+esc(group)+'">'+Object.entries(items).map(([k,label])=>'<option value="'+k+'">'+esc(label)+'</option>').join('')+'</optgroup>').join('')+'</select></label><strong>'+esc(season)+' '+(wave?wave+'차':'전체 차수')+' · '+(chosen.length?'선택':'현재 목록')+' '+picked.length+'개</strong></div><p class="ov89-help">스튜디오: 촬영 자료 전달·제품 촬영·보정. 웹디 외주: 촬영본 확정 및 내부 보정 후 상세페이지 제작 요청. 각 상태는 독립적으로 기록하며 컨펌·재고를 자동 변경하지 않습니다.</p><div data-bulk-preview class="ov104-preview"></div><p data-bulk-msg role="status" aria-live="polite"></p><div class="ov89-dialog-footer ov104-footer"><button data-bulk-close>닫기</button><button class="primary" data-bulk-save disabled>변경 저장</button></div></div>');
   d.classList.add('ov104-dialog');
   const alive=()=>current()&&d.isConnected;
   let working=false,finished=false,plans=[];
@@ -6007,7 +6007,7 @@ async function ov89Page(name,ticket){
   const storedShoot=OV96_SHOOT[record.ov96_shoot_status]?record.ov96_shoot_status:'auto';
   const storedInternal=linked?(['working','done'].includes(internal)?internal:'none'):['working','done'].includes(record.ov96_internal_status)?record.ov96_internal_status:'none';
   const choices=Object.entries(OV96_SHOOT).map(([v,label])=>'<option value="'+v+'" '+(storedShoot===v?'selected':'')+'>'+esc(label)+'</option>').join('');
-  const {d,q:el,close,setBusy}=ov89Dialog('촬영·컨펌 진행 현황','<div class="ov89-detail"><strong>'+esc(record.name)+'</strong><small>'+esc([record.style_code,record.color_code,record.color].filter(Boolean).join(' · '))+' / '+esc(record.season)+' '+record.wave+'차 발매</small></div><div class="ov96-track-summary">'+ov96StatusTag(stage.key,OV96_STAGE[stage.key])+'<span>'+esc(stage.detail)+'</span></div><div class="ov89-form-grid"><label>기본 촬영 진행 (수동)<select data-shoot '+(!canShoot?'disabled':'')+'>'+choices+'</select></label><label>내부 수정 진행<select data-internal-state '+(!canSave||linked?'disabled':'')+'>'+Object.entries(OV96_INTERNAL).filter(([v])=>['none','working','done'].includes(v)).map(([v,label])=>'<option value="'+v+'" '+(storedInternal===v?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label></div><section class="ov103-extra-panel"><label>추가 촬영 <select data-extra-status '+(!canExtra?'disabled':'')+'>'+extraChoices+'</select></label><small>'+(!extra.supported?'V103 SQL 적용 후 사용 가능합니다.':extra.active?esc(extra.label)+(extra.registered?' · 요청 이후 새 촬영본이 등록되었습니다.':' · 신규 촬영본 등록 전까지 이미지 준비 완료에서 제외됩니다.'):'기존 컨펌 이력을 유지하면서 추가 촬영을 별도 관리합니다.')+'</small></section>'+(linked?'<p class="ov98-callout">보정 작업 이력이 연결되어 있습니다. 내부 수정 상태는 검수 상세의 보정 작업 관리에서 변경해주세요. '+ov98Tag(work.current||work.previous)+'</p>':'')+'<p class="ov89-help">촬영본 등록 후 컨펌 상태는 실제 검수 기록에서 자동 반영됩니다. 기존 PPT·외부 컨펌 기록은 촬영본 등록 전 수동 체크로 분류할 수 있습니다. 수동 기록은 실제 검수 승인 이력을 생성하지 않습니다.</p>'+(internal==='check'?'<p class="ov89-error">촬영본이 변경되었거나 현황을 확인해야 합니다. 내부 수정 상태를 다시 확인하고 저장해주세요.</p>':'')+'<details class="ov105-memo" '+(record.ov96_work_note?'open':'')+'><summary>진행 메모 (선택)</summary><textarea data-work-note rows="3" maxlength="2000" placeholder="필요할 때만 입력하세요." '+(!canSave?'readonly':'')+'>'+esc(record.ov96_work_note||'')+'</textarea></details><p data-msg role="status">'+(!supported?'V96 SQL을 먼저 적용해주세요.':!progress||stage.key==='unknown'?'현황 조회 후 체크할 수 있습니다.':'')+'</p><div class="ov89-dialog-footer">'+(stage.route?'<button data-jump>관련 업무 열기</button>':'')+(extra.active?'<button data-extra-jump>'+esc(extraRoute)+'</button>':'')+(linked?'<button data-work-jump>보정 작업 이력 열기</button>':'')+(canSave?'<button class="primary" data-track-save>저장하기</button>':'')+'</div>');
+  const {d,q:el,close,setBusy}=ov89Dialog('촬영·컨펌 진행 현황','<div class="ov89-detail"><strong>'+esc(record.name)+'</strong><small>'+esc([record.style_code,record.color_code,record.color].filter(Boolean).join(' · '))+' / '+esc(record.season)+' '+record.wave+'차 발매</small></div><div class="ov96-track-summary">'+ov96StatusTag(stage.key,OV96_STAGE[stage.key])+'<span>'+esc(stage.detail)+'</span></div><div class="ov89-form-grid"><label>스튜디오 촬영 진행 (수동)<select data-shoot '+(!canShoot?'disabled':'')+'>'+choices+'</select></label><label>촬영본 내부 보정<select data-internal-state '+(!canSave||linked?'disabled':'')+'>'+Object.entries(OV96_INTERNAL).filter(([v])=>['none','working','done'].includes(v)).map(([v,label])=>'<option value="'+v+'" '+(storedInternal===v?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label></div><section class="ov103-extra-panel"><label>추가 촬영 <select data-extra-status '+(!canExtra?'disabled':'')+'>'+extraChoices+'</select></label><small>'+(!extra.supported?'V103 SQL 적용 후 사용 가능합니다.':extra.active?esc(extra.label)+(extra.registered?' · 요청 이후 새 촬영본이 등록되었습니다.':' · 신규 촬영본 등록 전까지 이미지 준비 완료에서 제외됩니다.'):'기존 컨펌 이력을 유지하면서 추가 촬영을 별도 관리합니다.')+'</small></section>'+(linked?'<p class="ov98-callout">보정 작업 이력이 연결되어 있습니다. 내부 수정 상태는 검수 상세의 보정 작업 관리에서 변경해주세요. '+ov98Tag(work.current||work.previous)+'</p>':'')+'<p class="ov89-help">촬영본 등록 후 컨펌 상태는 실제 검수 기록에서 자동 반영됩니다. 기존 PPT·외부 컨펌 기록은 촬영본 등록 전 수동 체크로 분류할 수 있습니다. 수동 기록은 실제 검수 승인 이력을 생성하지 않습니다.</p>'+(internal==='check'?'<p class="ov89-error">촬영본이 변경되었거나 현황을 확인해야 합니다. 내부 수정 상태를 다시 확인하고 저장해주세요.</p>':'')+'<details class="ov105-memo" '+(record.ov96_work_note?'open':'')+'><summary>진행 메모 (선택)</summary><textarea data-work-note rows="3" maxlength="2000" placeholder="필요할 때만 입력하세요." '+(!canSave?'readonly':'')+'>'+esc(record.ov96_work_note||'')+'</textarea></details><p data-msg role="status">'+(!supported?'V96 SQL을 먼저 적용해주세요.':!progress||stage.key==='unknown'?'현황 조회 후 체크할 수 있습니다.':'')+'</p><div class="ov89-dialog-footer">'+(stage.route?'<button data-jump>관련 업무 열기</button>':'')+(extra.active?'<button data-extra-jump>'+esc(extraRoute)+'</button>':'')+(linked?'<button data-work-jump>보정 작업 이력 열기</button>':'')+(canSave?'<button class="primary" data-track-save>저장하기</button>':'')+'</div>');
   let working=false;const alive=()=>current()&&d.isConnected;
   if(el('[data-jump]'))el('[data-jump]').onclick=()=>{if(working)return;ov96WorkJump={page:stage.route,season:record.season,wave:record.wave,search:record.style_code};close();show(stage.route)};
   if(el('[data-extra-jump]'))el('[data-extra-jump]').onclick=()=>{if(working)return;if(extraRoute==='촬영 결과 관리')ov96WorkJump={page:extraRoute,season:record.season,wave:record.wave,search:record.style_code,releaseId:record.id};close();show(extraRoute)};
@@ -6098,7 +6098,7 @@ async function ov89Page(name,ticket){
  function openEdit(record){
   if(!current()||busy)return;
   const {d,q,close,setBusy}=ov89Dialog(guideMode?'촬영 가이드':'발매 일정', '<div class="ov89-detail"><strong>'+esc(record.name)+'</strong><small>'+esc([record.style_code,record.color_code,record.color].filter(Boolean).join(' · '))+'</small></div>'+
-   (guideMode?'<label class="ov89-field">촬영 요청 사항<textarea data-guide rows="8" maxlength="4000" placeholder="예: 정면·후면 / 로고 확대 / 컬러 및 원단 참고사항" '+(write?'':'readonly')+'>'+esc(record.guide)+'</textarea></label><div class="ov89-refs" data-refs></div>'+(write?'<label class="ov89-field">참고 이미지 첨부 (최대 3장, 장당 5MB)<input type="file" data-file accept="image/jpeg,image/png,image/webp" multiple></label>':''):'<div class="ov89-form-grid"><label>발매 차수<select data-wave '+(write?'':'disabled')+'>'+ov89Waves(record.wave)+'</select></label><label>발매 예정일<input type="date" data-date value="'+esc(record.release_date||'')+'" '+(write?'':'disabled')+'></label></div>'+(record.release_period?'<p class="ov89-help">스타일시트 예정: '+esc(record.release_period)+'</p>':''))+
+   (guideMode?'<label class="ov89-field">스튜디오 촬영 요청 사항<textarea data-guide rows="8" maxlength="4000" placeholder="예: 정면·후면 / 로고 확대 / 컬러 및 원단 참고사항" '+(write?'':'readonly')+'>'+esc(record.guide)+'</textarea></label><div class="ov89-refs" data-refs></div>'+(write?'<label class="ov89-field">참고 이미지 첨부 (최대 3장, 장당 5MB)<input type="file" data-file accept="image/jpeg,image/png,image/webp" multiple></label>':''):'<div class="ov89-form-grid"><label>발매 차수<select data-wave '+(write?'':'disabled')+'>'+ov89Waves(record.wave)+'</select></label><label>발매 예정일<input type="date" data-date value="'+esc(record.release_date||'')+'" '+(write?'':'disabled')+'></label></div>'+(record.release_period?'<p class="ov89-help">스타일시트 예정: '+esc(record.release_period)+'</p>':''))+
    '<p data-msg role="status"></p>'+(write?'<div class="ov89-dialog-footer"><button class="primary" data-save>저장하기</button></div>':''));
   let working=false,kept=[...(record.images||[])],files=[],objectURLs=[];
   const alive=()=>current()&&d.isConnected;
@@ -6157,7 +6157,7 @@ async function ov89Page(name,ticket){
    const rows=scope(),by=lookup();if(!rows.length)return;
    try{
     const reviewText=(r,team)=>{const m=progress?.[team]?.get(String(r.id));return !progress?'확인 필요':!m?'검수 기록 없음':({approved:'승인 완료',pending:'확인 대기',changes:'추가 수정 요청'}[m.state]||'확인 필요')};
-    const data=[['시즌','발매 차수','품번','상품명','색상코드','색상','발매 예정일','발매 예정 주차','보유 수량','촬영·컨펌 현황','추가 촬영 상태','촬영본 차수','마케팅 컨펌','디자인 컨펌','마케팅 최근 이전 요청 반영','디자인 최근 이전 요청 반영','내부 수정','보정 작업 상태','촬영 진행 상태','상세페이지 제작 상태','다음 업무','진행 메모'],...rows.map(r=>{
+    const data=[['시즌','발매 차수','품번','상품명','색상코드','색상','발매 예정일','발매 예정 주차','보유 수량','촬영·컨펌 현황','추가 촬영 상태','촬영본 차수','마케팅 컨펌','디자인 컨펌','마케팅 최근 이전 요청 반영','디자인 최근 이전 요청 반영','촬영본 내부 보정','스튜디오·내부 보정 상태','촬영 진행 상태','웹디 외주·상세페이지 제작 상태','다음 업무','진행 메모'],...rows.map(r=>{
      const st=currentStage(r),w=workFor(r),read=readinessFor(r),stock=by.get(ov89Key(r))?.total;
      return [r.season,Number(r.wave),r.style_code,r.name,r.color_code,r.color,r.release_date||'',r.release_period||'',stock??'확인 필요',OV96_STAGE[st.key]+(st.manualStatus?' (수동 기록)':''),ov103Extra(r,st).label,st.rev??'',reviewText(r,'marketing'),reviewText(r,'design'),st.rev?OV101_LABELS[ov102Verification(r,st,progress,verification,'marketing')]:st.key==='unknown'?'확인 필요':'촬영본 미등록',st.rev?OV101_LABELS[ov102Verification(r,st,progress,verification,'design')]:st.key==='unknown'?'확인 필요':'촬영본 미등록',OV96_INTERNAL[internalFor(r)],!correctionWork?'확인 필요':w.current?OV98_STATUS[w.current.status]:w.previous?'이전 이력 · '+OV98_STATUS[w.previous.status]:'미등록',OV105_STATUS[bucketFor(r)],ov115DetailLabel(r),bucketFor(r)==='ready'?'촬영 컨펌 완료':read.next,r.ov96_work_note||''];
     })];
@@ -7201,7 +7201,7 @@ function ov109ReviewGallery({rows,team,scopeLabel,full,current,openDetail,refres
 
 // V111 — batch coordination of existing current correction requests, independent of approval.
 const OV111_MAX=100;
-const OV111_STATUS={none:'작업 미등록',studio:'스튜디오 수정 중',received:'수정본 수령',internal:'내부 수정 진행 중',internal_done:'내부 수정 완료',unknown:'상태 확인 필요'};
+const OV111_STATUS={none:'작업 미등록',studio:'스튜디오 보정 중',received:'촬영 수정본 수령',internal:'촬영본 내부 보정 중',internal_done:'촬영본 내부 보정 완료',unknown:'상태 확인 필요'};
 const OV111_ACTIONS={
  send:{label:'스튜디오 전달',status:'studio',from:['none'],note:'스튜디오에 보정 요청 전달'},
  receive:{label:'수정본 수령',status:'received',from:['studio'],note:'스튜디오 수정본 수령'},
@@ -7886,7 +7886,7 @@ async function ov97BuildFeedbackPDF(product,event,items,alive){
 }
 
 // V98 — correction workflow is an append-only log keyed to the exact review event.
-const OV98_STATUS={studio:'스튜디오 수정 요청',received:'수정본 수령',internal:'내부 수정 진행 중',internal_done:'내부 수정 완료'};
+const OV98_STATUS={studio:'스튜디오 촬영본 보정 요청',received:'촬영 수정본 수령',internal:'촬영본 내부 보정 중',internal_done:'촬영본 내부 보정 완료'};
 const OV98_ACTIONS={
  none:[['studio','스튜디오 수정 요청 기록'],['internal','내부 수정으로 전환']],
  studio:[['received','수정본 수령 기록'],['studio','스튜디오 추가 요청 기록'],['internal','내부 수정으로 전환']],
@@ -7949,7 +7949,7 @@ function ov98WorkflowPanel(host,{product,currentReview,team,snapshot,rows,ready,
  const canAct=ready&&canManage&&!!currentId;
  const actions=OV98_ACTIONS[active?.status||'none']||[];
  const hasFeedback=team==='design'&&currentId&&feedback.get(String(currentId))?.length;
- host.innerHTML='<section class="ov98-panel"><div class="ov98-head"><div><h3>보정 작업 관리</h3><p>스튜디오와 내부 수정 진행을 기록합니다. 컨펌 판정과 별개입니다.</p></div>'+(active?ov98Tag(active):currentId?'<span class="ov98-tag ov98-unassigned">작업 미등록</span>':'')+'</div>'+
+ host.innerHTML='<section class="ov98-panel"><div class="ov98-head"><div><h3>보정 작업 관리</h3><p>스튜디오 촬영본 보정 요청과 마케팅 내부 보정 진행을 기록합니다. 웹디 외주 상세페이지 제작과는 별개입니다.</p></div>'+(active?ov98Tag(active):currentId?'<span class="ov98-tag ov98-unassigned">작업 미등록</span>':'')+'</div>'+
  (!ready?'<p class="ov89-error">보정 이력 조회 실패. V98 SQL 적용 및 새로고침을 확인해주세요.</p>':
   currentId?'<div class="ov98-request"><strong>현재 '+esc(ov98Team(team))+' 수정 요청 · '+esc(currentReview.latest.revision)+'차</strong><p>'+esc(team==='design'?ov97GeneralNote(currentEvent.notes,feedback.get(String(currentId))||[])||'이미지별 요청 확인':currentEvent.notes||'요청 메모 없음')+'</p>'+
     (hasFeedback?'<details><summary>이미지별 수정 요청 '+feedback.get(String(currentId)).length+'건 보기</summary>'+ov97HistoryHTML(feedback,currentId)+'</details>':'')+
