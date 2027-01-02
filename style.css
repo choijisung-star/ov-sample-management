@@ -2990,3 +2990,14 @@ button.ov126-thumb:hover:not(:disabled){border-color:#2455db}
 .ov126-result-tag.unknown{background:#fff1e7;color:#a34d13}
 button.ov126-quick{border-color:#c9d7f8;color:#2455db;background:#f2f6ff;font-weight:650}
 @media(max-width:680px){.ov126-result-tabs button{padding:10px 12px}.ov126-list-caption{flex-wrap:wrap}.ov126-table .ov126-product{min-width:205px}}
+
+/* V127 — scoped review correction filter and visual row identifier */
+.ov127-review-page [data-correction-tabs][hidden]{display:none!important}
+.ov127-correction-tabs{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:12px 0 8px}
+.ov127-correction-tabs button{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #e0e5ed;border-radius:5px;background:#fff;color:#526075;font-size:12px;white-space:nowrap;min-height:32px}
+.ov127-correction-tabs button strong{font-size:12px;font-variant-numeric:tabular-nums;color:#475569}
+.ov127-correction-tabs button[aria-pressed=true]{background:#edf3ff;border-color:#2455db;color:#2455db;font-weight:700}
+.ov127-correction-tabs button[aria-pressed=true] strong{color:#2455db}
+.ov127-review-page .ov126-product{min-width:225px;gap:10px}
+button.ov127-review-thumb{flex:0 0 58px;width:58px;height:66px}
+.ov127-review-page [data-pdf-select-all]{color:#2455db;border-color:#cbd8f8;background:#fff}
