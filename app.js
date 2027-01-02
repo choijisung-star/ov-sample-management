@@ -5393,6 +5393,18 @@ function ov89Catalog(rows){
  }
  return [...map.values()].sort((a,b)=>ov82Compare.compare(a.style_code,b.style_code)||ov82Compare.compare(a.color_key,b.color_key));
 }
+// V120: Guide identification uses the exact catalog season/style/color group, shared across sizes.
+// Prefer existing technical drawings, then the group's saved/official photo order. No cross-color fallback.
+function ov120GuideImages(group){
+ const rows=Array.isArray(group?.rows)?group.rows:[],seen=new Set(),out=[];
+ const add=e=>{if(!e?.src||seen.has(e.source+'\0'+e.src))return;seen.add(e.source+'\0'+e.src);out.push(e)};
+ for(const row of rows)if(typeof row.image_url==='string'&&row.image_url.trim())add({id:'drawing',kind:'drawing',source:'upload',src:row.image_url});
+ for(const row of rows)for(const entry of ov58Ordered(row))if(entry.kind!=='drawing')add(entry);
+ return out;
+}
+function ov120GuideThumbHTML(row,index,hasImage){
+ return '<button type="button" class="ov96-thumb ov120-guide-thumb" data-edit="'+esc(row.id)+'" '+(hasImage?'data-guide-thumb="'+index+'" ':'')+'aria-label="'+esc(row.style_code+' '+(row.color_code||row.color||'')+' 촬영 가이드 열기')+'" title="촬영 가이드 열기"><span>'+(hasImage?'이미지 로딩 중':'이미지 없음')+'</span></button>';
+}
 async function ov89Read(current){
  const out=[],seen=new Set();let expected=null;
  while(current()){
@@ -5927,10 +5939,22 @@ async function ov89Page(name,ticket){
   q('[data-wave]').innerHTML=(!guideMode?'<option value="0">전체 차수</option>':'')+ov89Waves(wave,historical);q('[data-wave]').value=String(wave);
   if(!guideMode){renderRelease();sync();return}
   const rows=scope(),by=lookup(),seasonCount=catalog.filter(g=>g.season===season).length;
+  if(thumbObserver){thumbObserver.disconnect();thumbObserver=null}
+  const imageEntries=rows.map(r=>ov120GuideImages(by.get(ov89Key(r))));
   const done=r=>!!(ov89Text(r.guide)||(r.images||[]).length);
-  q('[data-results]').innerHTML=rows.length?'<table class="ov89-table"><thead><tr>'+(guideMode?'<th><input type="checkbox" data-select-all aria-label="검색 결과 전체 선택"></th>':'')+'<th>상품명 / 품번</th><th>컬러</th><th>발매일</th><th>보유 수량</th><th>가이드</th><th>관리</th></tr></thead><tbody>'+rows.map(r=>{
-   const g=by.get(ov89Key(r));return '<tr'+(guideMode&&selected.has(r.id)?' class="ov113-selected"':'')+'>'+ (guideMode?'<td><input type="checkbox" aria-label="'+esc(r.name+' '+r.color_code)+' 선택" data-pick="'+esc(r.id)+'" '+(selected.has(r.id)?'checked':'')+'></td>':'')+'<td><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(ov95ReleaseLabel(r))+'</td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td><span class="ov89-tag '+(done(r)?'ready':'')+'">'+(ov89Text(r.guide)?'문구 작성 완료':done(r)?'참고 이미지만':'미작성')+'</span>'+(guideMode&&r.guide?'<small class="ov89-guide-preview">'+esc(r.guide)+'</small>':'')+'</td><td><button data-edit="'+esc(r.id)+'">'+(guideMode?(write?'가이드 수정':'가이드 보기'):(write?'일정 수정':'보기'))+'</button>'+(!guideMode&&write&&!done(r)?' <button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</td></tr>';
+  q('[data-results]').innerHTML=rows.length?'<table class="ov89-table ov120-guide-table"><thead><tr>'+(guideMode?'<th><input type="checkbox" data-select-all aria-label="검색 결과 전체 선택"></th>':'')+'<th>상품명 / 품번</th><th>컬러</th><th>발매일</th><th>보유 수량</th><th>가이드</th><th>관리</th></tr></thead><tbody>'+rows.map((r,i)=>{
+   const g=by.get(ov89Key(r));return '<tr'+(guideMode&&selected.has(r.id)?' class="ov113-selected"':'')+'>'+ (guideMode?'<td><input type="checkbox" aria-label="'+esc(r.name+' '+r.color_code)+' 선택" data-pick="'+esc(r.id)+'" '+(selected.has(r.id)?'checked':'')+'></td>':'')+'<td><div class="ov96-product">'+ov120GuideThumbHTML(r,i,imageEntries[i].length>0)+'<div><strong>'+esc(r.name)+'</strong><small>'+esc(r.style_code)+'</small></div></div></td><td>'+esc([r.color_code,r.color].filter(Boolean).join(' · '))+'</td><td>'+esc(ov95ReleaseLabel(r))+'</td><td>'+(!g||g.total===null?'확인 필요':g.total+'개')+'</td><td><span class="ov89-tag '+(done(r)?'ready':'')+'">'+(ov89Text(r.guide)?'문구 작성 완료':done(r)?'참고 이미지만':'미작성')+'</span>'+(guideMode&&r.guide?'<small class="ov89-guide-preview">'+esc(r.guide)+'</small>':'')+'</td><td><button data-edit="'+esc(r.id)+'">'+(guideMode?(write?'가이드 수정':'가이드 보기'):(write?'일정 수정':'보기'))+'</button>'+(!guideMode&&write&&!done(r)?' <button data-delete="'+esc(r.id)+'" class="ov89-delete">제외</button>':'')+'</td></tr>';
   }).join('')+'</tbody></table>':'<div class="ov89-empty">'+(!loaded?'발매 목록을 불러오지 못했습니다. 새로고침해주세요.':esc(season)+' '+wave+'차 발매에 등록된 상품이 없습니다.'+(!guideMode&&write?(seasonCount?' <br>ERP·샘플 목록에 '+seasonCount+'개 품번·컬러가 있습니다. 발매 상품 추가에서 선택해주세요.':' <br>이 시즌으로 등록된 상품이 없습니다. ERP 상품의 품번과 시즌을 확인해주세요.'):' <br>발매 일정 관리에서 해당 차수에 상품을 등록하면 표시됩니다.'))+'</div>';
+  const paintGuideThumb=node=>{
+   const i=Number(node.dataset.guideThumb),row=rows[i],entries=imageEntries[i];
+   if(!row||!entries?.length||!current()||!node.isConnected)return;
+   void ov58Paint(node,row,()=>current()&&node.isConnected,entries);
+  };
+  const thumbs=q('[data-results]').querySelectorAll('[data-guide-thumb]');
+  if(typeof IntersectionObserver==='function'){
+   const observer=new IntersectionObserver(items=>{for(const item of items)if(item.isIntersecting){observer.unobserve(item.target);paintGuideThumb(item.target)}},{rootMargin:'120px'});
+   thumbObserver=observer;thumbs.forEach(node=>observer.observe(node));
+  }else thumbs.forEach(paintGuideThumb);
   sync();
  }
  function renderRelease(){
@@ -6137,13 +6161,16 @@ async function ov89Page(name,ticket){
  }
  function openEdit(record){
   if(!current()||busy)return;
-  const {d,q,close,setBusy}=ov89Dialog(guideMode?'촬영 가이드':'발매 일정', '<div class="ov89-detail"><strong>'+esc(record.name)+'</strong><small>'+esc([record.style_code,record.color_code,record.color].filter(Boolean).join(' · '))+'</small></div>'+
+  const {d,q,close,setBusy}=ov89Dialog(guideMode?'촬영 가이드':'발매 일정', '<div class="ov89-detail'+(guideMode?' ov120-guide-detail':'')+'">'+(guideMode?'<div class="ov96-thumb ov120-guide-detail-image" data-guide-product-image><span>이미지 없음</span></div>':'')+'<div><strong>'+esc(record.name)+'</strong><small>'+esc([record.style_code,record.color_code,record.color].filter(Boolean).join(' · '))+'</small></div></div>'+
    (guideMode?'<label class="ov89-field">스튜디오 촬영 요청 사항<textarea data-guide rows="8" maxlength="4000" placeholder="예: 정면·후면 / 로고 확대 / 컬러 및 원단 참고사항" '+(write?'':'readonly')+'>'+esc(record.guide)+'</textarea></label><div class="ov89-refs" data-refs></div>'+(write?'<label class="ov89-field">참고 이미지 첨부 (최대 3장, 장당 5MB)<input type="file" data-file accept="image/jpeg,image/png,image/webp" multiple></label>':''):'<div class="ov89-form-grid"><label>발매 차수<select data-wave '+(write?'':'disabled')+'>'+ov89Waves(record.wave)+'</select></label><label>발매 예정일<input type="date" data-date value="'+esc(record.release_date||'')+'" '+(write?'':'disabled')+'></label></div>'+(record.release_period?'<p class="ov89-help">스타일시트 예정: '+esc(record.release_period)+'</p>':''))+
    '<p data-msg role="status"></p>'+(write?'<div class="ov89-dialog-footer"><button class="primary" data-save>저장하기</button></div>':''));
   let working=false,kept=[...(record.images||[])],files=[],objectURLs=[];
   const alive=()=>current()&&d.isConnected;
   d.addEventListener('close',()=>{for(const url of objectURLs)URL.revokeObjectURL(url)});
   if(guideMode){
+   const entries=ov120GuideImages(lookup().get(ov89Key(record)));
+   const thumb=q('[data-guide-product-image]');
+   if(thumb&&entries.length)void ov58Paint(thumb,record,()=>alive()&&thumb.isConnected,entries);
    const renderRefs=()=>{
     q('[data-refs]').innerHTML=kept.map((path,i)=>'<div><img data-existing="'+i+'" alt="참고 이미지 '+(i+1)+'"><small>참고 '+(i+1)+'</small>'+(write?'<button data-remove-existing="'+i+'">삭제</button>':'')+'</div>').join('')+files.map((file,i)=>'<div><img src="'+esc(file.url)+'" alt="추가 이미지"><small>추가 예정</small><button data-remove-file="'+i+'">삭제</button></div>').join('');
     [...q('[data-refs]').querySelectorAll('[data-existing]')].forEach(async img=>{const path=kept[Number(img.dataset.existing)];try{const {data,error}=await db.storage.from(OV89_BUCKET).createSignedUrl(path,300);if(!error&&data?.signedUrl&&alive()&&img.isConnected)img.src=data.signedUrl}catch{}});

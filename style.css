@@ -2899,3 +2899,12 @@ button.ov115-tag:hover{border-color:#2455d8}
 .ov104-buttons .ov119-web-action:not(:disabled):hover{border-color:#2455d8;background:#e8efff}
 .ov104-buttons .ov119-web-action[data-web-alternate]{background:#fff}
 .ov104-buttons .ov119-web-action:disabled{opacity:.55}
+
+/* V120 — guide item identification, no extra data column. */
+.ov120-guide-table .ov96-product{min-width:235px;gap:12px}
+.ov120-guide-table .ov120-guide-thumb{width:72px;height:72px;flex:0 0 72px;padding:0;cursor:pointer}
+.ov120-guide-thumb:hover,.ov120-guide-thumb:focus-visible{border-color:#2455d8;outline:1px solid #2455d8}
+.ov120-guide-thumb span,.ov120-guide-detail-image span{font-size:10px;line-height:1.3;white-space:normal;padding:4px;color:#667085}
+.ov120-guide-detail{display:flex;align-items:center;gap:14px}
+.ov120-guide-detail-image{width:100px;height:100px;flex:0 0 100px;background:#fff}
+@media(max-width:600px){.ov120-guide-detail-image{width:82px;height:82px;flex-basis:82px}}
