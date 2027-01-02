@@ -1,5 +1,5 @@
-const $=s=>document.querySelector(s);const db=window.supabase?.createClient('https://ejbrxundklybizjsfxrt.supabase.co','sb_publishable_NCZaTtnAWwmZOXOnc27CBw_kThctk7g');let autoRefresh=null,inventoryLayoutObserver=null,inventoryPhotoObserver=null,inventoryPageCartSync=null;let profile=null,session=null,epoch=0,authGeneration=0,loadingUser=null;const pageMemory=new Map();function readPage(id){try{return sessionStorage.getItem("ov-page:"+id)||localStorage.getItem("ov-page:"+id)||pageMemory.get(id)}catch{return pageMemory.get(id)}}function savePage(id,name){pageMemory.set(id,name);try{sessionStorage.setItem("ov-page:"+id,name)}catch{}try{localStorage.setItem("ov-page:"+id,name)}catch{}}const groups={'현황':['대시보드'],'재고 관리':['샘플 관리','소품 관리'],'비주얼 관리':['발매 일정 관리','촬영 가이드 관리','스튜디오 발송·회수','촬영 결과 관리','마케팅 1차 컨펌','디자인 2차 컨펌'],'대여 관리':['일정 관리','내 대여 내역','알림'],'시스템 관리':['팀원 관리','휴지통','백업','설정']};const roles={owner:'최고 관리자',deputy_admin:'부관리자',senior_admin:'재고 관리자',admin:'관리자',member:'일반 팀원'};const roleKey=p=>p?.role==='senior_admin'&&p?.ov_deputy_admin===true?'deputy_admin':p?.role;const canDirectQuantity=()=>profile?.is_active===true&&['owner','deputy_admin'].includes(roleKey(profile));const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const msg=x=>$('#message').textContent=x;function lock(){ov79Reset();autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;inventoryPageCartSync=null;document.querySelector('#editor')?.remove();profile=null;cart.clear();document.querySelectorAll("dialog").forEach(d=>d.remove());epoch++;$('aside').hidden=true;$('main').hidden=true;$('#login').hidden=false;$('#content').replaceChildren();$('#identity').textContent='';$('#exit').hidden=!session;$('#loginform').hidden=!!session}async function load(s){session=s;lock();const ticket=epoch;if(!s){msg('');return}msg('계정 권한 확인 중…');const {data,error}=await db.from('profiles').select('id,name,role,is_active,ov_deputy_admin').eq('id',s.user.id).single();if(ticket!==epoch)return;if(error||!data?.is_active||!roles[data.role]){msg(error?'계정 정보를 조회하지 못했습니다: '+error.message:'관리자 승인 대기 중입니다.');return}profile=data;$('#login').hidden=true;$('aside').hidden=false;$('main').hidden=false;$('#identity').textContent=data.name+' · '+roles[roleKey(data)];$('#nav').replaceChildren();for(const [g,items] of Object.entries(groups)){if(g==='시스템 관리'&&data.role==='member')continue;const l=document.createElement('label');l.textContent=g;$('#nav').append(l);for(const item of items){if(['팀원 관리','휴지통','백업'].includes(item)&&data.role!=='owner')continue;const b=document.createElement('button');b.textContent=item;if(item==='알림')b.dataset.notificationNav='true';b.onclick=()=>{window.scrollTo(0,0);show(item)};$('#nav').append(b)}}updateNotificationBadge();void ov79Sync();const saved=readPage(data.id);show([...$('#nav').querySelectorAll('button')].some(b=>(b.dataset.notificationNav?'알림':b.textContent)===saved)?saved:'대시보드')}
-function table(rows,cols){return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}async function show(name){if(!profile)return;if(ov96WorkJump&&ov96WorkJump.page!==name)ov96WorkJump=null;ov79RefreshInventory=null;autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;inventoryPageCartSync=null;savePage(profile.id,name);const ticket=++epoch;$('main').dataset.ov79Page=name==='대시보드'?'dashboard':'other';$('#title').textContent=name;$('#subtitle').textContent=name==='대시보드'?'샘플·소품 재고 및 대여 현황':name==='일정 관리'?'월별 대여 및 반납 기록':'';$('#subtitle').hidden=!$('#subtitle').textContent;$('#nav').querySelectorAll('button').forEach(b=>{const isCurrent=(b.dataset.notificationNav?'알림':b.textContent)===name;b.classList.toggle('active',isCurrent);if(isCurrent)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const c=$('#content');c.innerHTML='<div class="panel">조회 중…</div>';try{if(name==='대시보드'){const results=await Promise.all(['sample','prop'].map(t=>db.from('inventory').select('id',{count:'exact',head:true}).eq('item_type',t).is('deleted_at',null)));if(ticket!==epoch)return;if(results.some(r=>r.error))throw Error(results.find(r=>r.error).error.message);c.innerHTML='<div class="cards ov57-dashboard-cards">'+['샘플 등록 항목','소품 등록 항목'].map((v,i)=>`<button type="button" class="card ov57-stat-link" data-dashboard-inventory="${i}"><span>${v}</span><strong>${results[i].count}</strong><small>목록 보기 →</small></button>`).join('')+'<div class="card ov57-open-card"><span>반납 기한 미정</span><div id="open34"></div></div></div><div id="ov43Due" class="panel ov-due-panel"></div><div id="teamCalendar" class="panel"></div>';c.querySelectorAll('[data-dashboard-inventory]').forEach(b=>b.onclick=()=>{window.scrollTo(0,0);show(Number(b.dataset.dashboardInventory)===0?'샘플 관리':'소품 관리')});const dueRefresh=ov56DuePanel(ticket);await Promise.all([open34(ticket),dueRefresh()]);await teamCalendar(ticket,dueRefresh);return}if(['발매 일정 관리','촬영 가이드 관리'].includes(name)){await ov89Page(name,ticket);return}if(name==='스튜디오 발송·회수'){await ov90Page(ticket);return}if(name==='촬영 결과 관리'){await ov91Page(ticket);return}if(name==='마케팅 1차 컨펌'){await ov92Page(ticket);return}if(name==='디자인 2차 컨펌'){await ov92Page(ticket,true);return}if(['샘플 관리','소품 관리'].includes(name)){await inventoryPage(name,ticket);return}if(name==='내 대여 내역'){await rentalPage(ticket);return}if(name==='일정 관리'){await calendarPage(ticket);return}if(name==='알림'){await notificationPage(ticket);return}if(name==='휴지통'&&profile.role==='owner'){await rentalTrashPage(ticket);return}if(name==='팀원 관리'){await memberPage(ticket);return}if(name==='백업'){await backupPage(ticket);return}c.innerHTML='<div class="panel">이 기능은 아직 연결되지 않았습니다.</div>'}catch(e){if(ticket===epoch)c.innerHTML='<div class="panel">조회 오류: '+esc(e.message)+'</div>'}}
+const $=s=>document.querySelector(s);const db=window.supabase?.createClient('https://ejbrxundklybizjsfxrt.supabase.co','sb_publishable_NCZaTtnAWwmZOXOnc27CBw_kThctk7g');let autoRefresh=null,inventoryLayoutObserver=null,inventoryPhotoObserver=null,inventoryPageCartSync=null;let profile=null,session=null,epoch=0,authGeneration=0,loadingUser=null;const pageMemory=new Map();function readPage(id){try{return sessionStorage.getItem("ov-page:"+id)||localStorage.getItem("ov-page:"+id)||pageMemory.get(id)}catch{return pageMemory.get(id)}}function savePage(id,name){pageMemory.set(id,name);try{sessionStorage.setItem("ov-page:"+id,name)}catch{}try{localStorage.setItem("ov-page:"+id,name)}catch{}}const groups={'현황':['대시보드'],'재고 관리':['샘플 관리','소품 관리'],'비주얼 관리':['발매 일정 관리','촬영 가이드 관리','스튜디오 발송·회수','촬영 결과 관리','마케팅 1차 컨펌','디자인 2차 컨펌','수정 요청 관리'],'대여 관리':['일정 관리','내 대여 내역','알림'],'시스템 관리':['팀원 관리','휴지통','백업','설정']};const roles={owner:'최고 관리자',deputy_admin:'부관리자',senior_admin:'재고 관리자',admin:'관리자',member:'일반 팀원'};const roleKey=p=>p?.role==='senior_admin'&&p?.ov_deputy_admin===true?'deputy_admin':p?.role;const canDirectQuantity=()=>profile?.is_active===true&&['owner','deputy_admin'].includes(roleKey(profile));const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const msg=x=>$('#message').textContent=x;function lock(){ov79Reset();autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;inventoryPageCartSync=null;document.querySelector('#editor')?.remove();profile=null;cart.clear();document.querySelectorAll("dialog").forEach(d=>d.remove());epoch++;$('aside').hidden=true;$('main').hidden=true;$('#login').hidden=false;$('#content').replaceChildren();$('#identity').textContent='';$('#exit').hidden=!session;$('#loginform').hidden=!!session}async function load(s){session=s;lock();const ticket=epoch;if(!s){msg('');return}msg('계정 권한 확인 중…');const {data,error}=await db.from('profiles').select('id,name,role,is_active,ov_deputy_admin').eq('id',s.user.id).single();if(ticket!==epoch)return;if(error||!data?.is_active||!roles[data.role]){msg(error?'계정 정보를 조회하지 못했습니다: '+error.message:'관리자 승인 대기 중입니다.');return}profile=data;$('#login').hidden=true;$('aside').hidden=false;$('main').hidden=false;$('#identity').textContent=data.name+' · '+roles[roleKey(data)];$('#nav').replaceChildren();for(const [g,items] of Object.entries(groups)){if(g==='시스템 관리'&&data.role==='member')continue;const l=document.createElement('label');l.textContent=g;$('#nav').append(l);for(const item of items){if(['팀원 관리','휴지통','백업'].includes(item)&&data.role!=='owner')continue;const b=document.createElement('button');b.textContent=item;if(item==='알림')b.dataset.notificationNav='true';b.onclick=()=>{window.scrollTo(0,0);show(item)};$('#nav').append(b)}}updateNotificationBadge();void ov79Sync();const saved=readPage(data.id);show([...$('#nav').querySelectorAll('button')].some(b=>(b.dataset.notificationNav?'알림':b.textContent)===saved)?saved:'대시보드')}
+function table(rows,cols){return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}async function show(name){if(!profile)return;if(ov96WorkJump&&ov96WorkJump.page!==name)ov96WorkJump=null;ov79RefreshInventory=null;autoRefresh=null;inventoryLayoutObserver?.disconnect();inventoryLayoutObserver=null;inventoryPhotoObserver?.disconnect();inventoryPhotoObserver=null;inventoryPageCartSync=null;savePage(profile.id,name);const ticket=++epoch;$('main').dataset.ov79Page=name==='대시보드'?'dashboard':'other';$('#title').textContent=name;$('#subtitle').textContent=name==='대시보드'?'샘플·소품 재고 및 대여 현황':name==='일정 관리'?'월별 대여 및 반납 기록':'';$('#subtitle').hidden=!$('#subtitle').textContent;$('#nav').querySelectorAll('button').forEach(b=>{const isCurrent=(b.dataset.notificationNav?'알림':b.textContent)===name;b.classList.toggle('active',isCurrent);if(isCurrent)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const c=$('#content');c.innerHTML='<div class="panel">조회 중…</div>';try{if(name==='대시보드'){const results=await Promise.all(['sample','prop'].map(t=>db.from('inventory').select('id',{count:'exact',head:true}).eq('item_type',t).is('deleted_at',null)));if(ticket!==epoch)return;if(results.some(r=>r.error))throw Error(results.find(r=>r.error).error.message);c.innerHTML='<div class="cards ov57-dashboard-cards">'+['샘플 등록 항목','소품 등록 항목'].map((v,i)=>`<button type="button" class="card ov57-stat-link" data-dashboard-inventory="${i}"><span>${v}</span><strong>${results[i].count}</strong><small>목록 보기 →</small></button>`).join('')+'<div class="card ov57-open-card"><span>반납 기한 미정</span><div id="open34"></div></div></div><div id="ov43Due" class="panel ov-due-panel"></div><div id="teamCalendar" class="panel"></div>';c.querySelectorAll('[data-dashboard-inventory]').forEach(b=>b.onclick=()=>{window.scrollTo(0,0);show(Number(b.dataset.dashboardInventory)===0?'샘플 관리':'소품 관리')});const dueRefresh=ov56DuePanel(ticket);await Promise.all([open34(ticket),dueRefresh()]);await teamCalendar(ticket,dueRefresh);return}if(['발매 일정 관리','촬영 가이드 관리'].includes(name)){await ov89Page(name,ticket);return}if(name==='스튜디오 발송·회수'){await ov90Page(ticket);return}if(name==='촬영 결과 관리'){await ov91Page(ticket);return}if(name==='마케팅 1차 컨펌'){await ov92Page(ticket);return}if(name==='디자인 2차 컨펌'){await ov92Page(ticket,true);return}if(name==='수정 요청 관리'){await ov130Page(ticket);return}if(['샘플 관리','소품 관리'].includes(name)){await inventoryPage(name,ticket);return}if(name==='내 대여 내역'){await rentalPage(ticket);return}if(name==='일정 관리'){await calendarPage(ticket);return}if(name==='알림'){await notificationPage(ticket);return}if(name==='휴지통'&&profile.role==='owner'){await rentalTrashPage(ticket);return}if(name==='팀원 관리'){await memberPage(ticket);return}if(name==='백업'){await backupPage(ticket);return}c.innerHTML='<div class="panel">이 기능은 아직 연결되지 않았습니다.</div>'}catch(e){if(ticket===epoch)c.innerHTML='<div class="panel">조회 오류: '+esc(e.message)+'</div>'}}
 $('#brandHome').onclick=()=>{if(!profile)return;window.scrollTo(0,0);show('대시보드')};
 async function logout(){if(!db)return;const {error}=await db.auth.signOut();if(error){alert(error.message);return}session=null;authGeneration++;loadingUser=null;lock();msg('로그아웃되었습니다.')}$('#logout').onclick=logout;$('#exit').onclick=logout;async function signIn(e){e?.preventDefault();if(!db)return;const f=$('#loginform'),b=$('#login-button');if(b.disabled||!f.reportValidity())return;b.disabled=true;msg('로그인 중…');try{const {error}=await db.auth.signInWithPassword({email:$('#login-email').value.trim(),password:$('#login-password').value});if(error)msg('로그인 실패: '+error.message);else f.reset()}catch(e){msg(e.message)}finally{b.disabled=false}};$('#loginform').onsubmit=signIn;$('#login-button').onclick=signIn;if(db)$('#login-button').disabled=false;// V79 — public shop image feed; private inventory never leaves Supabase.
 // Feed data is display-only. Existing image columns, drawing and manual order remain authoritative.
@@ -8695,19 +8695,21 @@ async function ov99CurrentRequest(row,team,work,alive){
  const now=team==='design'?ov93CurrentReview(info.results,info.reviews,info.marketing_current):ov92CurrentReview(info.results,info.marketing_reviews);
  const event=now.event,latest=now.latest;
  const label=row.style_code+' '+row.color_code;
- if(now.state!=='changes'||!event||!latest||Number(latest.revision)!==Number(row.revision)||event.created_at!==row.reviewed_at)throw Error(label+' · 요청이 변경되었습니다. 목록을 새로고침해주세요.');
+ if(now.state!=='changes'||!event||!latest||Number(latest.revision)!==Number(row.revision)||event.created_at!==row.reviewed_at||(row.review_id&&String(event.id)!==String(row.review_id))||(row.result_id&&String(latest.id)!==String(row.result_id)))throw Error(label+' · 요청이 변경되었습니다. 목록을 새로고침해주세요.');
  const job=work.get(String(row.release_id))?.[team];
  // The current review ID is authoritative; do not export received/internal work.
  const active=job&&String(job.review_id)===String(event.id)?job:null;
  if(active&&active.status!=='studio')throw Error(label+' · 현재 스튜디오 전달 대상이 아닙니다. 목록을 새로고침해주세요.');
  return {event,latest,job:active};
 }
-async function ov99BuildBatch(selection,team,alive,progress){
+async function ov99BuildBatch(selection,defaultTeam,alive,progress){
+ const teamOf=row=>defaultTeam||row.ov130Team;
+ if(selection.some(row=>!['marketing','design'].includes(teamOf(row)))||new Set(selection.map(row=>teamOf(row)+':'+String(row.release_id))).size!==selection.length)throw Error('요청 팀 또는 중복 선택을 확인해주세요.');
  if(!selection.length||selection.length>OV99_MAX)throw Error('선택 개수를 확인해주세요.');
  const season=selection[0].season,wave=Number(selection[0].wave);
  if(!season||!Number.isInteger(wave)||wave<1||wave>4||selection.some(r=>r.season!==season||Number(r.wave)!==wave))throw Error('동일 시즌, 동일 발매 차수만 출력할 수 있습니다.');
  const checkAlive=()=>{if(!alive())throw Error('작업이 취소되었습니다.')};
- const ids=selection.map(r=>r.release_id),initial=await ov98ReadLatest(ids,alive);
+ const ids=[...new Set(selection.map(r=>r.release_id))],initial=await ov98ReadLatest(ids,alive);
  checkAlive();if(!initial)throw Error('작업 상태를 조회할 수 없습니다.');
  const pages=[],snapshots=[];let bytes=0;
  await document.fonts?.ready;
@@ -8718,6 +8720,7 @@ async function ov99BuildBatch(selection,team,alive,progress){
   pages.push({width:1600,height:1131,bytes:data});
  };
  for(const [i,row] of selection.entries()){
+  const team=teamOf(row);
   checkAlive();progress('수정 요청서 생성 중… '+(i+1)+' / '+selection.length);
   const cur=await ov99CurrentRequest(row,team,initial,alive);
   snapshots.push({id:String(cur.event.id),job:String(cur.job?.id||'')});
@@ -8775,14 +8778,14 @@ async function ov99BuildBatch(selection,team,alive,progress){
  const finalWork=await ov98ReadLatest(ids,alive);checkAlive();
  if(!finalWork)throw Error('작업 상태를 확인할 수 없습니다.');
  for(const [i,row] of selection.entries()){
-  const final=await ov99CurrentRequest(row,team,finalWork,alive);
+  const final=await ov99CurrentRequest(row,teamOf(row),finalWork,alive);
   if(String(final.event.id)!==snapshots[i].id||String(final.job?.id||'')!==snapshots[i].job)throw Error(row.style_code+' '+row.color_code+' · 생성 중 요청이 변경되었습니다. 새로고침 후 다시 시도해주세요.');
  }
  // Check route once more after the final detail reads; a later internal handoff must not slip through.
  const lastWork=await ov98ReadLatest(ids,alive);checkAlive();
  if(!lastWork)throw Error('작업 상태를 확인할 수 없습니다.');
  for(const [i,row] of selection.entries()){
-  const event=lastWork.get(String(row.release_id))?.[team];
+  const event=lastWork.get(String(row.release_id))?.[teamOf(row)];
   const active=event&&String(event.review_id)===snapshots[i].id?event:null;
   if(String(active?.id||'')!==snapshots[i].job||(active&&active.status!=='studio'))throw Error(row.style_code+' '+row.color_code+' · 보정 작업 상태가 변경되었습니다. 새로고침 후 다시 시도해주세요.');
  }
@@ -8971,4 +8974,195 @@ function ov101Cell(v,i){
  if(v?.kind!=='request'||key==='unknown')return tag;
  const info='반영 '+v.applied+'/'+v.total+' · 부분 '+v.partial+' · 미반영 '+v.not_applied+' · 대기 '+v.pending;
  return '<button type="button" class="ov101-cell-btn" data-verify-open="'+i+'" title="수정 요청과 현재 촬영본 비교">'+tag+'<small>'+esc(v.source_revision+'차 요청 → '+v.revision+'차 촬영본')+'</small><small>'+esc(info)+'</small></button>';
+}
+
+// V130 — unified current correction inbox. Reuse existing team worklists, review events,
+// signed storage URLs and export invariants. No changes to review or inventory records.
+const OV130_TEAMS={marketing:'마케팅팀',design:'디자인팀'};
+const OV130_STATES={all:'전체 요청',none:'작업 미등록',studio:'스튜디오 보정 중',received:'수정본 수령',internal:'내부 수정 중',internal_done:'내부 수정 완료',unknown:'확인 필요'};
+const OV130_PAGE=12;
+const ov130Key=row=>row.ov130Team+':'+String(row.release_id);
+function ov130Kind(row,work){
+ if(!work)return 'unknown';
+ const key=ov127CorrectionKind(row,work,row.ov130Team);
+ return Object.hasOwn(OV130_STATES,key)&&key!=='all'?key:'unknown';
+}
+function ov130Eligible(row,work,permissions){
+ return permissions[row.ov130Team]===true&&ov127CanPDF(row,work,row.ov130Team);
+}
+function ov130Rows(entries,team,status,search,work){
+ const term=String(search||'').trim().toLowerCase();
+ return entries.filter(r=>(team==='all'||r.ov130Team===team)&&(status==='all'||ov130Kind(r,work)===status)&&(!term||[r.name,r.style_code,r.color,r.color_code].join(' ').toLowerCase().includes(term)));
+}
+async function ov130ReadPreview(row,alive,call=rpc){
+ const info=await call('ov93_detail',{p_release:row.release_id});
+ if(!alive())throw Error('조회 중단');
+ if(!info||!Array.isArray(info.results)||!Array.isArray(info.reviews)||!Array.isArray(info.marketing_reviews))throw Error('검수 정보 조회 실패');
+ const design=row.ov130Team==='design',now=design?ov93CurrentReview(info.results,info.reviews,info.marketing_current):ov92CurrentReview(info.results,info.marketing_reviews);
+ if(now.state!=='changes'||!now.event||!now.latest||Number(now.latest.revision)!==Number(row.revision)||Date.parse(now.event.created_at)!==Date.parse(row.reviewed_at)||(row.review_id&&String(now.event.id)!==String(row.review_id))||(row.result_id&&String(now.latest.id)!==String(row.result_id)))throw Error('요청 내용이 변경되었습니다. 새로고침해주세요.');
+ let items=[],feedbackError='';
+ if(design){
+  try{
+   const records=await call('ov97_feedback_list',{p_release:row.release_id});
+   if(!alive())throw Error('조회 중단');
+   if(!Array.isArray(records))throw Error('이미지 요청 응답 오류');
+   const record=records.find(x=>String(x.review_id)===String(now.event.id));
+   if(record&&!Array.isArray(record.items))throw Error('이미지 요청 응답 오류');
+   items=record?.items||[];
+  }catch(e){feedbackError='캡처 조회 실패: '+e.message}
+ }
+ const assets=items.length?items.map(a=>({bucket:ov97Bucket(a),path:a.path,label:a.label,note:a.note,rect:a.rect})):ov91OrderImages(now.latest.images).slice(0,2).map(a=>({bucket:OV91_BUCKET,path:a.path,label:'참고 촬영본 · '+(OV91_VIEWS[a.view]||'기타'),note:'',rect:null}));
+ return {event:now.event,general:design?ov97GeneralNote(now.event.notes,items):String(now.event.notes||''),assets,annotated:items.length,feedbackError};
+}
+function ov130PreviewMarkup(asset){
+ if(!asset?.path)return '<div class="ov130-no-photo">이미지 없음</div>';
+ return '<div class="ov130-photo-frame"><small>이미지 불러오는 중…</small><div class="ov130-photo-inner" hidden><img alt="'+esc(asset.label||'수정 요청 이미지')+'" decoding="async"><span class="ov97-mark" '+(!asset.rect?'hidden':'')+' style="'+ov97RectStyle(asset.rect)+'"></span></div></div>';
+}
+async function ov130PaintPhoto(target,asset,alive){
+ if(!asset?.path||!target)return;
+ const frame=target.querySelector('.ov130-photo-frame');
+ if(!frame)return;
+ const inner=frame.querySelector('.ov130-photo-inner'),img=frame.querySelector('img'),msg=frame.querySelector('small');
+ const valid=()=>alive()&&target.isConnected;
+ try{
+  const {data,error}=await db.storage.from(asset.bucket).createSignedUrl(asset.path,600);
+  if(error||!data?.signedUrl)throw Error('이미지 조회 실패');
+  if(!valid())return;
+  img.referrerPolicy='no-referrer';
+  img.onload=()=>{if(valid()){inner.hidden=false;msg.hidden=true}};
+  img.onerror=()=>{if(valid()){inner.hidden=true;msg.hidden=false;msg.textContent='이미지 조회 실패'}};
+  img.src=data.signedUrl;
+ }catch{if(valid())msg.textContent='이미지 조회 실패'}
+}
+async function ov130Page(ticket){
+ const c=$('#content'),user=profile.id,alive=()=>ticket===epoch&&profile?.id===user&&profile?.is_active===true;
+ const seasons=ov94ReleaseSeasons(Array.from({length:12},(_,i)=>{const y=Number(today().slice(2,4))+2-Math.floor(i/2);return String(y).padStart(2,'0')+(i%2?'SS':'FW')}));
+ let season=ov94UpcomingSeason(),wave=1,team='all',status='all',term='',offset=0,entries=[],permissions={},work=null,busy=false,seq=0,loadSeq=0,errors=[];
+ const selected=new Map(),previews=new Map();
+ try{const own=JSON.parse(sessionStorage.getItem('ov130-filter:'+user)||'null'),shared=JSON.parse(sessionStorage.getItem('ov89-release-filter:'+user)||'null'),value=own||shared;
+ if(seasons.includes(value?.season))season=value.season;if([1,2,3,4].includes(Number(value?.wave)))wave=Number(value.wave)}catch{}
+ c.innerHTML='<section class="panel ov130-page"><div class="ov130-top"><div><h2>수정 요청 관리</h2><p>마케팅·디자인팀의 현재 촬영본 보정 요청을 한곳에서 확인합니다.</p></div><button type="button" data-refresh>새로고침</button></div>'+
+ '<div class="ov130-scope"><label>시즌<select data-season>'+seasons.map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><div class="ov130-waves" role="group" aria-label="발매 차수">'+[1,2,3,4].map(n=>'<button type="button" data-wave="'+n+'">'+n+'차 발매</button>').join('')+'</div></div>'+
+ '<div class="ov130-team" role="group" aria-label="요청 팀"><button type="button" data-team="all">전체 팀</button><button type="button" data-team="marketing">마케팅팀</button><button type="button" data-team="design">디자인팀</button></div>'+
+ '<div class="ov130-states" data-states role="group" aria-label="보정 상태"></div>'+
+ '<div class="ov130-toolbar"><label class="ov130-search"><span class="ov130-sr">상품 검색</span><input type="search" data-search placeholder="상품명 / 품번 / 색상 검색" maxlength="200"></label><span data-count></span><div class="ov130-actions"><button type="button" data-select-all>스튜디오 대상 전체 선택</button><button type="button" data-clear>선택 해제</button><button type="button" class="primary" data-pdf>선택 요청 PDF 다운로드</button></div></div>'+
+ '<p class="ov130-hint">PDF는 스튜디오 전달 대상(작업 미등록·스튜디오 보정 중)만 선택할 수 있습니다. 팀·상태 필터를 변경해도 선택은 유지됩니다.</p><p data-status role="status" aria-live="polite"></p>'+
+ '<div data-list class="ov130-list"></div><div class="ov90-pager"><button data-prev>이전</button><span data-page></span><button data-next>다음</button></div></section>';
+ const q=s=>c.querySelector(s),say=(message,error=false)=>{if(alive()){q('[data-status]').textContent=message;q('[data-status]').classList.toggle('ov89-error',error)}};
+ const list=()=>ov130Rows(entries,team,status,term,work);
+ const allowed=r=>ov130Eligible(r,work,permissions);
+ const eligible=()=>list().filter(allowed);
+ const pickLimit=()=>OV99_MAX;
+ function sync(){
+  if(!alive())return;
+  const matched=list(),visible=matched.slice(offset,offset+OV130_PAGE),all=eligible();
+  const hiddenSelected=selected.size-matched.filter(r=>selected.has(ov130Key(r))).length;
+  q('[data-count]').textContent=matched.length+'건 · '+selected.size+'건 선택'+(hiddenSelected?' (다른 필터 '+hiddenSelected+'건 포함)':'');
+  q('[data-page]').textContent=(Math.floor(offset/OV130_PAGE)+1)+' / '+Math.max(1,Math.ceil(matched.length/OV130_PAGE))+' 페이지';
+  q('[data-prev]').disabled=busy||offset===0;q('[data-next]').disabled=busy||offset+OV130_PAGE>=matched.length;
+  q('[data-select-all]').disabled=busy||!all.length;q('[data-select-all]').textContent=all.length&&all.every(r=>selected.has(ov130Key(r)))?'스튜디오 대상 선택 해제':'스튜디오 대상 전체 선택 ('+all.length+')';
+  q('[data-clear]').disabled=busy||!selected.size;q('[data-pdf]').disabled=busy||!selected.size;
+  q('[data-pdf]').textContent=selected.size?selected.size+'건 PDF 다운로드':'선택 요청 PDF 다운로드';
+  q('[data-season]').disabled=busy;q('[data-search]').disabled=busy;q('[data-refresh]').disabled=busy;
+  for(const b of c.querySelectorAll('[data-wave]')){b.disabled=busy;b.setAttribute('aria-pressed',String(Number(b.dataset.wave)===wave))}
+  for(const b of c.querySelectorAll('[data-team]')){b.disabled=busy;b.setAttribute('aria-pressed',String(b.dataset.team===team))}
+  for(const b of c.querySelectorAll('[data-filter]')){b.disabled=busy;b.setAttribute('aria-pressed',String(b.dataset.filter===status))}
+  for(const cb of c.querySelectorAll('[data-pick]')){const r=visible[Number(cb.dataset.pick)];cb.checked=!!r&&selected.has(ov130Key(r));cb.disabled=busy||!r||!allowed(r);}
+  for(const b of c.querySelectorAll('[data-detail],[data-jump]'))b.disabled=busy;
+ }
+ function paint(){
+  if(!alive())return;
+  const token=++seq,matched=list(),narrowed=ov130Rows(entries,team,'all',term,work);
+  offset=Math.max(0,Math.min(offset,Math.max(0,Math.floor((matched.length-1)/OV130_PAGE)*OV130_PAGE)));
+  q('[data-states]').innerHTML=Object.entries(OV130_STATES).map(([key,label])=>'<button type="button" data-filter="'+key+'"><span>'+esc(label)+'</span><strong>'+ (key==='all'?narrowed.length:narrowed.filter(r=>ov130Kind(r,work)===key).length)+'</strong></button>').join('');
+  const visible=matched.slice(offset,offset+OV130_PAGE);
+  q('[data-list]').innerHTML=visible.length?visible.map((r,i)=>{
+   const kind=ov130Kind(r,work),job=work?.get(String(r.release_id))?.[r.ov130Team],active=ov98MatchesRow(job,r)?job:null;
+   return '<article class="ov130-item"><div class="ov130-select"><input type="checkbox" data-pick="'+i+'" aria-label="'+esc(r.style_code+' '+r.color_code+' '+OV130_TEAMS[r.ov130Team]+' 선택')+'"></div><div class="ov130-thumb" data-thumb="'+i+'"><div class="ov130-no-photo">조회 중…</div></div><div class="ov130-product"><strong>'+esc(r.name||r.style_code)+'</strong><small>'+esc([r.style_code,r.color_code,r.color].filter(Boolean).join(' · '))+'</small><small>'+esc(r.season)+' '+esc(r.wave)+'차 발매 · '+esc(r.revision)+'차 촬영본</small><span class="ov130-team-tag '+r.ov130Team+'">'+OV130_TEAMS[r.ov130Team]+'</span></div><div class="ov130-request" data-request="'+i+'"><p class="ov130-muted">요청 내용 조회 중…</p></div><div class="ov130-state"><span class="ov130-state-tag '+kind+'">'+OV130_STATES[kind]+'</span>'+(active?.assignee?'<small>담당 '+esc(active.assignee)+'</small>':'')+(active?.due_date?'<small>목표일 '+esc(active.due_date)+'</small>':'')+'<button type="button" data-detail="'+i+'">요청 자세히</button><button type="button" data-jump="'+i+'">컨펌·보정 관리 ↗</button></div></article>';
+  }).join(''):'<div class="ov89-empty">'+(busy?'수정 요청 조회 중…':'해당 조건에 현재 수정 요청이 없습니다.')+'</div>';
+  sync();void paintDetails(visible,token);
+ }
+ async function read(r){
+  const key=ov130Key(r);if(previews.has(key))return previews.get(key);
+  const gen=loadSeq,p=ov130ReadPreview(r,()=>alive()&&gen===loadSeq);
+  previews.set(key,p);try{return await p}catch(e){if(previews.get(key)===p)previews.delete(key);throw e}
+ }
+ async function paintDetails(rows,token){
+  let i=0;const valid=()=>alive()&&token===seq;
+  async function worker(){while(valid()&&i<rows.length){
+   const idx=i++,r=rows[idx],req=q('[data-request="'+idx+'"]'),thumb=q('[data-thumb="'+idx+'"]');
+   try{
+    const data=await read(r);if(!valid()||!req?.isConnected)return;
+    req.innerHTML='<div class="ov130-note">'+esc(data.general||(!data.annotated?'요청 메모 없음':'이미지별 수정 요청'))+'</div>'+(data.annotated?'<div class="ov130-note">'+esc(data.assets[0]?.note||'')+'</div><small class="ov130-caption">캡처·이미지별 요청 '+data.annotated+'건</small>':'')+
+      (data.feedbackError?'<small class="ov89-error">'+esc(data.feedbackError)+'</small>':'')+
+      '<small class="ov130-caption">'+esc(data.event.reviewer_name||'요청자 미표시')+' · '+esc(ov91Date(data.event.created_at))+'</small>';
+    thumb.innerHTML=ov130PreviewMarkup(data.assets[0]);void ov130PaintPhoto(thumb,data.assets[0],valid);
+   }catch(e){if(valid()&&req?.isConnected){req.innerHTML='<p class="ov89-error">'+esc(e.message)+'</p>';thumb.innerHTML='<div class="ov130-no-photo">조회 실패</div>'}}
+  }}
+  await Promise.all(Array.from({length:Math.min(4,rows.length)},worker));
+ }
+ function changeFilter(){offset=0;paint();say(errors.join(' / '),!!errors.length)}
+ function jump(r){
+  if(!alive())return;
+  const page=r.ov130Team==='design'?'디자인 2차 컨펌':'마케팅 1차 컨펌';
+  ov96WorkJump={page,season:r.season,wave:r.wave,search:r.style_code,releaseId:r.release_id};window.scrollTo(0,0);void show(page);
+ }
+ async function detail(r){
+  const {d,q:el,close}=ov89Dialog('수정 요청 상세','<div class="ov89-detail"><strong>'+esc(r.name||r.style_code)+'</strong><small>'+esc([r.style_code,r.color_code,r.color].filter(Boolean).join(' · '))+' · '+OV130_TEAMS[r.ov130Team]+' · '+esc(r.revision)+'차 촬영본</small></div><div data-body>요청 조회 중…</div><div class="ov89-dialog-footer"><button data-manage>컨펌·보정 관리 및 이력 ↗</button><button type="button" data-close-detail>닫기</button></div>');
+  d.classList.add('ov130-dialog');
+  const valid=()=>alive()&&d.isConnected;
+  el('[data-manage]').onclick=()=>{close();jump(r)};el('[data-close-detail]').onclick=close;
+  try{
+   const data=await read(r);if(!valid())return;
+   el('[data-body]').innerHTML='<div class="ov130-detail-note"><small>'+esc(data.event.reviewer_name||'요청자 미표시')+' · '+esc(ov91Date(data.event.created_at))+'</small>'+(data.general?'<p>'+esc(data.general)+'</p>':'')+(data.feedbackError?'<p class="ov89-error">'+esc(data.feedbackError)+'</p>':'')+'</div><div class="ov130-detail-assets">'+data.assets.map((a,i)=>'<figure><div data-photo="'+i+'">'+ov130PreviewMarkup(a)+'</div><figcaption><strong>'+esc(a.label)+'</strong><p>'+esc(a.note||'')+'</p></figcaption></figure>').join('')+'</div>';
+   data.assets.forEach((a,i)=>void ov130PaintPhoto(el('[data-photo="'+i+'"]'),a,valid));
+  }catch(e){if(valid())el('[data-body]').textContent='조회 실패: '+e.message}
+ }
+ async function refresh(){
+  if(!alive()||busy)return;
+  busy=true;loadSeq++;previews.clear();selected.clear();entries=[];work=null;permissions={};errors=[];offset=0;status='all';paint();say('두 팀의 현재 수정 요청을 조회 중…');
+  try{sessionStorage.setItem('ov130-filter:'+user,JSON.stringify({season,wave}))}catch{}
+  const args={p_season:season,p_wave:wave,p_search:'',p_state:'changes'};
+  const result=await Promise.allSettled(Object.keys(OV130_TEAMS).map(async t=>{
+   const name=t==='design'?'ov93_worklist':'ov92_worklist',first=await rpc(name,{...args,p_offset:0});
+   const rows=await ov101ReadAll(name,args,first,alive);
+   if(!alive())throw Error('조회 중단');
+   if(rows.some(r=>r.state!=='changes'||r.season!==season||Number(r.wave)!==wave))throw Error('조회 조건이 일치하지 않습니다.');
+   return {team:t,rows:rows.map(r=>({...r,ov130Team:t})),permission:first.can_review===true};
+  }));
+  if(!alive())return;
+  result.forEach((x,i)=>{const t=Object.keys(OV130_TEAMS)[i];if(x.status==='fulfilled'){entries.push(...x.value.rows);permissions[t]=x.value.permission}else errors.push(OV130_TEAMS[t]+' 조회 실패: '+x.reason?.message)});
+  entries.sort((a,b)=>String(a.style_code).localeCompare(String(b.style_code))||String(a.color_code).localeCompare(String(b.color_code))||String(a.ov130Team).localeCompare(String(b.ov130Team)));
+  try{work=await ov98ReadLatest([...new Set(entries.map(r=>r.release_id))],alive)}catch(e){errors.push('보정 상태 조회 실패: '+e.message)}
+  if(!alive())return;busy=false;paint();say(errors.join(' / '),!!errors.length);
+ }
+ q('[data-season]').value=seasons.includes(season)?season:seasons[0];season=q('[data-season]').value;
+ q('[data-refresh]').onclick=()=>void refresh();
+ q('[data-season]').onchange=()=>{season=q('[data-season]').value;void refresh()};
+ q('[data-search]').oninput=()=>{term=q('[data-search]').value;changeFilter()};
+ q('.ov130-page').onclick=e=>{
+  if(!alive()||busy)return;
+  const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-wave')){wave=Number(b.dataset.wave);void refresh()}
+  if(b.hasAttribute('data-team')){team=b.dataset.team;status='all';changeFilter()}
+  if(b.hasAttribute('data-filter')){status=b.dataset.filter;changeFilter()}
+  if(b.hasAttribute('data-detail')||b.hasAttribute('data-jump')){const r=list().slice(offset,offset+OV130_PAGE)[Number(b.dataset.detail??b.dataset.jump)];if(r)b.hasAttribute('data-jump')?jump(r):void detail(r)}
+ };
+ q('[data-list]').onchange=e=>{
+  if(busy||!e.target.hasAttribute('data-pick'))return;
+  const r=list().slice(offset,offset+OV130_PAGE)[Number(e.target.dataset.pick)];if(!r||!allowed(r)){sync();return}
+  if(e.target.checked){if(selected.size>=pickLimit()){say('최대 '+pickLimit()+'건까지 선택할 수 있습니다.',true);sync();return}selected.set(ov130Key(r),r)}else selected.delete(ov130Key(r));sync();
+ };
+ q('[data-select-all]').onclick=()=>{const rows=eligible();if(rows.length&&rows.every(r=>selected.has(ov130Key(r)))){rows.forEach(r=>selected.delete(ov130Key(r)));sync();return}if(new Set([...selected.keys(),...rows.map(ov130Key)]).size>pickLimit()){say('최대 '+pickLimit()+'건씩 출력할 수 있습니다. 검색·팀·상태 필터를 좁혀주세요.',true);return}rows.forEach(r=>selected.set(ov130Key(r),r));sync()};
+ q('[data-clear]').onclick=()=>{selected.clear();sync()};
+ q('[data-prev]').onclick=()=>{offset-=OV130_PAGE;paint()};q('[data-next]').onclick=()=>{offset+=OV130_PAGE;paint()};
+ q('[data-pdf]').onclick=async()=>{
+  if(busy||!selected.size)return;
+  const rows=entries.filter(r=>selected.has(ov130Key(r))&&allowed(r));if(rows.length!==selected.size){say('선택 상태 확인이 필요합니다. 새로고침해주세요.',true);return}
+  busy=true;sync();say('선택 요청의 최신 상태 확인 중…');
+  try{const pdf=await ov99BuildBatch(rows,null,alive,s=>say(s));if(alive()){ov89Download(pdf,'OV_'+season+'_'+wave+'차_통합_스튜디오수정요청_'+today()+'.pdf');say(rows.length+'건 PDF 다운로드 준비 완료. 실제 전달 및 작업 기록은 별도로 진행해주세요.')}}
+  catch(e){say('PDF 생성 중단: '+e.message,true)}
+  finally{if(alive()){busy=false;sync()}}
+ };
+ await refresh();
 }
