@@ -2892,3 +2892,10 @@ button.ov115-tag:hover{border-color:#2455d8}
 .ov105-overview:has(.ov118-overview-main){align-items:flex-start;gap:16px}
 @media(max-width:900px){.ov105-overview:has(.ov118-overview-main){flex-direction:column;align-items:stretch}.ov118-overview-main{width:100%;gap:12px 20px}.ov105-overview:has(.ov118-overview-main) .ov105-export{align-self:flex-end}}
 @media(max-width:560px){.ov118-overview-main{grid-template-columns:1fr}.ov118-track{grid-template-columns:minmax(90px,1fr) minmax(80px,1fr)}}
+
+/* V119 — web production actions within the existing selection bar */
+.ov104-bar [data-web-action][hidden],.ov104-bar [data-web-alternate][hidden]{display:none!important}
+.ov104-buttons .ov119-web-action{border-color:#a9bce9;color:#2455d8;background:#f3f6ff;font-weight:650}
+.ov104-buttons .ov119-web-action:not(:disabled):hover{border-color:#2455d8;background:#e8efff}
+.ov104-buttons .ov119-web-action[data-web-alternate]{background:#fff}
+.ov104-buttons .ov119-web-action:disabled{opacity:.55}
