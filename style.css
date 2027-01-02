@@ -2855,3 +2855,17 @@ dialog.ov89-dialog.ov111-dialog{width:min(1280px,calc(100vw - 28px));max-width:n
 .ov114-preview-table th:last-child{width:19%}
 .ov114-dialog [data-msg].ov89-error{color:#b42318}
 @media(max-width:700px){.ov114-controls{grid-template-columns:1fr}.ov114-preview-table{min-width:630px}}
+
+/* V115 — detail page production stays visually separate from photography approval. */
+.ov115-filter{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#455369;white-space:nowrap}
+.ov115-filter select{min-width:135px;max-width:220px}
+.ov96-page .ov96-table{min-width:1320px}
+.ov96-table .ov115-detail-col{min-width:108px;max-width:145px}
+.ov115-tag{display:inline-flex;align-items:center;gap:5px;white-space:normal;text-align:left;padding:6px 8px;font-size:12px;line-height:1.35;font-weight:650;color:#657184;background:#f0f2f5;border:1px solid transparent;border-radius:5px}
+button.ov115-tag:hover{border-color:#2455d8}
+.ov115-tag.external{color:#2455d8;background:#eaf0ff}
+.ov115-tag.review{color:#6b4cba;background:#f1edfd}
+.ov115-tag.changes{color:#a2540c;background:#fff1dd}
+.ov115-tag.internal,.ov115-tag.ready{color:#46546b;background:#eaf0f6}
+.ov115-tag.done{color:#197342;background:#e6f5ea}
+.ov115-tag.unknown{color:#9b4b10;background:#fff2da}
