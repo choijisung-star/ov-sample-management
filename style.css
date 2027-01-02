@@ -2846,3 +2846,12 @@ dialog.ov89-dialog.ov111-dialog{width:min(1280px,calc(100vw - 28px));max-width:n
 .ov113-table th:last-child{width:18%}
 .ov113-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:112px;overflow:auto;line-height:1.5;font-size:12px}
 .ov113-dialog [data-msg].ov89-error{color:#b42318}
+
+/* V114 — batch release schedule */
+.ov114-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.ov114-controls input,.ov114-controls select{width:100%;min-width:0}
+.ov114-preview-table{table-layout:fixed}
+.ov114-preview-table th:first-child{width:29%}
+.ov114-preview-table th:last-child{width:19%}
+.ov114-dialog [data-msg].ov89-error{color:#b42318}
+@media(max-width:700px){.ov114-controls{grid-template-columns:1fr}.ov114-preview-table{min-width:630px}}
